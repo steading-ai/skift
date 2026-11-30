@@ -534,51 +534,51 @@ url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/73771526
 provenance = "cosign"
 
 [[tools.opa]]
-version = "1.22.4"
+version = "1.23.0"
 backend = "aqua:open-policy-agent/opa"
-specifiers = ["1.22.4"]
+specifiers = ["1.23.0"]
 
 [tools.opa."platforms.linux-arm64"]
-checksum = "sha256:9e9afee01319a5044790e59b1a2ece39a943f9b6059b97bd86c7aab88830d833"
+checksum = "sha256:488a597d39a09eb2909663f75d6ab918bcf38cd31a67c4475eb73313938fbd6b"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.22.4/opa_linux_arm64_static"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/739019607"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_linux_arm64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797118247"
 
 [tools.opa."platforms.linux-arm64-musl"]
-checksum = "sha256:9e9afee01319a5044790e59b1a2ece39a943f9b6059b97bd86c7aab88830d833"
+checksum = "sha256:488a597d39a09eb2909663f75d6ab918bcf38cd31a67c4475eb73313938fbd6b"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.22.4/opa_linux_arm64_static"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/739019607"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_linux_arm64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797118247"
 
 [tools.opa."platforms.linux-x64"]
-checksum = "sha256:35e3b352e715e80624ead6c89930d8585f6f7d94cdc409eb2a9fe36620dcccba"
+checksum = "sha256:5a3fe2aee94c370a5cdf59acca2101e2a48ae17d2cf911d45f0af6cdd3fe4e6a"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.22.4/opa_linux_amd64_static"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/739019430"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_linux_amd64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797118114"
 
 [tools.opa."platforms.linux-x64-musl"]
-checksum = "sha256:35e3b352e715e80624ead6c89930d8585f6f7d94cdc409eb2a9fe36620dcccba"
+checksum = "sha256:5a3fe2aee94c370a5cdf59acca2101e2a48ae17d2cf911d45f0af6cdd3fe4e6a"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.22.4/opa_linux_amd64_static"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/739019430"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_linux_amd64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797118114"
 
 [tools.opa."platforms.macos-arm64"]
-checksum = "sha256:e6dfa065844e3a1553d665ccc4a2c0a25d1ca3925f6ed8fbaf0fa1ec2060d2a5"
+checksum = "sha256:d20ed65d9aefffa419eb59a270f95f00104d98177649c292eb2761eaa1e03651"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.22.4/opa_darwin_arm64_static"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/739019317"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_darwin_arm64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797117966"
 
 [tools.opa."platforms.macos-x64"]
-checksum = "sha256:b49637ad3606644ca7052611daf9672aa436428f5dc0e22c7cc28ba8c64c8cd7"
+checksum = "sha256:d62067007a9473aa9d7efc5936e901d7ef49afffdbcdadf23f5daa95045f9903"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.22.4/opa_darwin_amd64"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/739019314"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_darwin_amd64"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797117959"
 
 [tools.opa."platforms.windows-x64"]
-checksum = "sha256:4cd179b95041aa50c44241324da3becf35d0b28dca92bf10a07f32d002724d5e"
+checksum = "sha256:ceac79fc9f9ee73a27429e8f291f8841d6638768db2e93be2bab277f5fdfaf1c"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.22.4/opa_windows_amd64.exe"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/739019622"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_windows_amd64.exe"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797118270"
 
 [[tools.rumdl]]
 version = "0.3.7"
