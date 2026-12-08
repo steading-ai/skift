@@ -494,33 +494,9 @@ func (s *mcpServer) updatesTool() *mcpTool {
 	return &mcpTool{
 		name:        "updates",
 		description: `Changes to the nodes this session holds, their parents and blockers, since the last call.`,
-		schema: map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"hook_event": map[string]any{"type": "string", "description": "Set by a hook: wrap the text as that event's additionalContext."},
-			},
-			"additionalProperties": false,
-		},
+		schema:      hookEventSchema(),
 		invoke: func(_ context.Context, raw json.RawMessage) mcptools.Result {
-			var args struct {
-				HookEvent string `json:"hook_event"`
-			}
-			if len(raw) > 0 {
-				if err := json.Unmarshal(raw, &args); err != nil {
-					return mcptools.Result{IsError: true, Content: textContent("updates: " + err.Error())}
-				}
-			}
-			text := s.watch.drain()
-			if text == "" || args.HookEvent == "" {
-				return mcptools.Result{Content: textContent(text)}
-			}
-			wrapped, err := json.Marshal(map[string]any{
-				"hookSpecificOutput": map[string]string{"hookEventName": args.HookEvent, "additionalContext": text},
-			})
-			if err != nil {
-				return mcptools.Result{IsError: true, Content: textContent("updates: " + err.Error())}
-			}
-			return mcptools.Result{Content: textContent(string(wrapped))}
+			return hookResult("updates", raw, s.watch.drain())
 		},
 	}
 }

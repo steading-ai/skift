@@ -22,7 +22,10 @@
           {
             "type": "mcp_tool",
             "server": "plugin:skift:skift",
-            "tool": "session"
+            "tool": "session",
+            "input": {
+              "hook_event": "${hook_event_name}"
+            }
           }
         ]
       }

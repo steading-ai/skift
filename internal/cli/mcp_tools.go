@@ -59,11 +59,50 @@ func (s *mcpServer) sessionTool() *mcpTool {
 	return &mcpTool{
 		name:        "session",
 		description: `The leases this session holds, with node and title. Reads local state only.`,
-		schema:      map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false},
-		invoke: func(context.Context, json.RawMessage) mcptools.Result {
-			return mcptools.Result{Content: textContent(s.sessionText())}
+		schema:      hookEventSchema(),
+		invoke: func(_ context.Context, raw json.RawMessage) mcptools.Result {
+			return hookResult("session", raw, s.sessionText())
 		},
 	}
+}
+
+// hookEventSchema is the input of a tool a hook calls: an optional
+// hook_event, which the hook fills in from its own input.
+func hookEventSchema() map[string]any {
+	return map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"hook_event": map[string]any{"type": "string", "description": "Set by a hook: wrap the text as that event's additionalContext."},
+		},
+		"additionalProperties": false,
+	}
+}
+
+// hookResult is text as a tool a hook calls answers with it. Claude Code
+// takes an mcp_tool hook's answer into the agent's context only as a
+// hook output object carrying additionalContext, not as plain text, so a
+// call naming its hook_event gets that object; a call without one, the
+// model's own, gets the text. Empty text is no content either way, so the
+// hook adds nothing.
+func hookResult(tool string, raw json.RawMessage, text string) mcptools.Result {
+	var args struct {
+		HookEvent string `json:"hook_event"`
+	}
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &args); err != nil {
+			return mcptools.Result{IsError: true, Content: textContent(tool + ": " + err.Error())}
+		}
+	}
+	if text == "" || args.HookEvent == "" {
+		return mcptools.Result{Content: textContent(text)}
+	}
+	wrapped, err := json.Marshal(map[string]any{
+		"hookSpecificOutput": map[string]string{"hookEventName": args.HookEvent, "additionalContext": text},
+	})
+	if err != nil {
+		return mcptools.Result{IsError: true, Content: textContent(tool + ": " + err.Error())}
+	}
+	return mcptools.Result{Content: textContent(string(wrapped))}
 }
 
 // sessionText is one line per held lease, ordered by node reference.

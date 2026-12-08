@@ -118,12 +118,35 @@ var _ = Describe("skift mcp session", Label("unit"), func() {
 		Expect(m.closeStdin()).To(Equal(0), m.stderr.String())
 	})
 
+	It("answers the compaction hook as additionalContext", func() {
+		s.newNode("Wire the hooks")
+		m := startMCP("--socket", socket, "--project", "platform")
+		m.initialize()
+		claimed := m.call("claim", map[string]any{})
+		Expect(claimed.isError).To(BeFalse(), claimed.text)
+
+		lines := texts(m.send("tools/call", map[string]any{"name": "session", "arguments": map[string]any{"hook_event": "SessionStart"}}))
+		Expect(lines).To(HaveLen(1))
+		var out struct {
+			HookSpecificOutput struct {
+				HookEventName     string `json:"hookEventName"`
+				AdditionalContext string `json:"additionalContext"`
+			} `json:"hookSpecificOutput"`
+		}
+		Expect(json.Unmarshal([]byte(lines[0]), &out)).To(Succeed(), lines[0])
+		Expect(out.HookSpecificOutput.HookEventName).To(Equal("SessionStart"))
+		Expect(out.HookSpecificOutput.AdditionalContext).To(ContainSubstring(`on platform#1 "Wire the hooks".`))
+		Expect(m.closeStdin()).To(Equal(0), m.stderr.String())
+	})
+
 	It("Scenario: A session holding nothing is told nothing", func() {
 		m := startMCP("--socket", socket, "--project", "platform")
 		m.initialize()
-		res := m.send("tools/call", map[string]any{"name": "session", "arguments": map[string]any{}})
-		Expect(res).NotTo(HaveKeyWithValue("isError", true))
-		Expect(texts(res)).To(BeEmpty())
+		for _, args := range []map[string]any{{}, {"hook_event": "SessionStart"}} {
+			res := m.send("tools/call", map[string]any{"name": "session", "arguments": args})
+			Expect(res).NotTo(HaveKeyWithValue("isError", true))
+			Expect(texts(res)).To(BeEmpty())
+		}
 		Expect(m.closeStdin()).To(Equal(0), m.stderr.String())
 	})
 
@@ -143,6 +166,8 @@ var _ = Describe("skift mcp session", Label("unit"), func() {
 				Expect(h.Type).To(Equal("mcp_tool"))
 				Expect(h.Server).To(Equal("plugin:skift:skift"), "a plugin-bundled server is named plugin:<plugin>:<server>")
 				Expect(tools).To(HaveKey(h.Tool), "the hook calls a tool the stdio server does not offer")
+				Expect(h.Input).To(Equal(map[string]string{"hook_event": "${hook_event_name}"}),
+					"Claude Code reads an mcp_tool hook's answer into context only as additionalContext, which the tool wraps for the event it is named")
 				found = found || h.Tool == "session"
 			}
 		}
