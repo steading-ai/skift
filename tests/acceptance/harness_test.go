@@ -453,11 +453,11 @@ type mcpSession struct {
 	next    int64
 }
 
-// mcp starts the MCP server for this face on project and performs the
+// mcp starts the MCP server for this face on the platform project and performs the
 // initialize handshake as a client calling itself claude-code.
-func (f face) mcp(project string) *mcpSession {
+func (f face) mcp() *mcpSession {
 	GinkgoHelper()
-	cmd := f.command("mcp", "--project", project)
+	cmd := f.command("mcp", "--project", platform)
 	stdin, err := cmd.StdinPipe()
 	Expect(err).NotTo(HaveOccurred())
 	session, stdout := startPiped(cmd, nil)
@@ -547,6 +547,23 @@ func (m *mcpSession) call(tool string, args any) toolResult {
 	Expect(first).To(HaveKeyWithValue("type", "text"))
 	isError, _ := res["isError"].(bool)
 	return toolResult{text: first["text"].(string), isError: isError}
+}
+
+// updates calls the updates tool, as the plugin's PostToolUse hook does,
+// and returns its text: empty when nothing changed.
+func (m *mcpSession) updates() string {
+	GinkgoHelper()
+	res := m.send("tools/call", map[string]any{"name": "updates", "arguments": map[string]any{}})
+	Expect(res).NotTo(HaveKey("error"), "%s: tools/call updates was a protocol error: %v", m.name, res["error"])
+	Expect(res).NotTo(HaveKeyWithValue("isError", true), "%s: updates failed: %v", m.name, res)
+	content, _ := res["content"].([]any)
+	text := ""
+	for _, c := range content {
+		part, _ := c.(map[string]any)
+		s, _ := part["text"].(string)
+		text += s
+	}
+	return text
 }
 
 // close ends the session as a harness does, by closing stdin, and waits

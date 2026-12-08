@@ -2,9 +2,11 @@ package acceptance_test
 
 import (
 	"strings"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"google.golang.org/protobuf/proto"
 
 	skiftv1 "github.com/steading-ai/skift/gen/skift/v1"
 	"github.com/steading-ai/skift/internal/server/interceptor"
@@ -167,7 +169,7 @@ var _ = Describe("End to end", Label(testsupport.DBLabel), func() {
 			By("given an agent holding a lease")
 			d.laptop.createProject("Platform")
 			d.laptop.patch(request(platform, createOp("deploy", "Deploy the new release")))
-			agent := d.host.mcp(platform)
+			agent := d.host.mcp()
 			claimed := &skiftv1.ClaimNextResponse{}
 			agent.call("claim", map[string]any{}).into(claimed)
 			node := claimed.GetNode()
@@ -405,7 +407,7 @@ var _ = Describe("End to end", Label(testsupport.DBLabel), func() {
 			d.laptop.createProject("Platform")
 			d.laptop.patch(request(platform, createOp("review", "Review the launch checklist")))
 			cursor := d.laptop.cursorNow(platform)
-			session := d.laptop.mcp(platform)
+			session := d.laptop.mcp()
 
 			By("when a session claims, comments, and completes a node")
 			claimed := &skiftv1.ClaimNextResponse{}
@@ -436,6 +438,44 @@ var _ = Describe("End to end", Label(testsupport.DBLabel), func() {
 			for _, ev := range append(commented.GetEvents(), completed.GetEvents()...) {
 				Expect(ev.GetIdentityScheme()).To(Equal(interceptor.SchemeTailscale))
 			}
+		})
+	})
+
+	Describe("Scenario: An agent hears what changed under the node it holds", func() {
+		It("An agent hears what changed under the node it holds", func(ctx SpecContext) {
+			d := deploy(ctx)
+
+			By("given an epic with one child, which an agent's session claims")
+			d.laptop.createProject("Platform")
+			res := d.laptop.patch(request(platform,
+				createOp("epic", "Ship the hooks"),
+				createOpWith(&skiftv1.CreateNodeOp{Alias: "child", Parent: "epic", Title: "Wire the hooks"}),
+			))
+			epic, child := res.GetNodes()[0], res.GetNodes()[1]
+			agent := d.host.mcp()
+			claimed := &skiftv1.ClaimNextResponse{}
+			agent.call("claim", map[string]any{}).into(claimed)
+			Expect(claimed.GetNode().GetNumber()).To(Equal(child.GetNumber()))
+
+			By("and the session is following the change stream")
+			Eventually(func() string {
+				d.laptop.patch(request(platform, commentOp(ref(child), "probe")))
+				return agent.updates()
+			}, 30*time.Second, time.Second).Should(ContainSubstring("probe"))
+
+			By("when the agent comments on its node, then a person comments on it and rewrites the epic's body")
+			mine := &skiftv1.ApplyPatchResponse{}
+			agent.call("comment", map[string]any{"ref": ref(child), "body": "Started on the hooks."}).into(mine)
+			d.laptop.patch(request(platform, commentOp(ref(child), "Use the v2 endpoint.\nIt already retries.")))
+			d.laptop.patch(request(platform, updateOp(&skiftv1.UpdateNodeOp{Node: ref(epic), Body: proto.String("Ship the hooks behind a flag.")})))
+
+			By("then the session hears both, from a person, and not its own comment")
+			seen := ""
+			Eventually(func() string { seen += agent.updates(); return seen }, 30*time.Second, 250*time.Millisecond).Should(And(
+				ContainSubstring(child.GetReference()+`: comment from a person: "Use the v2 endpoint."`),
+				ContainSubstring(epic.GetReference()+" (parent of "+child.GetReference()+"): body changed by a person"),
+			))
+			Expect(seen).NotTo(ContainSubstring("Started on the hooks."))
 		})
 	})
 
@@ -501,7 +541,7 @@ var _ = Describe("End to end", Label(testsupport.DBLabel), func() {
 			Expect(stdout).To(ContainSubstring("platform#1 held: need more readings"))
 			Expect(stdout).To(ContainSubstring("downstream (2): platform#2, platform#3"))
 
-			session := d.laptop.mcp(platform)
+			session := d.laptop.mcp()
 			defer session.close()
 			answer := &skiftv1.ReadyResponse{}
 			session.call("ready", map[string]any{}).into(answer)

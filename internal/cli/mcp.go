@@ -150,6 +150,12 @@ type leaseHold struct {
 	// ref is the held node's reference, which is how a patch response
 	// names the nodes it touched.
 	ref string
+	// title is the held node's title when it was claimed, for the
+	// session tool to name the work as well as the reference.
+	title string
+	// nodeID and projectID are the held node's ids, which is how events
+	// name it.
+	nodeID, projectID string
 	// stop ends the heartbeat loop.
 	stop context.CancelFunc
 }
@@ -190,6 +196,9 @@ type mcpServer struct {
 
 	holdMu sync.Mutex
 	held   map[string]*leaseHold
+	// watch follows the change stream for the held nodes; nil without a
+	// service to follow.
+	watch *watcher
 	// heartbeats counts running heartbeat loops.
 	heartbeats sync.WaitGroup
 }
@@ -241,6 +250,9 @@ func (a *app) newMCPServer(in io.Reader, out, diag io.Writer, unconfigured error
 		harness:      "mcp",
 		agentRef:     hostname,
 		held:         map[string]*leaseHold{},
+	}
+	if a.client != nil {
+		s.watch = newWatcher(a.client.Events, a.client.Graph, s.heldLeases, s.log)
 	}
 	s.tools = s.toolset()
 	return s
@@ -460,7 +472,10 @@ func toolErrorText(tool string, err error) string {
 // hold records a lease claimed on node and starts renewing it.
 func (s *mcpServer) hold(lease *skiftv1.Lease, node *skiftv1.Node) {
 	ctx, stop := context.WithCancel(context.Background())
-	h := &leaseHold{id: lease.GetId(), ref: node.GetReference(), stop: stop}
+	h := &leaseHold{
+		id: lease.GetId(), ref: node.GetReference(), title: node.GetTitle(),
+		nodeID: node.GetId(), projectID: node.GetProjectId(), stop: stop,
+	}
 	s.holdMu.Lock()
 	if _, exists := s.held[h.id]; exists {
 		s.holdMu.Unlock()
@@ -469,6 +484,7 @@ func (s *mcpServer) hold(lease *skiftv1.Lease, node *skiftv1.Node) {
 	}
 	s.held[h.id] = h
 	s.holdMu.Unlock()
+	s.watch.changed()
 	s.heartbeats.Add(1)
 	go func() {
 		defer s.heartbeats.Done()
@@ -485,6 +501,7 @@ func (s *mcpServer) forget(id string) {
 	s.holdMu.Unlock()
 	if ok {
 		h.stop()
+		s.watch.changed()
 	}
 }
 
@@ -533,11 +550,13 @@ func (s *mcpServer) keepAlive(ctx context.Context, h *leaseHold, expiresAt time.
 // without completing its node, and an orchestrator reading the reason
 // should treat it as one to retry.
 func (s *mcpServer) releaseAll(detail string) {
+	s.watch.close()
 	held := s.heldLeases()
 	for _, h := range held {
 		s.forget(h.id)
 	}
 	s.heartbeats.Wait()
+	s.watch.wait()
 	if len(held) == 0 {
 		return
 	}

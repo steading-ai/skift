@@ -39,6 +39,10 @@ type Execution struct {
 	// Draining returns the service stop signal from the original request context.
 	// Nil leaves process-scoped stdio waiting behavior unchanged.
 	Draining func(context.Context) <-chan struct{}
+	// RequestSent, if set, is told the request id of every mutation a tool
+	// sends, supplied or minted, before it is sent: the events a write
+	// causes carry its request id.
+	RequestSent func(requestID string)
 }
 
 // Annotations are safety hints, not an authorization policy. Mutations mint

@@ -412,7 +412,7 @@ func toNode(n domain.NodeState) *skiftv1.Node {
 func toNodes(states []domain.NodeState, view skiftv1.View) []*skiftv1.Node {
 	out := make([]*skiftv1.Node, 0, len(states))
 	for _, s := range states {
-		out = append(out, projectNode(toNode(s), view))
+		out = append(out, ProjectNode(toNode(s), view))
 	}
 	return out
 }
@@ -702,7 +702,7 @@ func toHit(h domain.Hit, view skiftv1.View) *skiftv1.SearchHit {
 	// A search hit is a node without derived state: the page is ranked
 	// text, and readiness is Explain's to answer.
 	node := toNode(domain.NodeState{Node: h.Node, Derived: domain.Derived{Ref: h.Ref}})
-	return &skiftv1.SearchHit{Node: projectNode(node, view), Snippet: h.Snippet}
+	return &skiftv1.SearchHit{Node: ProjectNode(node, view), Snippet: h.Snippet}
 }
 
 // fromDuration reads an optional wire duration. Unset is zero, which the

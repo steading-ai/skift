@@ -108,6 +108,7 @@ Output is JSON whenever stdout is not a terminal, and on request with
 		a.commentCommand(),
 		a.searchCommand(),
 		a.eventsCommand(),
+		a.hookCommand(),
 	)
 	return root
 }

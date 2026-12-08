@@ -131,8 +131,8 @@ func (g *Service) CreateProject(ctx context.Context, orgID string, actor Actor, 
 	})
 }
 
-// validVCSURL admits an absolute URL with a host, or nothing. Skift never
-// reads the URL, so the shape is all it checks: the orchestrator that
+// validVCSURL admits an absolute URL with a host, or nothing. The service
+// never reads the URL, so the shape is all it checks: the orchestrator that
 // clones it is the one that finds out whether it answers.
 func validVCSURL(raw string) error {
 	if raw == "" {

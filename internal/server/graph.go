@@ -40,7 +40,7 @@ func (g *GraphService) ApplyPatch(ctx context.Context, req *skiftv1.ApplyPatchRe
 	if err != nil {
 		return nil, connectError(err)
 	}
-	view := viewOr(req.GetView(), skiftv1.View_VIEW_REFS)
+	view := ViewOr(req.GetView(), skiftv1.View_VIEW_REFS)
 	res := &skiftv1.ApplyPatchResponse{
 		Nodes:      toNodes(out.States, view),
 		Aliases:    out.Aliases,
@@ -70,8 +70,8 @@ func (g *GraphService) GetNode(ctx context.Context, req *skiftv1.GetNodeRequest)
 	if err != nil {
 		return nil, connectError(err)
 	}
-	view := viewOr(req.GetView(), skiftv1.View_VIEW_FULL)
-	res := &skiftv1.GetNodeResponse{Node: projectNode(toNode(node.NodeState), view), Inputs: toInputsHint(node.Inputs), CommentsHint: toCommentsHint(node.CommentsHint)}
+	view := ViewOr(req.GetView(), skiftv1.View_VIEW_FULL)
+	res := &skiftv1.GetNodeResponse{Node: ProjectNode(toNode(node.NodeState), view), Inputs: toInputsHint(node.Inputs), CommentsHint: toCommentsHint(node.CommentsHint)}
 	for _, e := range node.Edges {
 		res.Edges = append(res.Edges, toEdge(e))
 	}
@@ -112,10 +112,10 @@ func (g *GraphService) GetInputs(ctx context.Context, req *skiftv1.GetInputsRequ
 	if err != nil {
 		return nil, connectError(err)
 	}
-	view := viewOr(req.GetView(), skiftv1.View_VIEW_FULL)
+	view := ViewOr(req.GetView(), skiftv1.View_VIEW_FULL)
 	res := &skiftv1.GetInputsResponse{Inputs: make([]*skiftv1.Input, 0, len(inputs))}
 	for _, in := range inputs {
-		wire := &skiftv1.Input{Node: projectNode(toNode(in.NodeState), view), Bytes: resultBytes(in.Result)}
+		wire := &skiftv1.Input{Node: ProjectNode(toNode(in.NodeState), view), Bytes: resultBytes(in.Result)}
 		// The result is content, like a body: a narrower view says how
 		// big it is and leaves fetching it to the caller.
 		if view == skiftv1.View_VIEW_FULL {
@@ -161,7 +161,7 @@ func (g *GraphService) ListNodes(ctx context.Context, req *skiftv1.ListNodesRequ
 		return nil, connectError(err)
 	}
 	return &skiftv1.ListNodesResponse{
-		Nodes:         toNodes(nodes, viewOr(req.GetView(), skiftv1.View_VIEW_SUMMARY)),
+		Nodes:         toNodes(nodes, ViewOr(req.GetView(), skiftv1.View_VIEW_SUMMARY)),
 		NextPageToken: nextPageToken(offset, size, len(nodes)),
 	}, nil
 }
@@ -205,7 +205,7 @@ func (g *GraphService) Search(ctx context.Context, req *skiftv1.SearchRequest) (
 		return nil, connectError(err)
 	}
 	res := &skiftv1.SearchResponse{}
-	view := viewOr(req.GetView(), skiftv1.View_VIEW_SUMMARY)
+	view := ViewOr(req.GetView(), skiftv1.View_VIEW_SUMMARY)
 	for _, h := range hits {
 		res.Hits = append(res.Hits, toHit(h, view))
 	}

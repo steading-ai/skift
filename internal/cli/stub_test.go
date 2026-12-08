@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -63,6 +64,17 @@ type stub struct {
 	// unauthenticated makes ListProjects refuse the caller, as the service
 	// does one it has mapped to no principal.
 	unauthenticated bool
+	// feed, when set, is what WatchEvents streams, until the caller goes
+	// away, instead of its two canned events.
+	feed chan *skiftv1.WatchEventsResponse
+	// streams counts the WatchEvents streams open on feed.
+	streams atomic.Int32
+	// breakStream ends the open feed stream with an error, as a service
+	// restarting does.
+	breakStream chan struct{}
+	// cursorsExpired makes WatchEvents refuse any cursor, as the service
+	// refuses one older than its replay window.
+	cursorsExpired atomic.Bool
 }
 
 // byRef finds a node by its reference, bare or qualified. Callers hold
@@ -301,19 +313,23 @@ func (s *stub) GetNode(_ context.Context, req *skiftv1.GetNodeRequest) (*skiftv1
 	if len(s.nodes) == 0 {
 		return nil, connect.NewError(connect.CodeNotFound, domain.ErrNodeNotFound.Error()).WithCause(domain.ErrNodeNotFound)
 	}
+	n := s.nodes[0]
+	if found := s.byRef(req.GetNode()); found != nil {
+		n = found
+	}
 	res := &skiftv1.GetNodeResponse{
-		Node:         s.nodes[0],
+		Node:         project(n, req.GetView(), skiftv1.View_VIEW_FULL),
 		Inputs:       &skiftv1.InputsHint{Count: int32(len(s.nodes) - 1), Bytes: 42}, //nolint:gosec // a spec's node count
 		CommentsHint: stubCommentsHint(),
 	}
-	ref := s.nodes[0].GetReference()
+	ref, id := n.GetReference(), n.GetId()
 	for _, e := range s.edges {
-		if strings.HasSuffix(ref, e.GetFrom()) || strings.HasSuffix(ref, e.GetTo()) {
+		if strings.HasSuffix(ref, e.GetFrom()) || strings.HasSuffix(ref, e.GetTo()) || e.GetFrom() == id || e.GetTo() == id {
 			res.Edges = append(res.Edges, e)
 		}
 	}
 	for id, held := range s.leases {
-		if held.node == s.nodes[0] && held.reason == skiftv1.ReleaseReason_RELEASE_REASON_UNSPECIFIED {
+		if held.node == n && held.reason == skiftv1.ReleaseReason_RELEASE_REASON_UNSPECIFIED {
 			res.Lease = s.lease(id)
 		}
 	}
@@ -366,7 +382,7 @@ func (s *stub) ListNodes(_ context.Context, req *skiftv1.ListNodesRequest) (*ski
 		if !matches(n, req) {
 			continue
 		}
-		res.Nodes = append(res.Nodes, summarize(n, req.GetView()))
+		res.Nodes = append(res.Nodes, project(n, req.GetView(), skiftv1.View_VIEW_SUMMARY))
 	}
 	return res, nil
 }
@@ -391,15 +407,12 @@ func matches(n *skiftv1.Node, req *skiftv1.ListNodesRequest) bool {
 	return true
 }
 
-// summarize is the stub's stand-in for the server's view projection: only
-// VIEW_FULL carries the body.
-func summarize(n *skiftv1.Node, view skiftv1.View) *skiftv1.Node {
-	if view == skiftv1.View_VIEW_FULL {
-		return n
-	}
-	out := proto.Clone(n).(*skiftv1.Node) //nolint:forcetypeassert // Clone returns the same type
-	out.Body = ""
-	return out
+// project is a stored node as a response carries it: a copy, because the
+// stub goes on changing the nodes it keeps after the response is built,
+// projected through the server's own view for the RPC's default when the
+// request names none.
+func project(n *skiftv1.Node, view, def skiftv1.View) *skiftv1.Node {
+	return server.ProjectNode(proto.Clone(n).(*skiftv1.Node), server.ViewOr(view, def)) //nolint:forcetypeassert // Clone returns the same type
 }
 
 func (s *stub) Explain(_ context.Context, req *skiftv1.ExplainRequest) (*skiftv1.ExplainResponse, error) {
@@ -658,8 +671,27 @@ func (s *stub) ReportUsage(_ context.Context, req *skiftv1.ReportUsageRequest) (
 
 // EventService.
 
-func (s *stub) WatchEvents(_ context.Context, req *skiftv1.WatchEventsRequest, stream skiftv1connect.EventServiceWatchEventsServerStream) error {
+func (s *stub) WatchEvents(ctx context.Context, req *skiftv1.WatchEventsRequest, stream skiftv1connect.EventServiceWatchEventsServerStream) error {
 	s.record(req)
+	if s.feed != nil {
+		if s.cursorsExpired.Load() && req.GetCursor() != "" {
+			return connect.NewError(connect.CodeOutOfRange, domain.ErrCursorExpired.Error())
+		}
+		s.streams.Add(1)
+		defer s.streams.Add(-1)
+		for {
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-s.breakStream:
+				return connect.NewError(connect.CodeUnavailable, "the service is restarting")
+			case res := <-s.feed:
+				if err := stream.Send(res); err != nil {
+					return err
+				}
+			}
+		}
+	}
 	for i := 1; i <= 2; i++ {
 		if err := stream.Send(&skiftv1.WatchEventsResponse{
 			Event:  &skiftv1.Event{Id: fmt.Sprintf("01JEVENT%018d", i), Op: "create_node", OccurredAt: timestamppb.Now()},

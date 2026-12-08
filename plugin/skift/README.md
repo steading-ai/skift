@@ -1,6 +1,6 @@
 # skift plugin
 
-Registers the skift MCP server and ships two skills: one teaching an agent to drive the graph through it, or through the `skift` CLI, and one for planning an epic before it is filed.
+Registers the skift MCP server, hooks that keep a Claude Code session oriented in its work, and two skills: one teaching an agent to drive the graph through it, or through the `skift` CLI, and one for planning an epic before it is filed.
 
 ## What it installs
 
@@ -9,10 +9,11 @@ Registers the skift MCP server and ships two skills: one teaching an agent to dr
 | MCP server | `.mcp.json` | a `skift` server, run as `skift mcp` over stdio |
 | Skill | `skills/skift/SKILL.md` | `skift:skift`, model-invoked when the conversation touches a skift graph |
 | Skill | `skills/epic/SKILL.md` | `skift:epic`, model-invoked when work is planned as an epic before it is filed |
+| Hooks | `hooks/hooks.json` | at session start, one line saying how much is ready in the directory's project (`skift hook session-start`); after a compaction, the session's leases are put back in context through the server's `session` tool; after each tool call, what changed under the held work, through its `updates` tool |
 
 ## Native HTTP instead of a subprocess
 
-The bundled `.mcp.json` stays **stdio** (`skift mcp`); installing this plugin never silently changes transport. To use native HTTP without a local Skift binary, register a separate `2026-07-28`-capable client against `https://<canonical-node-dns-name>/mcp` using the [verified client setup](../../docs/native-mcp-https.md). Do not assume that a client's “HTTP MCP” setting supports this revision, or that a hosted client can reach a private tailnet. Keep only one MCP registration to avoid duplicate tools; the bundled stdio registration still requires the local binary.
+The bundled `.mcp.json` stays **stdio** (`skift mcp`); installing this plugin never silently changes transport. To use native HTTP without a local Skift binary, register a separate `2026-07-28`-capable client against `https://<canonical-node-dns-name>/mcp` using the [verified client setup](../../docs/native-mcp-https.md). Do not assume that a client's “HTTP MCP” setting supports this revision, or that a hosted client can reach a private tailnet. Keep only one MCP registration to avoid duplicate tools; the bundled stdio registration still requires the local binary. The plugin's compaction and after-every-tool-call [hooks](../../docs/agent-skills.md#the-claude-code-hooks) call tools only the bundled stdio server offers, so with it turned off each of those hooks reports a non-blocking error.
 
 Native HTTP requires explicit heartbeat, complete/release and `lease_id`; a closed response, disconnect or service shutdown does not release a claim. Stdio renews process-held leases and attempts release on stdin EOF/handled signal; a hard kill leaves expiry. Both keep domain holder-write renewal and fencing. Use stable domain `request_id` values for retries, not JSON-RPC IDs.
 

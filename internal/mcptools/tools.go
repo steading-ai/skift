@@ -388,7 +388,7 @@ hold_node and unhold_node park work; the hold tool is the shorter way.`,
 					}
 					req.Project = project
 				}
-				req.RequestId = orMint(req.GetRequestId())
+				req.RequestId = s.requestID(req.GetRequestId())
 				req.LeaseId = s.leaseOr(req.GetLeaseId())
 				return s.apply(ctx, req)
 			},
@@ -446,12 +446,7 @@ complete, comment and apply_patch alike. Most urgent is priority order,
 which is advisory: p2 is the default, and min_priority filters candidates
 rather than gating them. A node whose assignee_kind is user is a gate,
 satisfied only by a user completing it; the skift skill says what an
-agent may do with one.
-
-Native HTTP callers heartbeat before expiry and explicitly release or complete
-with lease_id; response end or disconnect does not renew or release. skift mcp stdio renews
-its claims in the background and attempts release on EOF or handled signal;
-a hard kill leaves expiry. Holder writes may renew live leases.`,
+agent may do with one.` + s.leaseLifetime(),
 			InputSchema: objectSchema(func() map[string]any {
 				props := filterSchema()
 				props["request_id"] = requestIDProp()
@@ -492,7 +487,7 @@ a hard kill leaves expiry. Holder writes may renew live leases.`,
 					filter.Kinds = []string{args.Kind}
 				}
 				req := &skiftv1.ClaimNextRequest{
-					RequestId: orMint(args.RequestID), Filter: filter,
+					RequestId: s.requestID(args.RequestID), Filter: filter,
 					Harness: s.Harness, AgentRef: agentRef, SessionRef: s.SessionRef,
 				}
 				if ttl > 0 {
@@ -509,10 +504,8 @@ a hard kill leaves expiry. Holder writes may renew live leases.`,
 			},
 		},
 		{
-			Name: "heartbeat",
-			Description: `Renew before expiry: HTTP and CLI callers do this explicitly; stdio renews
-its claims in the background. Use a fresh request_id per renewal, reused only for
-that operation's retry. Stale or expired leases cannot write.`,
+			Name:        "heartbeat",
+			Description: s.heartbeatDescription(),
 			InputSchema: objectSchema(map[string]any{
 				"request_id": requestIDProp(),
 				"lease_id":   stringProp("The lease to renew. Defaults to the one lease this session holds, if exactly one."),
@@ -535,7 +528,7 @@ that operation's retry. Stale or expired leases cannot write.`,
 				if err != nil {
 					return nil, err
 				}
-				req := &skiftv1.HeartbeatRequest{RequestId: orMint(args.RequestID), LeaseId: leaseID}
+				req := &skiftv1.HeartbeatRequest{RequestId: s.requestID(args.RequestID), LeaseId: leaseID}
 				if ttl > 0 {
 					req.Ttl = durationpb.New(ttl)
 				}
@@ -582,7 +575,7 @@ instead.`,
 					return nil, err
 				}
 				res, err := c.Work.Release(ctx, &skiftv1.ReleaseRequest{
-					RequestId: orMint(args.RequestID), LeaseId: leaseID, Reason: reason, Detail: args.Detail,
+					RequestId: s.requestID(args.RequestID), LeaseId: leaseID, Reason: reason, Detail: args.Detail,
 				})
 				if err != nil {
 					return nil, err
@@ -628,7 +621,7 @@ lease is released with it; use release when the work is not done.`,
 					return nil, err
 				}
 				return s.apply(ctx, &skiftv1.ApplyPatchRequest{
-					RequestId: orMint(args.RequestID), Project: project, LeaseId: s.leaseOr(args.LeaseID),
+					RequestId: s.requestID(args.RequestID), Project: project, LeaseId: s.leaseOr(args.LeaseID),
 					Ops: []*skiftv1.PatchOp{{Op: &skiftv1.PatchOp_CompleteNode{CompleteNode: &skiftv1.CompleteNodeOp{
 						Node: ref.String(), Result: &skiftv1.Result{Body: args.Result},
 					}}}},
@@ -674,7 +667,7 @@ agent or person reads them. Use it for anything that is not the result.`,
 					return nil, err
 				}
 				return s.apply(ctx, &skiftv1.ApplyPatchRequest{
-					RequestId: orMint(args.RequestID), Project: project, LeaseId: s.leaseOr(args.LeaseID),
+					RequestId: s.requestID(args.RequestID), Project: project, LeaseId: s.leaseOr(args.LeaseID),
 					Ops: []*skiftv1.PatchOp{{Op: &skiftv1.PatchOp_AddComment{AddComment: &skiftv1.AddCommentOp{
 						Node: ref.String(), Body: args.Body, InReplyTo: args.InReplyTo,
 					}}}},
@@ -714,7 +707,7 @@ it still blocks what depends on it.
 					return nil, err
 				}
 				return c.Graph.ApplyPatch(ctx, &skiftv1.ApplyPatchRequest{
-					RequestId: orMint(args.RequestID), Project: project,
+					RequestId: s.requestID(args.RequestID), Project: project,
 					Ops:  []*skiftv1.PatchOp{holdOp(ref.String(), args.Reason, args.Release)},
 					View: skiftv1.View_VIEW_SUMMARY,
 				})
@@ -750,12 +743,12 @@ touches only its own holds.`,
 				}
 				if args.Release {
 					return c.Graph.ClearFocus(ctx, &skiftv1.ClearFocusRequest{
-						RequestId: orMint(args.RequestID), Project: args.Project,
+						RequestId: s.requestID(args.RequestID), Project: args.Project,
 						Group: args.Group, Reason: args.Reason,
 					})
 				}
 				return c.Graph.Focus(ctx, &skiftv1.FocusRequest{
-					RequestId: orMint(args.RequestID), Project: args.Project,
+					RequestId: s.requestID(args.RequestID), Project: args.Project,
 					Keep: args.Keep, Reason: args.Reason,
 				})
 			},
@@ -846,11 +839,36 @@ wrong project.`,
 					return nil, err
 				}
 				return c.Graph.CreateProject(ctx, &skiftv1.CreateProjectRequest{
-					RequestId: orMint(args.RequestID), Title: args.Title, Slug: args.Slug, Priority: prio, VcsUrl: args.VCSURL,
+					RequestId: s.requestID(args.RequestID), Title: args.Title, Slug: args.Slug, Priority: prio, VcsUrl: args.VCSURL,
 				})
 			},
 		},
 	}
+}
+
+// leaseLifetime ends the claim description for a transport that leaves
+// renewing and releasing a lease to its caller.
+func (s *Execution) leaseLifetime() string {
+	if s.Leases != nil {
+		return ""
+	}
+	return `
+
+Native HTTP callers heartbeat before expiry and explicitly release or complete
+with lease_id; response end or disconnect does not renew or release. Holder
+writes may renew live leases.`
+}
+
+// heartbeatDescription says when to renew: always, unless the transport
+// renews the leases it claims.
+func (s *Execution) heartbeatDescription() string {
+	if s.Leases != nil {
+		return `Renew a lease claimed elsewhere, or change a TTL; this session's leases
+renew themselves. A failed renewal means the lease is gone: claim again.`
+	}
+	return `Renew before expiry: nothing renews a lease for you. Use a fresh request_id
+per renewal, reused only for that operation's retry. Stale or expired leases
+cannot write.`
 }
 
 // apply sends one patch. A held lease whose node the patch closed is

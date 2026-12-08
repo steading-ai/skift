@@ -76,7 +76,7 @@ A project is an authorization *scope*, not a unit that requires a grant. It inhe
 | `archived_at` | Archiving is a deliberate act, not a timer. Keys stay valid forever |
 | `held_at`, `held_by`, `held_reason`, `hold_group` | Set while the project is parked. See [Hold](#hold) |
 | `priority` | Advisory. Skift never sorts by it |
-| `vcs_url` | Clone URL of the repository the project delivers to, or empty. An annotation for orchestrators; skift never reads it. Set at creation or by `UpdateProject` |
+| `vcs_url` | Clone URL of the repository the project delivers to, or empty. An annotation for orchestrators; the service never reads it. The CLI's session-start hook matches it against a checkout's remotes to find the session's project Set at creation or by `UpdateProject` |
 
 Creating a project requires no provisioning, no DDL, and no name adjudication.
 

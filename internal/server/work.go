@@ -58,7 +58,7 @@ func (w *WorkService) Ready(ctx context.Context, req *skiftv1.ReadyRequest) (*sk
 		return nil, connectError(err)
 	}
 	response := &skiftv1.ReadyResponse{
-		Nodes:            toNodes(out.Nodes, viewOr(req.GetView(), skiftv1.View_VIEW_SUMMARY)),
+		Nodes:            toNodes(out.Nodes, ViewOr(req.GetView(), skiftv1.View_VIEW_SUMMARY)),
 		NextPageToken:    nextPageToken(offset, size, len(out.Nodes)),
 		HeldCount:        int32(out.HeldCount),
 		HoldBlockerCount: out.HoldBlockerCount,

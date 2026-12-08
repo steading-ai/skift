@@ -1,0 +1,49 @@
+{
+  "description": "Keep a Claude Code agent oriented in its skift work: what is ready when a session starts, the lease it holds after a compaction, and what changed under that work after each tool call.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "skift",
+            "args": [
+              "hook",
+              "session-start"
+            ],
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "plugin:skift:skift",
+            "tool": "session",
+            "input": {
+              "hook_event": "${hook_event_name}"
+            }
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "plugin:skift:skift",
+            "tool": "updates",
+            "input": {
+              "hook_event": "${hook_event_name}"
+            },
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
