@@ -1,15 +1,12 @@
 package cli_test
 
 import (
-	"bytes"
-	"io"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
 	skiftv1 "github.com/steading-ai/skift/gen/skift/v1"
-	"github.com/steading-ai/skift/internal/cli"
 	"github.com/steading-ai/skift/internal/client"
 )
 
@@ -18,24 +15,6 @@ var _ = Describe("skift mcp heartbeat, hold, and focus", Label("unit"), func() {
 		s      *stub
 		socket string
 	)
-
-	startMCP := func(args ...string) *mcpSession {
-		GinkgoHelper()
-		inR, inW := io.Pipe()
-		outR, outW := io.Pipe()
-		stderr := &bytes.Buffer{}
-		exit := make(chan int, 1)
-		go func() {
-			defer GinkgoRecover()
-			exit <- cli.Run(append(args, "mcp"), inR, outW, stderr)
-			Expect(outW.Close()).To(Succeed())
-		}()
-		m := newMCPSession(inW, outR, stderr, exit)
-		DeferCleanup(func() {
-			inW.Close() //nolint:errcheck // already closed by specs that end the session
-		})
-		return m
-	}
 
 	BeforeEach(func() {
 		for _, k := range []string{client.EnvConfig, client.EnvSocket, client.EnvAddress, client.EnvProject} {

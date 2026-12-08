@@ -1,16 +1,13 @@
 package cli_test
 
 import (
-	"bytes"
 	"encoding/json"
-	"io"
 	"os"
 	"path/filepath"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"github.com/steading-ai/skift/internal/cli"
 	"github.com/steading-ai/skift/internal/client"
 )
 
@@ -53,29 +50,39 @@ func texts(res map[string]any) []string {
 	return out
 }
 
+// callTexts calls a tool and returns the text of its result's content.
+func callTexts(m *mcpSession, tool string, args map[string]any) []string {
+	GinkgoHelper()
+	return texts(m.send("tools/call", map[string]any{"name": tool, "arguments": args}))
+}
+
+// hookContext decodes a tool's answer to a hook: the event it names and
+// the text it hands the agent.
+func hookContext(raw string) (event, context string) {
+	GinkgoHelper()
+	var out struct {
+		HookSpecificOutput struct {
+			HookEventName     string `json:"hookEventName"`
+			AdditionalContext string `json:"additionalContext"`
+		} `json:"hookSpecificOutput"`
+	}
+	Expect(json.Unmarshal([]byte(raw), &out)).To(Succeed(), raw)
+	return out.HookSpecificOutput.HookEventName, out.HookSpecificOutput.AdditionalContext
+}
+
+// claimLease claims a node and returns the lease id.
+func claimLease(m *mcpSession) string {
+	GinkgoHelper()
+	res := m.call("claim", map[string]any{})
+	Expect(res.isError).To(BeFalse(), res.text)
+	return res.decode()["lease"].(map[string]any)["id"].(string)
+}
+
 var _ = Describe("skift mcp session", Label("unit"), func() {
 	var (
 		s      *stub
 		socket string
 	)
-
-	startMCP := func(args ...string) *mcpSession {
-		GinkgoHelper()
-		inR, inW := io.Pipe()
-		outR, outW := io.Pipe()
-		stderr := &bytes.Buffer{}
-		exit := make(chan int, 1)
-		go func() {
-			defer GinkgoRecover()
-			exit <- cli.Run(append(args, "mcp"), inR, outW, stderr)
-			Expect(outW.Close()).To(Succeed())
-		}()
-		m := newMCPSession(inW, outR, stderr, exit)
-		DeferCleanup(func() {
-			inW.Close() //nolint:errcheck // already closed by specs that end the session
-		})
-		return m
-	}
 
 	BeforeEach(func() {
 		for _, k := range []string{client.EnvConfig, client.EnvSocket, client.EnvAddress, client.EnvProject} {
@@ -92,15 +99,10 @@ var _ = Describe("skift mcp session", Label("unit"), func() {
 		s.newNode("Write the specs")
 		m := startMCP("--socket", socket, "--project", "platform")
 		m.initialize()
-		first := m.call("claim", map[string]any{})
-		Expect(first.isError).To(BeFalse(), first.text)
-		second := m.call("claim", map[string]any{})
-		Expect(second.isError).To(BeFalse(), second.text)
-		firstLease := first.decode()["lease"].(map[string]any)["id"].(string)
-		secondLease := second.decode()["lease"].(map[string]any)["id"].(string)
+		firstLease, secondLease := claimLease(m), claimLease(m)
 
 		By("when the session tool is called, as the compaction hook does")
-		lines := texts(m.send("tools/call", map[string]any{"name": "session", "arguments": map[string]any{}}))
+		lines := callTexts(m, "session", map[string]any{})
 
 		By("then it names each lease, its node and the node's title, one line each")
 		Expect(lines).To(HaveLen(1))
@@ -111,7 +113,7 @@ var _ = Describe("skift mcp session", Label("unit"), func() {
 		By("and a lease the session releases is no longer listed")
 		released := m.call("release", map[string]any{"lease_id": firstLease, "reason": "preempted"})
 		Expect(released.isError).To(BeFalse(), released.text)
-		lines = texts(m.send("tools/call", map[string]any{"name": "session", "arguments": map[string]any{}}))
+		lines = callTexts(m, "session", map[string]any{})
 		Expect(lines).To(HaveLen(1))
 		Expect(lines[0]).NotTo(ContainSubstring(firstLease))
 		Expect(lines[0]).To(ContainSubstring(secondLease))
@@ -122,20 +124,13 @@ var _ = Describe("skift mcp session", Label("unit"), func() {
 		s.newNode("Wire the hooks")
 		m := startMCP("--socket", socket, "--project", "platform")
 		m.initialize()
-		claimed := m.call("claim", map[string]any{})
-		Expect(claimed.isError).To(BeFalse(), claimed.text)
+		claimLease(m)
 
-		lines := texts(m.send("tools/call", map[string]any{"name": "session", "arguments": map[string]any{"hook_event": "SessionStart"}}))
+		lines := callTexts(m, "session", map[string]any{"hook_event": "SessionStart"})
 		Expect(lines).To(HaveLen(1))
-		var out struct {
-			HookSpecificOutput struct {
-				HookEventName     string `json:"hookEventName"`
-				AdditionalContext string `json:"additionalContext"`
-			} `json:"hookSpecificOutput"`
-		}
-		Expect(json.Unmarshal([]byte(lines[0]), &out)).To(Succeed(), lines[0])
-		Expect(out.HookSpecificOutput.HookEventName).To(Equal("SessionStart"))
-		Expect(out.HookSpecificOutput.AdditionalContext).To(ContainSubstring(`on platform#1 "Wire the hooks".`))
+		event, context := hookContext(lines[0])
+		Expect(event).To(Equal("SessionStart"))
+		Expect(context).To(ContainSubstring(`on platform#1 "Wire the hooks".`))
 		Expect(m.closeStdin()).To(Equal(0), m.stderr.String())
 	})
 

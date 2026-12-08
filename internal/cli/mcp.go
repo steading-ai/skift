@@ -153,6 +153,9 @@ type leaseHold struct {
 	// title is the held node's title when it was claimed, for the
 	// session tool to name the work as well as the reference.
 	title string
+	// nodeID and projectID are the held node's ids, which is how events
+	// name it.
+	nodeID, projectID string
 	// stop ends the heartbeat loop.
 	stop context.CancelFunc
 }
@@ -249,7 +252,7 @@ func (a *app) newMCPServer(in io.Reader, out, diag io.Writer, unconfigured error
 		held:         map[string]*leaseHold{},
 	}
 	if a.client != nil {
-		s.watch = newWatcher(a.client.Events, a.client.Graph, s.log)
+		s.watch = newWatcher(a.client.Events, a.client.Graph, s.heldLeases, s.log)
 	}
 	s.tools = s.toolset()
 	return s
@@ -469,7 +472,10 @@ func toolErrorText(tool string, err error) string {
 // hold records a lease claimed on node and starts renewing it.
 func (s *mcpServer) hold(lease *skiftv1.Lease, node *skiftv1.Node) {
 	ctx, stop := context.WithCancel(context.Background())
-	h := &leaseHold{id: lease.GetId(), ref: node.GetReference(), title: node.GetTitle(), stop: stop}
+	h := &leaseHold{
+		id: lease.GetId(), ref: node.GetReference(), title: node.GetTitle(),
+		nodeID: node.GetId(), projectID: node.GetProjectId(), stop: stop,
+	}
 	s.holdMu.Lock()
 	if _, exists := s.held[h.id]; exists {
 		s.holdMu.Unlock()
@@ -478,7 +484,7 @@ func (s *mcpServer) hold(lease *skiftv1.Lease, node *skiftv1.Node) {
 	}
 	s.held[h.id] = h
 	s.holdMu.Unlock()
-	s.watch.track(h.id, node)
+	s.watch.changed()
 	s.heartbeats.Add(1)
 	go func() {
 		defer s.heartbeats.Done()
@@ -495,7 +501,7 @@ func (s *mcpServer) forget(id string) {
 	s.holdMu.Unlock()
 	if ok {
 		h.stop()
-		s.watch.untrack(id)
+		s.watch.changed()
 	}
 }
 

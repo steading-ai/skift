@@ -54,9 +54,14 @@ type protoEnum interface {
 	Descriptor() protoreflect.EnumDescriptor
 }
 
-func orMint(id string) string {
+// requestID is the request id a mutation is sent with: the caller's, or a
+// new one, reported to RequestSent.
+func (s *Execution) requestID(id string) string {
 	if id == "" {
-		return client.NewRequestID()
+		id = client.NewRequestID()
+	}
+	if s.RequestSent != nil {
+		s.RequestSent(id)
 	}
 	return id
 }

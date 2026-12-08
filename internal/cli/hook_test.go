@@ -2,10 +2,10 @@ package cli_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"net"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -22,19 +22,15 @@ var _ = Describe("skift hook session-start", Label("unit"), func() {
 		socket string
 	)
 
-	type result struct {
-		code           int
-		stdout, stderr string
-	}
-
 	// sessionStart runs the hook as Claude Code does, with its JSON input
 	// on stdin.
 	sessionStart := func(socket, cwd string, args ...string) result {
 		GinkgoHelper()
-		stdout, stderr := &bytes.Buffer{}, &bytes.Buffer{}
-		input := `{"session_id":"abc","hook_event_name":"SessionStart","source":"startup","cwd":` + quote(cwd) + `}`
-		code := cli.Run(append([]string{"--socket", socket}, append(args, "hook", "session-start")...), strings.NewReader(input), stdout, stderr)
-		return result{code: code, stdout: stdout.String(), stderr: stderr.String()}
+		input, err := json.Marshal(map[string]string{"session_id": "abc", "hook_event_name": "SessionStart", "source": "startup", "cwd": cwd})
+		Expect(err).NotTo(HaveOccurred())
+		r := result{stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}}
+		r.code = cli.Run(append([]string{"--socket", socket}, append(args, "hook", "session-start")...), bytes.NewReader(input), r.stdout, r.stderr)
+		return r
 	}
 
 	// checkout makes a git checkout whose remotes are the URLs given.
@@ -104,8 +100,8 @@ var _ = Describe("skift hook session-start", Label("unit"), func() {
 		r := sessionStart(socket, dir)
 
 		By("then the agent's context holds one line saying four nodes are ready in skift, one at p1")
-		Expect(r.code).To(Equal(0), r.stderr)
-		Expect(r.stdout).To(Equal("skift: 4 nodes ready for an agent in skift, 1 of them p0 or p1.\n"))
+		Expect(r.code).To(Equal(0), r.stderr.String())
+		Expect(r.stdout.String()).To(Equal("skift: 4 nodes ready for an agent in skift, 1 of them p0 or p1.\n"))
 		sent := last[*skiftv1.ReadyRequest](s)
 		Expect(sent.GetFilter().GetProjects()).To(ConsistOf("skift"))
 		Expect(sent.GetFilter().GetAssigneeKind()).To(Equal(skiftv1.AssigneeKind_ASSIGNEE_KIND_AGENT), "a gate is a person's work, not an agent's")
@@ -118,16 +114,16 @@ var _ = Describe("skift hook session-start", Label("unit"), func() {
 
 		r := sessionStart(socket, dir, "--project", "platform")
 
-		Expect(r.code).To(Equal(0), r.stderr)
-		Expect(r.stdout).To(Equal("skift: 1 node ready for an agent in platform.\n"))
+		Expect(r.code).To(Equal(0), r.stderr.String())
+		Expect(r.stdout.String()).To(Equal("skift: 1 node ready for an agent in platform.\n"))
 		Expect(count[*skiftv1.ListProjectsRequest](s)).To(BeZero(), "the remotes were matched against the projects anyway")
 		Expect(last[*skiftv1.ReadyRequest](s).GetFilter().GetProjects()).To(ConsistOf("platform"))
 	})
 
 	It("says so when nothing is ready", func() {
 		r := sessionStart(socket, GinkgoT().TempDir(), "--project", "platform")
-		Expect(r.code).To(Equal(0), r.stderr)
-		Expect(r.stdout).To(Equal("skift: nothing ready for an agent in platform.\n"))
+		Expect(r.code).To(Equal(0), r.stderr.String())
+		Expect(r.stdout.String()).To(Equal("skift: nothing ready for an agent in platform.\n"))
 	})
 
 	Describe("Scenario: A session elsewhere is told nothing", func() {
@@ -138,21 +134,21 @@ var _ = Describe("skift hook session-start", Label("unit"), func() {
 
 		It("prints nothing for a checkout of a repository no project delivers to", func() {
 			r := sessionStart(socket, checkout("https://github.com/someone/else.git"))
-			Expect(r.code).To(Equal(0), r.stderr)
-			Expect(r.stdout).To(BeEmpty())
+			Expect(r.code).To(Equal(0), r.stderr.String())
+			Expect(r.stdout.String()).To(BeEmpty())
 			Expect(count[*skiftv1.ReadyRequest](s)).To(BeZero())
 		})
 
 		It("prints nothing for a directory that is not a checkout", func() {
 			r := sessionStart(socket, GinkgoT().TempDir())
-			Expect(r.code).To(Equal(0), r.stderr)
-			Expect(r.stdout).To(BeEmpty())
+			Expect(r.code).To(Equal(0), r.stderr.String())
+			Expect(r.stdout.String()).To(BeEmpty())
 		})
 
 		It("prints nothing for a directory that does not exist", func() {
 			r := sessionStart(socket, filepath.Join(GinkgoT().TempDir(), "gone"))
-			Expect(r.code).To(Equal(0), r.stderr)
-			Expect(r.stdout).To(BeEmpty())
+			Expect(r.code).To(Equal(0), r.stderr.String())
+			Expect(r.stdout.String()).To(BeEmpty())
 		})
 	})
 
@@ -160,8 +156,8 @@ var _ = Describe("skift hook session-start", Label("unit"), func() {
 		It("prints nothing and exits 0 when nothing listens", func() {
 			r := sessionStart(filepath.Join(GinkgoT().TempDir(), "absent.sock"), GinkgoT().TempDir(), "--project", "platform")
 			Expect(r.code).To(Equal(0))
-			Expect(r.stdout).To(BeEmpty())
-			Expect(r.stderr).To(ContainSubstring("skift hook session-start"))
+			Expect(r.stdout.String()).To(BeEmpty())
+			Expect(r.stderr.String()).To(ContainSubstring("skift hook session-start"))
 		})
 
 		It("prints nothing and exits 0 within its timeout when the service never answers", func() {
@@ -187,7 +183,7 @@ var _ = Describe("skift hook session-start", Label("unit"), func() {
 			By("then the hook prints nothing and exits 0 before its deadline")
 			Expect(time.Since(started)).To(BeNumerically("<", 2*time.Second))
 			Expect(r.code).To(Equal(0))
-			Expect(r.stdout).To(BeEmpty())
+			Expect(r.stdout.String()).To(BeEmpty())
 		})
 	})
 
@@ -208,16 +204,3 @@ var _ = Describe("skift hook session-start", Label("unit"), func() {
 		Expect(found).To(BeTrue(), "no SessionStart command hook runs skift hook session-start")
 	})
 })
-
-func quote(s string) string {
-	var b strings.Builder
-	b.WriteByte('"')
-	for _, r := range s {
-		if r == '"' || r == '\\' {
-			b.WriteByte('\\')
-		}
-		b.WriteRune(r)
-	}
-	b.WriteByte('"')
-	return b.String()
-}

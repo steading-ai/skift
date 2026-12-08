@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -18,24 +19,12 @@ func (s *mcpServer) toolset() []*mcpTool {
 	}
 	if s.app.client != nil {
 		execution.Graph, execution.Work = s.app.client.Graph, s.app.client.Work
-		if s.watch != nil {
-			execution.Graph, execution.Work = ownGraph{execution.Graph, s.watch}, ownWork{execution.Work, s.watch}
-		}
+		execution.RequestSent = s.watch.ownRequest
 	}
 	tools := mcptools.New(execution)
 	out := make([]*mcpTool, 0, len(tools))
 	for _, t := range tools {
-		description := t.Description
-		if t.Name == "heartbeat" {
-			description = `Renew a lease claimed elsewhere, or change a TTL; this session's leases
-renew themselves. A failed renewal means the lease is gone: claim again.`
-		}
-		if t.Name == "claim" {
-			// The server's instructions already say how a lease claimed
-			// here lives and ends, so the native HTTP paragraph goes.
-			description = strings.ReplaceAll(description, "\n\nNative HTTP callers heartbeat before expiry and explicitly release or complete\nwith lease_id; response end or disconnect does not renew or release. skift mcp stdio renews\nits claims in the background and attempts release on EOF or handled signal;\na hard kill leaves expiry. Holder writes may renew live leases.", "")
-		}
-		out = append(out, &mcpTool{name: t.Name, description: description, schema: t.InputSchema,
+		out = append(out, &mcpTool{name: t.Name, description: t.Description, schema: t.InputSchema,
 			invoke: func(ctx context.Context, args json.RawMessage) mcptools.Result {
 				if s.unconfigured != nil {
 					return mcptools.Result{IsError: true, Content: []mcptools.Content{{Type: "text", Text: s.unconfiguredText()}}}
@@ -89,20 +78,28 @@ func hookResult(tool string, raw json.RawMessage, text string) mcptools.Result {
 		HookEvent string `json:"hook_event"`
 	}
 	if len(raw) > 0 {
-		if err := json.Unmarshal(raw, &args); err != nil {
-			return mcptools.Result{IsError: true, Content: textContent(tool + ": " + err.Error())}
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&args); err != nil {
+			return mcptools.Result{IsError: true, Content: textContent(toolErrorText(tool, decodeUsage(err)))}
 		}
 	}
 	if text == "" || args.HookEvent == "" {
 		return mcptools.Result{Content: textContent(text)}
 	}
-	wrapped, err := json.Marshal(map[string]any{
-		"hookSpecificOutput": map[string]string{"hookEventName": args.HookEvent, "additionalContext": text},
-	})
-	if err != nil {
-		return mcptools.Result{IsError: true, Content: textContent(tool + ": " + err.Error())}
-	}
+	var out hookOutput
+	out.HookSpecificOutput.HookEventName = args.HookEvent
+	out.HookSpecificOutput.AdditionalContext = text
+	wrapped, _ := json.Marshal(out) //nolint:errchkjson // a struct of strings always marshals
 	return mcptools.Result{Content: textContent(string(wrapped))}
+}
+
+// hookOutput is a hook's answer carrying text for the agent's context.
+type hookOutput struct {
+	HookSpecificOutput struct {
+		HookEventName     string `json:"hookEventName"`
+		AdditionalContext string `json:"additionalContext"`
+	} `json:"hookSpecificOutput"`
 }
 
 // sessionText is one line per held lease, ordered by node reference.

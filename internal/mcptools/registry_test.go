@@ -170,6 +170,22 @@ var _ = Describe("shared tool execution", func() {
 		Expect(ts["show_node"].Invoke(context.Background(), json.RawMessage(`{"ref":"#1"}`)).IsError).To(BeTrue())
 	})
 
+	It("tells RequestSent the request id of every mutation it sends, supplied or minted", func() {
+		var sent []string
+		var minted string
+		w := workStub{claim: func(_ context.Context, r *skiftv1.ClaimNextRequest) (*skiftv1.ClaimNextResponse, error) {
+			if r.GetRequestId() != "supplied" {
+				minted = r.GetRequestId()
+			}
+			return &skiftv1.ClaimNextResponse{Lease: &skiftv1.Lease{Id: "committed"}}, nil
+		}}
+		ts := inventory(mcptools.Execution{Work: w, RequestSent: func(id string) { sent = append(sent, id) }})
+		Expect(ts["claim"].Invoke(context.Background(), json.RawMessage(`{"request_id":"supplied"}`)).IsError).To(BeFalse())
+		Expect(ts["claim"].Invoke(context.Background(), json.RawMessage(`{}`)).IsError).To(BeFalse())
+		Expect(minted).NotTo(BeEmpty())
+		Expect(sent).To(Equal([]string{"supplied", minted}))
+	})
+
 	It("passes the original cancellation and deadline into waiting Connect calls", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()

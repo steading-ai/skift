@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 
 	skiftv1 "github.com/steading-ai/skift/gen/skift/v1"
+	"github.com/steading-ai/skift/internal/domain"
 )
 
 // readyCountBound is how many ready nodes the session-start hook counts in
@@ -38,11 +39,6 @@ them nothing to do with skift.`,
 	}
 	cmd.AddCommand(a.sessionStartHookCommand())
 	return cmd
-}
-
-// sessionStartInput is the part of a SessionStart hook's input this reads.
-type sessionStartInput struct {
-	CWD string `json:"cwd"`
 }
 
 func (a *app) sessionStartHookCommand() *cobra.Command {
@@ -81,7 +77,9 @@ does not answer within --timeout.`,
 // sessionStartLine is the hook's whole output: empty when the session's
 // directory belongs to no project.
 func (a *app) sessionStartLine(ctx context.Context, stdin io.Reader) (string, error) {
-	var in sessionStartInput
+	var in struct {
+		CWD string `json:"cwd"`
+	}
 	if err := json.NewDecoder(stdin).Decode(&in); err != nil && err != io.EOF {
 		return "", fmt.Errorf("read the hook input: %w", err)
 	}
@@ -123,12 +121,13 @@ func readyPart(project string, res *skiftv1.ReadyResponse) string {
 	if len(nodes) == 0 {
 		return "nothing ready for an agent in " + project
 	}
+	more := res.GetNextPageToken() != ""
 	count := fmt.Sprint(len(nodes))
-	if res.GetNextPageToken() != "" {
+	if more {
 		count += " or more"
 	}
 	noun := "nodes"
-	if count == "1" {
+	if len(nodes) == 1 && !more {
 		noun = "node"
 	}
 	part := fmt.Sprintf("%s %s ready for an agent in %s", count, noun, project)
@@ -154,13 +153,11 @@ func projectsDeliveringTo(ctx context.Context, list func(context.Context, *skift
 		}
 	}
 	var out []string
+	// Pages are offsets, so a project created while they are read can
+	// appear on two of them.
 	seen := map[string]bool{}
-	token := ""
-	for range projectListPages {
-		res, err := list(ctx, &skiftv1.ListProjectsRequest{PageToken: token})
-		if err != nil {
-			return nil, err
-		}
+	err := eachPage(projectListPages, func(token string) (string, error) {
+		res, err := list(ctx, &skiftv1.ListProjectsRequest{PageSize: domain.MaxPageSize, PageToken: token})
 		for _, p := range res.GetProjects() {
 			if seen[p.GetId()] {
 				continue
@@ -170,12 +167,23 @@ func projectsDeliveringTo(ctx context.Context, list func(context.Context, *skift
 				out = append(out, p.GetSlug())
 			}
 		}
-		if res.GetNextPageToken() == "" || res.GetNextPageToken() == token {
-			break
+		return res.GetNextPageToken(), err
+	})
+	return out, err
+}
+
+// eachPage calls page with each page token in turn, starting from none,
+// until page fails, names no next page or the token it was given, or has
+// been called maxPages times. A maxPages of 0 sets no bound.
+func eachPage(maxPages int, page func(token string) (next string, err error)) error {
+	token := ""
+	for n := 1; ; n++ {
+		next, err := page(token)
+		if err != nil || next == "" || next == token || n == maxPages {
+			return err
 		}
-		token = res.GetNextPageToken()
+		token = next
 	}
-	return out, nil
 }
 
 // gitRemotes lists the URLs of every remote of the checkout at dir: none,

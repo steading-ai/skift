@@ -71,6 +71,25 @@ type mcpSession struct {
 
 // newMCPSession wires a session to the given streams and starts reading
 // responses.
+// startMCP runs the server in-process on pipes.
+func startMCP(args ...string) *mcpSession {
+	GinkgoHelper()
+	inR, inW := io.Pipe()
+	outR, outW := io.Pipe()
+	stderr := &bytes.Buffer{}
+	exit := make(chan int, 1)
+	go func() {
+		defer GinkgoRecover()
+		exit <- cli.Run(append(args, "mcp"), inR, outW, stderr)
+		Expect(outW.Close()).To(Succeed())
+	}()
+	m := newMCPSession(inW, outR, stderr, exit)
+	DeferCleanup(func() {
+		inW.Close() //nolint:errcheck // already closed by specs that end the session
+	})
+	return m
+}
+
 func newMCPSession(stdin io.WriteCloser, stdout io.Reader, stderr *bytes.Buffer, exit chan int) *mcpSession {
 	m := &mcpSession{stdin: stdin, stderr: stderr, exit: exit, pending: map[int64]chan map[string]any{}}
 	go func() {
@@ -243,25 +262,6 @@ var _ = Describe("skift mcp", Label("unit"), func() {
 		s      *stub
 		socket string
 	)
-
-	// startMCP runs the server in-process on pipes.
-	startMCP := func(args ...string) *mcpSession {
-		GinkgoHelper()
-		inR, inW := io.Pipe()
-		outR, outW := io.Pipe()
-		stderr := &bytes.Buffer{}
-		exit := make(chan int, 1)
-		go func() {
-			defer GinkgoRecover()
-			exit <- cli.Run(append(args, "mcp"), inR, outW, stderr)
-			Expect(outW.Close()).To(Succeed())
-		}()
-		m := newMCPSession(inW, outR, stderr, exit)
-		DeferCleanup(func() {
-			inW.Close() //nolint:errcheck // already closed by specs that end the session
-		})
-		return m
-	}
 
 	BeforeEach(func() {
 		for _, k := range []string{client.EnvConfig, client.EnvSocket, client.EnvAddress, client.EnvProject} {

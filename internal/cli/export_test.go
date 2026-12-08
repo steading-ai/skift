@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"os"
@@ -34,10 +33,10 @@ var RemoteKey = remoteKey
 // SummariesAfter is what the updates tool hands over once a session
 // holding the node heldID, referenced as heldRef, has seen events.
 func SummariesAfter(heldID, heldRef string, events []*skiftv1.Event) string {
-	w := newWatcher(nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	w.watched[heldID] = watchedNode{label: heldRef}
+	held := []*leaseHold{{nodeID: heldID, ref: heldRef}}
+	w := newWatcher(nil, nil, func() []*leaseHold { return held }, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	for _, ev := range events {
-		w.observe(context.Background(), ev)
+		w.observe(ev)
 	}
 	return w.drain()
 }

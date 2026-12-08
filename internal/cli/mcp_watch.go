@@ -6,12 +6,19 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/structpb"
+
 	skiftv1 "github.com/steading-ai/skift/gen/skift/v1"
 	"github.com/steading-ai/skift/gen/skift/v1/skiftv1connect"
+	"github.com/steading-ai/skift/internal/domain"
 	"github.com/steading-ai/skift/internal/mcptools"
 )
 
@@ -35,253 +42,229 @@ const (
 	ownRequestsBound = 512
 	// watchRetryMax caps the wait before reopening a broken stream.
 	watchRetryMax = 30 * time.Second
+	// refreshTimeout bounds one recompute of the watched set.
+	refreshTimeout = 10 * time.Second
 	// commentExcerpt is how much of a comment a summary quotes.
 	commentExcerpt = 120
 	// maxAncestors bounds the parent chain read above a held node.
 	maxAncestors = 16
 )
 
-// watchedOps are the operations worth telling an agent about. Claims,
-// heartbeats, artifacts and node creation are left out: they are the
-// ordinary traffic of work, not news about it.
-var watchedOps = []string{
-	"update_node", "drop_node", "complete_node", "reopen_node",
-	"add_edge", "remove_edge", "add_comment", "edit_comment",
-	"hold_node", "unhold_node", "release_lease", "expire_lease",
+// news is how each watched operation reads in a summary, after the node
+// and before who did it, and whether the event's reason follows.
+var news = map[string]struct {
+	phrase string
+	reason bool
+}{
+	domain.OpEditComment:  {"a comment was edited", false},
+	domain.OpDropNode:     {"dropped", true},
+	domain.OpCompleteNode: {"completed", false},
+	domain.OpReopenNode:   {"reopened", true},
+	domain.OpAddEdge:      {"a blocker was added", false},
+	domain.OpRemoveEdge:   {"a blocker was removed", false},
+	domain.OpHoldNode:     {"held", true},
+	domain.OpUnholdNode:   {"released from its hold", false},
+	domain.OpReleaseLease: {"its lease was released", true},
 }
 
-// watchedNode is why a node is watched: held itself, or related to a held
-// node.
-type watchedNode struct {
-	// label names the node in a summary: its reference, and for a node
-	// that is not held, how it relates to the one that is.
-	label string
-}
-
-// heldNode is a node this process holds a lease on.
-type heldNode struct {
-	id, ref, projectID string
-}
+// watchedOps are the operations worth telling an agent about: those news
+// phrases, and the three summarize words itself. Claims, heartbeats,
+// artifacts and node creation are left out: they are the ordinary traffic
+// of work, not news about it.
+var watchedOps = append(slices.Sorted(maps.Keys(news)), domain.OpAddComment, domain.OpUpdateNode, domain.OpExpireLease)
 
 // watcher follows the change stream for the nodes this process holds.
 type watcher struct {
 	events skiftv1connect.EventServiceClient
 	graph  skiftv1connect.GraphServiceClient
-	log    interface {
-		Warn(string, ...any)
-	}
+	log    *slog.Logger
+	// held lists the leases this process holds.
+	held func() []*leaseHold
 
-	mu      sync.Mutex
-	held    map[string]heldNode // by lease id
-	watched map[string]watchedNode
+	mu sync.Mutex
+	// related labels the nodes watched for their relation to a held one,
+	// by id: its ancestors and its blockers.
+	related map[string]string
 	pending []string
 	dropped int
-	own     []string
-	ownSet  map[string]bool
+	// own is a ring of the request ids this process sent.
+	own     [ownRequestsBound]string
+	ownNext int
 	cancel  context.CancelFunc
 	cursor  string
 
-	// recompute serialises recomputing the watched set.
-	recompute sync.Mutex
-	// loops counts running stream loops, for shutdown to wait on.
+	// stale asks for the related nodes to be recomputed; a request made
+	// while one is waiting is the same request.
+	stale chan struct{}
+	// loops counts the running stream and refresh loops, for shutdown to
+	// wait on.
 	loops sync.WaitGroup
 }
 
-func newWatcher(events skiftv1connect.EventServiceClient, graph skiftv1connect.GraphServiceClient, log interface{ Warn(string, ...any) }) *watcher {
+func newWatcher(events skiftv1connect.EventServiceClient, graph skiftv1connect.GraphServiceClient, held func() []*leaseHold, log *slog.Logger) *watcher {
 	return &watcher{
-		events: events, graph: graph, log: log,
-		held: map[string]heldNode{}, watched: map[string]watchedNode{}, ownSet: map[string]bool{},
+		events: events, graph: graph, held: held, log: log,
+		related: map[string]string{}, stale: make(chan struct{}, 1),
 	}
 }
 
 // ownRequest records a request id this process sent, so the events it
 // caused are not reported back to the agent that caused them.
 func (w *watcher) ownRequest(id string) {
-	if w == nil {
-		return
-	}
-	if id == "" {
+	if w == nil || id == "" {
 		return
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.ownSet[id] {
-		return
-	}
-	w.own = append(w.own, id)
-	w.ownSet[id] = true
-	if len(w.own) > ownRequestsBound {
-		delete(w.ownSet, w.own[0])
-		w.own = w.own[1:]
-	}
+	w.own[w.ownNext] = id
+	w.ownNext = (w.ownNext + 1) % ownRequestsBound
 }
 
-// track starts watching a node this process now holds, opening the
-// stream if it is the first.
-func (w *watcher) track(leaseID string, n *skiftv1.Node) {
+// changed is told the held leases changed. The first opens the stream and
+// the last closes it; any other has the related nodes recomputed.
+// Summaries already waiting stay for the next updates call.
+func (w *watcher) changed() {
 	if w == nil {
 		return
 	}
-	h := heldNode{id: n.GetId(), ref: n.GetReference(), projectID: n.GetProjectId()}
 	w.mu.Lock()
-	w.held[leaseID] = h
-	// The held node itself is watched at once; its relations follow when
-	// the recompute below has listed them.
-	w.watched[h.id] = watchedNode{label: h.ref}
-	start := w.cancel == nil
+	held := len(w.held())
 	var ctx context.Context
-	if start {
+	var stop context.CancelFunc
+	switch {
+	case held == 0 && w.cancel != nil:
+		stop, w.cancel = w.cancel, nil
+		w.related = map[string]string{}
+	case held > 0 && w.cancel == nil:
 		ctx, w.cancel = context.WithCancel(context.Background())
 		w.cursor = ""
-	}
-	w.mu.Unlock()
-	if start {
-		w.loops.Add(1)
-		go func() {
-			defer w.loops.Done()
-			w.follow(ctx)
-		}()
-	}
-	go w.refresh(context.Background())
-}
-
-// untrack stops watching a lease's node, and closes the stream with the
-// last one. Summaries already waiting stay for the next updates call.
-func (w *watcher) untrack(leaseID string) {
-	if w == nil {
-		return
-	}
-	w.mu.Lock()
-	if _, ok := w.held[leaseID]; !ok {
-		w.mu.Unlock()
-		return
-	}
-	delete(w.held, leaseID)
-	var stop context.CancelFunc
-	if len(w.held) == 0 {
-		stop, w.cancel = w.cancel, nil
-		w.watched = map[string]watchedNode{}
 	}
 	w.mu.Unlock()
 	if stop != nil {
 		stop()
 		return
 	}
-	go w.refresh(context.Background())
+	if ctx != nil {
+		w.loops.Add(2)
+		go func() {
+			defer w.loops.Done()
+			w.follow(ctx)
+		}()
+		go func() {
+			defer w.loops.Done()
+			w.refresher(ctx)
+		}()
+	}
+	w.requestRefresh()
 }
 
-// wait blocks until every stream loop has ended.
+// wait blocks until every loop has ended.
 func (w *watcher) wait() {
 	if w != nil {
 		w.loops.Wait()
 	}
 }
 
-// refresh recomputes the watched set from the graph: each held node, its
-// ancestors by parent, and the nodes that block it.
-func (w *watcher) refresh(ctx context.Context) {
-	w.recompute.Lock()
-	defer w.recompute.Unlock()
-	w.mu.Lock()
-	held := make([]heldNode, 0, len(w.held))
-	for _, h := range w.held {
-		held = append(held, h)
+func (w *watcher) requestRefresh() {
+	select {
+	case w.stale <- struct{}{}:
+	default:
 	}
-	w.mu.Unlock()
-
-	watched := map[string]watchedNode{}
-	listed := map[string]map[string]*skiftv1.Node{} // project id to its nodes by id
-	for _, h := range held {
-		watched[h.id] = watchedNode{label: h.ref}
-	}
-	for _, h := range held {
-		nodes, ok := listed[h.projectID]
-		if !ok {
-			var err error
-			nodes, err = w.listProject(ctx, h.projectID)
-			if err != nil {
-				w.log.Warn("list the held node's project to name its relations", "node", h.ref, "error", err)
-			}
-			listed[h.projectID] = nodes
-		}
-		// Only the full view carries a node's parent, and a reference
-		// cannot name a node by id, so the chain is read one ancestor at
-		// a time, each id named through the listing.
-		res, err := w.graph.GetNode(ctx, &skiftv1.GetNodeRequest{Node: h.ref, View: skiftv1.View_VIEW_FULL})
-		if err != nil {
-			w.log.Warn("read the held node to watch its parent and blockers", "node", h.ref, "error", err)
-			continue
-		}
-		for _, e := range res.GetEdges() {
-			if e.GetTo() != h.id || e.GetKind() != skiftv1.EdgeKind_EDGE_KIND_BLOCKS {
-				continue
-			}
-			if _, seen := watched[e.GetFrom()]; !seen {
-				watched[e.GetFrom()] = watchedNode{label: relatedLabel(nodes[e.GetFrom()], "blocker", h.ref)}
-			}
-		}
-		relation := "parent"
-		for id, depth := res.GetNode().GetParentId(), 0; id != "" && depth < maxAncestors; depth++ {
-			if _, seen := watched[id]; seen {
-				break
-			}
-			ancestor := nodes[id]
-			watched[id] = watchedNode{label: relatedLabel(ancestor, relation, h.ref)}
-			relation = "ancestor"
-			if ancestor.GetReference() == "" {
-				break
-			}
-			up, err := w.graph.GetNode(ctx, &skiftv1.GetNodeRequest{Node: ancestor.GetReference(), View: skiftv1.View_VIEW_FULL})
-			if err != nil {
-				w.log.Warn("read an ancestor of the held node", "node", ancestor.GetReference(), "error", err)
-				break
-			}
-			id = up.GetNode().GetParentId()
-		}
-	}
-
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	// A lease that ended while the graph was read is not watched.
-	for _, h := range w.held {
-		watched[h.id] = watchedNode{label: h.ref}
-	}
-	if len(w.held) == 0 {
-		watched = map[string]watchedNode{}
-	}
-	w.watched = watched
 }
 
-// listProject reads every node of a project, by id: the summary view
-// carries the id and the reference, which is how an id from an edge or a
-// parent becomes a reference.
-func (w *watcher) listProject(ctx context.Context, projectID string) (map[string]*skiftv1.Node, error) {
-	out := map[string]*skiftv1.Node{}
-	var projects []string
-	if projectID != "" {
-		projects = []string{projectID}
-	}
-	token := ""
+// refresher recomputes the related nodes whenever they are stale, until
+// ctx ends.
+func (w *watcher) refresher(ctx context.Context) {
 	for {
-		res, err := w.graph.ListNodes(ctx, &skiftv1.ListNodesRequest{
-			Filter: &skiftv1.NodeFilter{Projects: projects}, View: skiftv1.View_VIEW_SUMMARY, PageToken: token,
-		})
-		if err != nil {
-			return out, err
+		select {
+		case <-ctx.Done():
+			return
+		case <-w.stale:
 		}
-		for _, n := range res.GetNodes() {
-			out[n.GetId()] = n
+		rctx, cancel := context.WithTimeout(ctx, refreshTimeout)
+		related := map[string]string{}
+		for _, h := range w.held() {
+			w.relate(rctx, h, related)
 		}
-		if res.GetNextPageToken() == "" || res.GetNextPageToken() == token {
-			return out, nil
+		cancel()
+		w.mu.Lock()
+		if ctx.Err() == nil {
+			w.related = related
 		}
-		token = res.GetNextPageToken()
+		w.mu.Unlock()
 	}
+}
+
+// relate adds to related the nodes that block h's node and its ancestors
+// by parent, each labelled by how it relates to h.
+func (w *watcher) relate(ctx context.Context, h *leaseHold, related map[string]string) {
+	// Only the full view carries a node's parent.
+	res, err := w.graph.GetNode(ctx, &skiftv1.GetNodeRequest{Node: h.ref, View: skiftv1.View_VIEW_FULL})
+	if err != nil {
+		w.log.Warn("read the held node to watch its parent and blockers", "node", h.ref, "error", err)
+		return
+	}
+	var blockers []string
+	for _, e := range res.GetEdges() {
+		if e.GetTo() == h.nodeID && e.GetKind() == skiftv1.EdgeKind_EDGE_KIND_BLOCKS {
+			blockers = append(blockers, e.GetFrom())
+		}
+	}
+	parent := res.GetNode().GetParentId()
+	if len(blockers) == 0 && parent == "" {
+		return
+	}
+	// Edges and parents name nodes by id, and a request names a node only
+	// by reference, so the project's listing is what turns one into the
+	// other.
+	refs, err := w.references(ctx, h.projectID)
+	if err != nil {
+		w.log.Warn("list the held node's project to name its relations", "node", h.ref, "error", err)
+	}
+	for _, id := range blockers {
+		if _, seen := related[id]; !seen {
+			related[id] = relatedLabel(refs[id], "blocker", h.ref)
+		}
+	}
+	relation := "parent"
+	for depth := 0; parent != "" && depth < maxAncestors; depth++ {
+		if _, seen := related[parent]; seen {
+			return
+		}
+		ref := refs[parent]
+		related[parent] = relatedLabel(ref, relation, h.ref)
+		relation = "ancestor"
+		if ref == "" {
+			return
+		}
+		up, err := w.graph.GetNode(ctx, &skiftv1.GetNodeRequest{Node: ref, View: skiftv1.View_VIEW_FULL})
+		if err != nil {
+			w.log.Warn("read an ancestor of the held node", "node", ref, "error", err)
+			return
+		}
+		parent = up.GetNode().GetParentId()
+	}
+}
+
+// references maps the id of every node in a project to its reference.
+func (w *watcher) references(ctx context.Context, projectID string) (map[string]string, error) {
+	out := map[string]string{}
+	err := eachPage(0, func(token string) (string, error) {
+		res, err := w.graph.ListNodes(ctx, &skiftv1.ListNodesRequest{
+			Filter: &skiftv1.NodeFilter{Projects: []string{projectID}}, View: skiftv1.View_VIEW_SUMMARY,
+			PageSize: domain.MaxPageSize, PageToken: token,
+		})
+		for _, n := range res.GetNodes() {
+			out[n.GetId()] = n.GetReference()
+		}
+		return res.GetNextPageToken(), err
+	})
+	return out, err
 }
 
 // relatedLabel names a node by how it relates to a held one.
-func relatedLabel(n *skiftv1.Node, relation, heldRef string) string {
-	if ref := n.GetReference(); ref != "" {
+func relatedLabel(ref, relation, heldRef string) string {
+	if ref != "" {
 		return fmt.Sprintf("%s (%s of %s)", ref, relation, heldRef)
 	}
 	return fmt.Sprintf("a %s of %s", relation, heldRef)
@@ -295,12 +278,15 @@ func (w *watcher) follow(ctx context.Context) {
 		w.mu.Lock()
 		cursor := w.cursor
 		w.mu.Unlock()
-		err := w.read(ctx, cursor)
+		received, err := w.read(ctx, cursor)
 		if ctx.Err() != nil {
 			return
 		}
 		if err != nil {
 			w.log.Warn("change stream broke; reopening it", "error", err, "retry_in", backoff)
+		}
+		if received {
+			backoff = time.Second
 		}
 		select {
 		case <-ctx.Done():
@@ -311,55 +297,69 @@ func (w *watcher) follow(ctx context.Context) {
 	}
 }
 
-// read consumes one stream until it ends.
-func (w *watcher) read(ctx context.Context, cursor string) error {
+// read consumes one stream until it ends, and reports whether it
+// delivered anything.
+func (w *watcher) read(ctx context.Context, cursor string) (bool, error) {
 	stream, err := w.events.WatchEvents(ctx, &skiftv1.WatchEventsRequest{Cursor: cursor, Ops: watchedOps})
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer stream.Close() //nolint:errcheck // the stream ends with the read
+	received := false
 	for {
 		res, err := stream.Receive()
 		if errors.Is(err, io.EOF) {
-			return nil
+			return received, nil
 		}
 		if err != nil {
-			return err
+			return received, err
 		}
+		received = true
 		w.mu.Lock()
 		if res.GetCursor() != "" {
 			w.cursor = res.GetCursor()
 		}
 		w.mu.Unlock()
 		if ev := res.GetEvent(); ev != nil {
-			w.observe(ctx, ev)
+			w.observe(ev)
 		}
 	}
 }
 
 // observe summarises one event when it is news about a watched node.
-func (w *watcher) observe(ctx context.Context, ev *skiftv1.Event) {
+func (w *watcher) observe(ev *skiftv1.Event) {
+	label, watched := w.label(ev.GetNodeId())
 	w.mu.Lock()
-	node, watched := w.watched[ev.GetNodeId()]
-	own := w.ownSet[ev.GetRequestId()]
-	w.mu.Unlock()
-	if !watched || own {
+	defer w.mu.Unlock()
+	if id := ev.GetRequestId(); !watched || id != "" && slices.Contains(w.own[:], id) {
 		return
 	}
-	if line := summarize(node.label, ev); line != "" {
-		w.mu.Lock()
+	if line := summarize(label, ev); line != "" {
 		if len(w.pending) < updatesBound {
 			w.pending = append(w.pending, line)
 		} else {
 			w.dropped++
 		}
-		w.mu.Unlock()
 	}
 	// A change to who a held node's relations are is a change to what is
 	// watched.
 	if reshapes(ev) {
-		w.refresh(ctx)
+		w.requestRefresh()
 	}
+}
+
+// label is how a summary names a watched node: a held node by its
+// reference, any other by how it relates to one.
+func (w *watcher) label(nodeID string) (string, bool) {
+	for _, h := range w.held() {
+		if h.nodeID == nodeID {
+			return h.ref, true
+		}
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	label, ok := w.related[nodeID]
+	return label, ok
 }
 
 // drain hands over the waiting summaries and forgets them.
@@ -390,10 +390,10 @@ func (w *watcher) drain() string {
 // blockers.
 func reshapes(ev *skiftv1.Event) bool {
 	switch ev.GetOp() {
-	case "add_edge", "remove_edge":
+	case domain.OpAddEdge, domain.OpRemoveEdge:
 		return true
-	case "update_node":
-		return field(ev.GetBefore().AsMap(), "ParentID") != field(ev.GetAfter().AsMap(), "ParentID")
+	case domain.OpUpdateNode:
+		return field(ev.GetBefore(), "ParentID") != field(ev.GetAfter(), "ParentID")
 	}
 	return false
 }
@@ -402,42 +402,27 @@ func reshapes(ev *skiftv1.Event) bool {
 // event not worth a line.
 func summarize(label string, ev *skiftv1.Event) string {
 	who := actor(ev.GetPrincipalKind())
-	before, after := ev.GetBefore().AsMap(), ev.GetAfter().AsMap()
-	reason := ""
-	if r := ev.GetReason(); r != "" {
-		reason = " (" + r + ")"
-	}
 	switch ev.GetOp() {
-	case "add_comment":
-		return fmt.Sprintf("%s: comment from %s: %q", label, who, excerpt(field(after, "Body")))
-	case "edit_comment":
-		return fmt.Sprintf("%s: a comment was edited by %s", label, who)
-	case "update_node":
-		changed := changedFields(before, after)
+	case domain.OpAddComment:
+		return fmt.Sprintf("%s: comment from %s: %q", label, who, excerpt(field(ev.GetAfter(), "Body")))
+	case domain.OpUpdateNode:
+		changed := changedFields(ev.GetBefore(), ev.GetAfter())
 		if len(changed) == 0 {
 			return ""
 		}
 		return fmt.Sprintf("%s: %s changed by %s", label, strings.Join(changed, ", "), who)
-	case "drop_node":
-		return fmt.Sprintf("%s: dropped by %s%s", label, who, reason)
-	case "complete_node":
-		return fmt.Sprintf("%s: completed by %s", label, who)
-	case "reopen_node":
-		return fmt.Sprintf("%s: reopened by %s%s", label, who, reason)
-	case "add_edge":
-		return fmt.Sprintf("%s: a blocker was added by %s", label, who)
-	case "remove_edge":
-		return fmt.Sprintf("%s: a blocker was removed by %s", label, who)
-	case "hold_node":
-		return fmt.Sprintf("%s: held by %s%s", label, who, reason)
-	case "unhold_node":
-		return fmt.Sprintf("%s: released from its hold by %s", label, who)
-	case "release_lease":
-		return fmt.Sprintf("%s: its lease was released by %s%s", label, who, reason)
-	case "expire_lease":
-		return fmt.Sprintf("%s: its lease expired", label)
+	case domain.OpExpireLease:
+		return label + ": its lease expired"
 	}
-	return ""
+	n, ok := news[ev.GetOp()]
+	if !ok {
+		return ""
+	}
+	line := fmt.Sprintf("%s: %s by %s", label, n.phrase, who)
+	if r := ev.GetReason(); n.reason && r != "" {
+		line += " (" + r + ")"
+	}
+	return line
 }
 
 // nodeFields are the fields of a node an agent working it cares about, in
@@ -447,25 +432,18 @@ var nodeFields = []struct{ key, name string }{
 	{"Kind", "kind"}, {"Labels", "labels"}, {"AssigneeKind", "assignee kind"}, {"Assignee", "assignee"},
 }
 
-func changedFields(before, after map[string]any) []string {
+func changedFields(before, after *structpb.Struct) []string {
 	var out []string
 	for _, f := range nodeFields {
-		if !jsonEqual(before[f.key], after[f.key]) {
+		if !proto.Equal(before.GetFields()[f.key], after.GetFields()[f.key]) {
 			out = append(out, f.name)
 		}
 	}
 	return out
 }
 
-func jsonEqual(a, b any) bool {
-	ja, _ := json.Marshal(a)
-	jb, _ := json.Marshal(b)
-	return string(ja) == string(jb)
-}
-
-func field(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
+func field(s *structpb.Struct, key string) string {
+	return s.GetFields()[key].GetStringValue()
 }
 
 // excerpt is the start of a comment: its first line, cut short.
@@ -499,26 +477,4 @@ func (s *mcpServer) updatesTool() *mcpTool {
 			return hookResult("updates", raw, s.watch.drain())
 		},
 	}
-}
-
-// ownGraph and ownWork record the request id of every write the tools
-// send, so the watcher can tell the events this process caused.
-type ownGraph struct {
-	skiftv1connect.GraphServiceClient
-	w *watcher
-}
-
-func (g ownGraph) ApplyPatch(ctx context.Context, req *skiftv1.ApplyPatchRequest) (*skiftv1.ApplyPatchResponse, error) {
-	g.w.ownRequest(req.GetRequestId())
-	return g.GraphServiceClient.ApplyPatch(ctx, req)
-}
-
-type ownWork struct {
-	skiftv1connect.WorkServiceClient
-	w *watcher
-}
-
-func (o ownWork) Release(ctx context.Context, req *skiftv1.ReleaseRequest) (*skiftv1.ReleaseResponse, error) {
-	o.w.ownRequest(req.GetRequestId())
-	return o.WorkServiceClient.Release(ctx, req)
 }

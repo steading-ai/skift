@@ -1,10 +1,7 @@
 package cli_test
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
-	"io"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -25,24 +22,6 @@ var _ = Describe("skift mcp updates", Label("unit"), func() {
 		held, epic, sibling *skiftv1.Node
 		eventSeq            atomic.Int64
 	)
-
-	startMCP := func(args ...string) *mcpSession {
-		GinkgoHelper()
-		inR, inW := io.Pipe()
-		outR, outW := io.Pipe()
-		stderr := &bytes.Buffer{}
-		exit := make(chan int, 1)
-		go func() {
-			defer GinkgoRecover()
-			exit <- cli.Run(append(args, "mcp"), inR, outW, stderr)
-			Expect(outW.Close()).To(Succeed())
-		}()
-		m := newMCPSession(inW, outR, stderr, exit)
-		DeferCleanup(func() {
-			inW.Close() //nolint:errcheck // already closed by specs that end the session
-		})
-		return m
-	}
 
 	// event builds a change-stream event on a node.
 	event := func(n *skiftv1.Node, op string, kind skiftv1.PrincipalKind, before, after map[string]any) *skiftv1.Event {
@@ -76,7 +55,16 @@ var _ = Describe("skift mcp updates", Label("unit"), func() {
 	// has none.
 	updates := func(m *mcpSession, args map[string]any) string {
 		GinkgoHelper()
-		return strings.Join(texts(m.send("tools/call", map[string]any{"name": "updates", "arguments": args})), "")
+		return strings.Join(callTexts(m, "updates", args), "")
+	}
+
+	// nextUpdates waits for the updates tool to have something, and
+	// returns it.
+	nextUpdates := func(m *mcpSession) string {
+		GinkgoHelper()
+		var text string
+		Eventually(func() string { text = updates(m, map[string]any{}); return text }).ShouldNot(BeEmpty())
+		return text
 	}
 
 	// settle waits until the session is watching n: it comments on n
@@ -99,11 +87,14 @@ var _ = Describe("skift mcp updates", Label("unit"), func() {
 		}).Should(ContainSubstring(fmt.Sprintf(`"probe %d"`, probes)))
 	}
 
-	claim := func(m *mcpSession) string {
+	// watching starts a session that holds platform#1 and is watching n.
+	watching := func(n *skiftv1.Node) *mcpSession {
 		GinkgoHelper()
-		res := m.call("claim", map[string]any{})
-		Expect(res.isError).To(BeFalse(), res.text)
-		return res.decode()["lease"].(map[string]any)["id"].(string)
+		m := startMCP("--socket", socket, "--project", "platform")
+		m.initialize()
+		claimLease(m)
+		settle(m, n)
+		return m
 	}
 
 	BeforeEach(func() {
@@ -124,17 +115,13 @@ var _ = Describe("skift mcp updates", Label("unit"), func() {
 	})
 
 	It("Scenario: A comment on the held node reaches the agent mid-task", func() {
-		m := startMCP("--socket", socket, "--project", "platform")
-		m.initialize()
-		claim(m)
-		settle(m, held)
+		m := watching(held)
 
 		By("when another agent comments on platform#1")
 		push(comment(held, "Try the v2 endpoint first.\nIt already handles retries."))
 
 		By("then the next updates call names platform#1, the commenter and the start of the comment")
-		var text string
-		Eventually(func() string { text = updates(m, map[string]any{}); return text }).ShouldNot(BeEmpty())
+		text := nextUpdates(m)
 		Expect(text).To(ContainSubstring(`platform#1: comment from an agent: "Try the v2 endpoint first."`))
 		Expect(text).NotTo(ContainSubstring("It already handles retries"), "a summary quotes the first line only")
 
@@ -144,10 +131,7 @@ var _ = Describe("skift mcp updates", Label("unit"), func() {
 	})
 
 	It("Scenario: A change to the epic reaches the agent, and siblings are not news", func() {
-		m := startMCP("--socket", socket, "--project", "platform")
-		m.initialize()
-		claim(m)
-		settle(m, epic)
+		m := watching(epic)
 
 		By("when platform#3, another child of platform#2, is edited")
 		push(event(sibling, "update_node", skiftv1.PrincipalKind_PRINCIPAL_KIND_USER,
@@ -158,8 +142,7 @@ var _ = Describe("skift mcp updates", Label("unit"), func() {
 			map[string]any{"Title": "Hooks epic", "Body": "old direction"}, map[string]any{"Title": "Hooks epic", "Body": "new direction"}))
 
 		By("then the agent hears that platform#2, parent of platform#1, was edited, and nothing about platform#3")
-		var text string
-		Eventually(func() string { text = updates(m, map[string]any{}); return text }).ShouldNot(BeEmpty())
+		text := nextUpdates(m)
 		Expect(text).To(ContainSubstring("platform#2 (parent of platform#1): body changed by a person"))
 		Expect(text).NotTo(ContainSubstring("platform#3"))
 		Expect(m.closeStdin()).To(Equal(0), m.stderr.String())
@@ -169,23 +152,16 @@ var _ = Describe("skift mcp updates", Label("unit"), func() {
 		blocker := s.newNode("Blocker")
 		blocker.Ready = false
 		s.edges = append(s.edges, &skiftv1.Edge{From: blocker.GetId(), To: held.GetId(), Kind: skiftv1.EdgeKind_EDGE_KIND_BLOCKS})
-		m := startMCP("--socket", socket, "--project", "platform")
-		m.initialize()
-		claim(m)
-		settle(m, blocker)
+		m := watching(blocker)
 
 		push(event(blocker, "reopen_node", skiftv1.PrincipalKind_PRINCIPAL_KIND_USER, nil, nil))
-		var text string
-		Eventually(func() string { text = updates(m, map[string]any{}); return text }).ShouldNot(BeEmpty())
+		text := nextUpdates(m)
 		Expect(text).To(ContainSubstring("platform#4 (blocker of platform#1): reopened by a person"))
 		Expect(m.closeStdin()).To(Equal(0), m.stderr.String())
 	})
 
 	It("Scenario: The agent hears that its node was dropped", func() {
-		m := startMCP("--socket", socket, "--project", "platform")
-		m.initialize()
-		claim(m)
-		settle(m, held)
+		m := watching(held)
 
 		By("when platform#1 is dropped as superseded")
 		ev := event(held, "drop_node", skiftv1.PrincipalKind_PRINCIPAL_KIND_USER, nil, nil)
@@ -198,10 +174,7 @@ var _ = Describe("skift mcp updates", Label("unit"), func() {
 	})
 
 	It("does not report the events this session caused itself", func() {
-		m := startMCP("--socket", socket, "--project", "platform")
-		m.initialize()
-		claim(m)
-		settle(m, held)
+		m := watching(held)
 
 		By("given the session comments on its own node")
 		res := m.call("comment", map[string]any{"ref": "#1", "body": "Halfway there."})
@@ -216,23 +189,17 @@ var _ = Describe("skift mcp updates", Label("unit"), func() {
 		push(comment(held, "Someone else's note"))
 
 		By("then only the other comment is reported")
-		var text string
-		Eventually(func() string { text = updates(m, map[string]any{}); return text }).ShouldNot(BeEmpty())
+		text := nextUpdates(m)
 		Expect(text).To(ContainSubstring("Someone else's note"))
 		Expect(text).NotTo(ContainSubstring("Halfway there."))
 		Expect(m.closeStdin()).To(Equal(0), m.stderr.String())
 	})
 
 	It("answers a hook in the hook's own shape, and with nothing when there is nothing", func() {
-		m := startMCP("--socket", socket, "--project", "platform")
-		m.initialize()
-		claim(m)
-		settle(m, held)
+		m := watching(held)
 
 		By("with nothing waiting, the hook gets no text, so nothing is added to the context")
-		res := m.send("tools/call", map[string]any{"name": "updates", "arguments": map[string]any{"hook_event": "PostToolUse"}})
-		Expect(res).NotTo(HaveKeyWithValue("isError", true))
-		Expect(texts(res)).To(BeEmpty())
+		Expect(callTexts(m, "updates", map[string]any{"hook_event": "PostToolUse"})).To(BeEmpty())
 
 		By("with a summary waiting, the hook gets one JSON object carrying it as additionalContext")
 		push(comment(held, "Look at the retry budget."))
@@ -241,15 +208,9 @@ var _ = Describe("skift mcp updates", Label("unit"), func() {
 			raw = updates(m, map[string]any{"hook_event": "PostToolUse"})
 			return raw
 		}).ShouldNot(BeEmpty())
-		var out struct {
-			HookSpecificOutput struct {
-				HookEventName     string `json:"hookEventName"`
-				AdditionalContext string `json:"additionalContext"`
-			} `json:"hookSpecificOutput"`
-		}
-		Expect(json.Unmarshal([]byte(raw), &out)).To(Succeed(), raw)
-		Expect(out.HookSpecificOutput.HookEventName).To(Equal("PostToolUse"))
-		Expect(out.HookSpecificOutput.AdditionalContext).To(ContainSubstring("Look at the retry budget."))
+		event, context := hookContext(raw)
+		Expect(event).To(Equal("PostToolUse"))
+		Expect(context).To(ContainSubstring("Look at the retry budget."))
 		Expect(m.closeStdin()).To(Equal(0), m.stderr.String())
 	})
 
@@ -262,7 +223,7 @@ var _ = Describe("skift mcp updates", Label("unit"), func() {
 		Expect(count[*skiftv1.WatchEventsRequest](s)).To(BeZero())
 
 		By("a claim opens one")
-		lease := claim(m)
+		lease := claimLease(m)
 		Eventually(s.streams.Load).Should(Equal(int32(1)))
 
 		By("and releasing the last lease closes it")
@@ -284,6 +245,14 @@ var _ = Describe("skift mcp updates", Label("unit"), func() {
 		Expect(text).To(ContainSubstring("note 19"))
 		Expect(text).NotTo(ContainSubstring("note 20"))
 		Expect(text).To(ContainSubstring("- and 5 more not shown"))
+	})
+
+	It("reports an event that carries no request id, such as an expiry", func() {
+		expired := event(held, "expire_lease", skiftv1.PrincipalKind_PRINCIPAL_KIND_SERVICE, nil, nil)
+		expired.RequestId = ""
+
+		Expect(cli.SummariesAfter(held.GetId(), held.GetReference(), []*skiftv1.Event{expired})).
+			To(ContainSubstring("platform#1: its lease expired"))
 	})
 
 	It("is what the plugin's PostToolUse hook calls after every tool call", func() {

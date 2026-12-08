@@ -86,4 +86,4 @@ The session's project is the current one when `SKIFT_PROJECT` or the config file
 
 The leases live in the `skift mcp` process, so the hooks that need them call a tool it offers only over stdio rather than running the CLI. While it holds a lease, that process reads the [change stream](domain-model.md#change-stream) and keeps what is news about the held work until the next tool call. It never reports a node becoming ready: readiness is derived, and no event says so.
 
-Other harnesses can call the same tools from their own hooks.
+Other harnesses can call the same tools from their own hooks. Called without arguments, each answers with plain text. Given `hook_event`, as the plugin's hooks pass it, each wraps the text as Claude Code's hook output, a `hookSpecificOutput` object carrying `additionalContext`.
