@@ -5,26 +5,26 @@ import (
 )
 
 // Views: how much of a node a response carries. Every RPC that returns
-// nodes projects them through projectNode on the way out, so "summary"
+// nodes projects them through ProjectNode on the way out, so "summary"
 // means one thing on the wire. The default per RPC is the handler's; see
 // the View enum in proto/skift/v1/service.proto for what each view is
 // for.
 
-// viewOr resolves an unspecified view to the RPC's default.
-func viewOr(v, def skiftv1.View) skiftv1.View {
+// ViewOr resolves an unspecified view to the RPC's default.
+func ViewOr(v, def skiftv1.View) skiftv1.View {
 	if v == skiftv1.View_VIEW_UNSPECIFIED {
 		return def
 	}
 	return v
 }
 
-// projectNode returns n as view shows it. VIEW_FULL is n itself. VIEW_REFS
+// ProjectNode returns n as view shows it. VIEW_FULL is n itself. VIEW_REFS
 // is what names the node and says where it stands: number, reference,
 // status, and the blocked, ready, claimed, and held flags. VIEW_SUMMARY
 // adds the id, the project (search crosses projects), the hold parking the
 // node if it carries one, and what choosing work reads. Neither carries the
 // body.
-func projectNode(n *skiftv1.Node, view skiftv1.View) *skiftv1.Node {
+func ProjectNode(n *skiftv1.Node, view skiftv1.View) *skiftv1.Node {
 	if n == nil || view == skiftv1.View_VIEW_FULL {
 		return n
 	}

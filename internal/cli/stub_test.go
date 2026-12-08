@@ -311,18 +311,13 @@ func (s *stub) GetNode(_ context.Context, req *skiftv1.GetNodeRequest) (*skiftv1
 	if found := s.byRef(req.GetNode()); found != nil {
 		n = found
 	}
-	view := req.GetView()
-	if view == skiftv1.View_VIEW_UNSPECIFIED {
-		view = skiftv1.View_VIEW_FULL // GetNode's default: the read whose purpose is the body
-	}
 	res := &skiftv1.GetNodeResponse{
-		Node:         summarize(n, view),
+		Node:         project(n, req.GetView(), skiftv1.View_VIEW_FULL),
 		Inputs:       &skiftv1.InputsHint{Count: int32(len(s.nodes) - 1), Bytes: 42}, //nolint:gosec // a spec's node count
 		CommentsHint: stubCommentsHint(),
 	}
-	ref := n.GetReference()
+	ref, id := n.GetReference(), n.GetId()
 	for _, e := range s.edges {
-		id := n.GetId()
 		if strings.HasSuffix(ref, e.GetFrom()) || strings.HasSuffix(ref, e.GetTo()) || e.GetFrom() == id || e.GetTo() == id {
 			res.Edges = append(res.Edges, e)
 		}
@@ -381,7 +376,7 @@ func (s *stub) ListNodes(_ context.Context, req *skiftv1.ListNodesRequest) (*ski
 		if !matches(n, req) {
 			continue
 		}
-		res.Nodes = append(res.Nodes, summarize(n, req.GetView()))
+		res.Nodes = append(res.Nodes, project(n, req.GetView(), skiftv1.View_VIEW_SUMMARY))
 	}
 	return res, nil
 }
@@ -406,16 +401,12 @@ func matches(n *skiftv1.Node, req *skiftv1.ListNodesRequest) bool {
 	return true
 }
 
-// summarize is the stub's stand-in for the server's view projection: only
-// VIEW_FULL carries the body and the parent.
-func summarize(n *skiftv1.Node, view skiftv1.View) *skiftv1.Node {
-	if view == skiftv1.View_VIEW_FULL {
-		return n
-	}
-	out := proto.Clone(n).(*skiftv1.Node) //nolint:forcetypeassert // Clone returns the same type
-	out.Body = ""
-	out.ParentId = ""
-	return out
+// project is a stored node as a response carries it: a copy, because the
+// stub goes on changing the nodes it keeps after the response is built,
+// projected through the server's own view for the RPC's default when the
+// request names none.
+func project(n *skiftv1.Node, view, def skiftv1.View) *skiftv1.Node {
+	return server.ProjectNode(proto.Clone(n).(*skiftv1.Node), server.ViewOr(view, def)) //nolint:forcetypeassert // Clone returns the same type
 }
 
 func (s *stub) Explain(_ context.Context, req *skiftv1.ExplainRequest) (*skiftv1.ExplainResponse, error) {
