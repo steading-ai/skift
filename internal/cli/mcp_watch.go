@@ -37,6 +37,8 @@ const (
 	watchRetryMax = 30 * time.Second
 	// commentExcerpt is how much of a comment a summary quotes.
 	commentExcerpt = 120
+	// maxAncestors bounds the parent chain read above a held node.
+	maxAncestors = 16
 )
 
 // watchedOps are the operations worth telling an agent about. Claims,
@@ -198,21 +200,16 @@ func (w *watcher) refresh(ctx context.Context) {
 			var err error
 			nodes, err = w.listProject(ctx, h.projectID)
 			if err != nil {
-				w.log.Warn("list the held node's project to watch its relations", "node", h.ref, "error", err)
+				w.log.Warn("list the held node's project to name its relations", "node", h.ref, "error", err)
 			}
 			listed[h.projectID] = nodes
 		}
-		relation := "parent"
-		for id := nodes[h.id].GetParentId(); id != ""; id = nodes[id].GetParentId() {
-			if _, seen := watched[id]; seen {
-				break
-			}
-			watched[id] = watchedNode{label: relatedLabel(nodes[id], relation, h.ref)}
-			relation = "ancestor"
-		}
-		res, err := w.graph.GetNode(ctx, &skiftv1.GetNodeRequest{Node: h.ref, View: skiftv1.View_VIEW_REFS})
+		// Only the full view carries a node's parent, and a reference
+		// cannot name a node by id, so the chain is read one ancestor at
+		// a time, each id named through the listing.
+		res, err := w.graph.GetNode(ctx, &skiftv1.GetNodeRequest{Node: h.ref, View: skiftv1.View_VIEW_FULL})
 		if err != nil {
-			w.log.Warn("read the held node's blockers to watch them", "node", h.ref, "error", err)
+			w.log.Warn("read the held node to watch its parent and blockers", "node", h.ref, "error", err)
 			continue
 		}
 		for _, e := range res.GetEdges() {
@@ -222,6 +219,24 @@ func (w *watcher) refresh(ctx context.Context) {
 			if _, seen := watched[e.GetFrom()]; !seen {
 				watched[e.GetFrom()] = watchedNode{label: relatedLabel(nodes[e.GetFrom()], "blocker", h.ref)}
 			}
+		}
+		relation := "parent"
+		for id, depth := res.GetNode().GetParentId(), 0; id != "" && depth < maxAncestors; depth++ {
+			if _, seen := watched[id]; seen {
+				break
+			}
+			ancestor := nodes[id]
+			watched[id] = watchedNode{label: relatedLabel(ancestor, relation, h.ref)}
+			relation = "ancestor"
+			if ancestor.GetReference() == "" {
+				break
+			}
+			up, err := w.graph.GetNode(ctx, &skiftv1.GetNodeRequest{Node: ancestor.GetReference(), View: skiftv1.View_VIEW_FULL})
+			if err != nil {
+				w.log.Warn("read an ancestor of the held node", "node", ancestor.GetReference(), "error", err)
+				break
+			}
+			id = up.GetNode().GetParentId()
 		}
 	}
 
@@ -237,9 +252,9 @@ func (w *watcher) refresh(ctx context.Context) {
 	w.watched = watched
 }
 
-// listProject reads every node of a project, by id. Node references do
-// not take ids, so this is how a parent id becomes a node with a
-// reference and a parent of its own.
+// listProject reads every node of a project, by id: the summary view
+// carries the id and the reference, which is how an id from an edge or a
+// parent becomes a reference.
 func (w *watcher) listProject(ctx context.Context, projectID string) (map[string]*skiftv1.Node, error) {
 	out := map[string]*skiftv1.Node{}
 	var projects []string
@@ -249,7 +264,7 @@ func (w *watcher) listProject(ctx context.Context, projectID string) (map[string
 	token := ""
 	for {
 		res, err := w.graph.ListNodes(ctx, &skiftv1.ListNodesRequest{
-			Filter: &skiftv1.NodeFilter{Projects: projects}, View: skiftv1.View_VIEW_REFS, PageToken: token,
+			Filter: &skiftv1.NodeFilter{Projects: projects}, View: skiftv1.View_VIEW_SUMMARY, PageToken: token,
 		})
 		if err != nil {
 			return out, err

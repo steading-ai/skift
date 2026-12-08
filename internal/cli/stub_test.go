@@ -307,20 +307,28 @@ func (s *stub) GetNode(_ context.Context, req *skiftv1.GetNodeRequest) (*skiftv1
 	if len(s.nodes) == 0 {
 		return nil, connect.NewError(connect.CodeNotFound, domain.ErrNodeNotFound.Error()).WithCause(domain.ErrNodeNotFound)
 	}
+	n := s.nodes[0]
+	if found := s.byRef(req.GetNode()); found != nil {
+		n = found
+	}
+	view := req.GetView()
+	if view == skiftv1.View_VIEW_UNSPECIFIED {
+		view = skiftv1.View_VIEW_FULL // GetNode's default: the read whose purpose is the body
+	}
 	res := &skiftv1.GetNodeResponse{
-		Node:         s.nodes[0],
+		Node:         summarize(n, view),
 		Inputs:       &skiftv1.InputsHint{Count: int32(len(s.nodes) - 1), Bytes: 42}, //nolint:gosec // a spec's node count
 		CommentsHint: stubCommentsHint(),
 	}
-	ref := s.nodes[0].GetReference()
+	ref := n.GetReference()
 	for _, e := range s.edges {
-		id := s.nodes[0].GetId()
+		id := n.GetId()
 		if strings.HasSuffix(ref, e.GetFrom()) || strings.HasSuffix(ref, e.GetTo()) || e.GetFrom() == id || e.GetTo() == id {
 			res.Edges = append(res.Edges, e)
 		}
 	}
 	for id, held := range s.leases {
-		if held.node == s.nodes[0] && held.reason == skiftv1.ReleaseReason_RELEASE_REASON_UNSPECIFIED {
+		if held.node == n && held.reason == skiftv1.ReleaseReason_RELEASE_REASON_UNSPECIFIED {
 			res.Lease = s.lease(id)
 		}
 	}
@@ -399,13 +407,14 @@ func matches(n *skiftv1.Node, req *skiftv1.ListNodesRequest) bool {
 }
 
 // summarize is the stub's stand-in for the server's view projection: only
-// VIEW_FULL carries the body.
+// VIEW_FULL carries the body and the parent.
 func summarize(n *skiftv1.Node, view skiftv1.View) *skiftv1.Node {
 	if view == skiftv1.View_VIEW_FULL {
 		return n
 	}
 	out := proto.Clone(n).(*skiftv1.Node) //nolint:forcetypeassert // Clone returns the same type
 	out.Body = ""
+	out.ParentId = ""
 	return out
 }
 
