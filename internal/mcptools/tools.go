@@ -846,8 +846,6 @@ wrong project.`,
 	}
 }
 
-// apply sends one patch. A held lease whose node the patch closed is
-// forgotten: the server released it with the patch.
 // leaseLifetime ends the claim description for a transport that leaves
 // renewing and releasing a lease to its caller.
 func (s *Execution) leaseLifetime() string {
@@ -873,6 +871,8 @@ per renewal, reused only for that operation's retry. Stale or expired leases
 cannot write.`
 }
 
+// apply sends one patch. A held lease whose node the patch closed is
+// forgotten: the server released it with the patch.
 func (s *Execution) apply(ctx context.Context, req *skiftv1.ApplyPatchRequest) (proto.Message, error) {
 	res, err := s.Graph.ApplyPatch(ctx, req)
 	if err != nil {

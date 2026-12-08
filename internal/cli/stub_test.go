@@ -69,6 +69,12 @@ type stub struct {
 	feed chan *skiftv1.WatchEventsResponse
 	// streams counts the WatchEvents streams open on feed.
 	streams atomic.Int32
+	// breakStream ends the open feed stream with an error, as a service
+	// restarting does.
+	breakStream chan struct{}
+	// cursorsExpired makes WatchEvents refuse any cursor, as the service
+	// refuses one older than its replay window.
+	cursorsExpired atomic.Bool
 }
 
 // byRef finds a node by its reference, bare or qualified. Callers hold
@@ -668,12 +674,17 @@ func (s *stub) ReportUsage(_ context.Context, req *skiftv1.ReportUsageRequest) (
 func (s *stub) WatchEvents(ctx context.Context, req *skiftv1.WatchEventsRequest, stream skiftv1connect.EventServiceWatchEventsServerStream) error {
 	s.record(req)
 	if s.feed != nil {
+		if s.cursorsExpired.Load() && req.GetCursor() != "" {
+			return connect.NewError(connect.CodeOutOfRange, domain.ErrCursorExpired.Error())
+		}
 		s.streams.Add(1)
 		defer s.streams.Add(-1)
 		for {
 			select {
 			case <-ctx.Done():
 				return nil
+			case <-s.breakStream:
+				return connect.NewError(connect.CodeUnavailable, "the service is restarting")
 			case res := <-s.feed:
 				if err := stream.Send(res); err != nil {
 					return err

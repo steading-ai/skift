@@ -550,6 +550,7 @@ func (s *mcpServer) keepAlive(ctx context.Context, h *leaseHold, expiresAt time.
 // without completing its node, and an orchestrator reading the reason
 // should treat it as one to retry.
 func (s *mcpServer) releaseAll(detail string) {
+	s.watch.close()
 	held := s.heldLeases()
 	for _, h := range held {
 		s.forget(h.id)

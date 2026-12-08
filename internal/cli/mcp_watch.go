@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 
@@ -90,21 +91,43 @@ type watcher struct {
 	// own is a ring of the request ids this process sent.
 	own     [ownRequestsBound]string
 	ownNext int
-	cancel  context.CancelFunc
-	cursor  string
+	// cur is the stream open while a lease is held; nil while none is.
+	cur *stream
+	// closed is set once the process shuts down, after which no stream
+	// opens.
+	closed bool
 
-	// stale asks for the related nodes to be recomputed; a request made
-	// while one is waiting is the same request.
-	stale chan struct{}
 	// loops counts the running stream and refresh loops, for shutdown to
 	// wait on.
 	loops sync.WaitGroup
 }
 
+// stream is one opening of the change stream, from the first lease held
+// to the last released. Each has its own position and its own refresh
+// requests, so one that is ending never acts on the next.
+type stream struct {
+	ctx    context.Context
+	cancel context.CancelFunc
+	// cursor is the stream's position, guarded by the watcher's mu.
+	cursor string
+	// stale asks for the related nodes to be recomputed; a request made
+	// while one is waiting is the same request.
+	stale chan struct{}
+}
+
 func newWatcher(events skiftv1connect.EventServiceClient, graph skiftv1connect.GraphServiceClient, held func() []*leaseHold, log *slog.Logger) *watcher {
-	return &watcher{
-		events: events, graph: graph, held: held, log: log,
-		related: map[string]string{}, stale: make(chan struct{}, 1),
+	return &watcher{events: events, graph: graph, held: held, log: log, related: map[string]string{}}
+}
+
+func newStream() *stream {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &stream{ctx: ctx, cancel: cancel, stale: make(chan struct{}, 1)}
+}
+
+func (st *stream) requestRefresh() {
+	select {
+	case st.stale <- struct{}{}:
+	default:
 	}
 }
 
@@ -123,39 +146,52 @@ func (w *watcher) ownRequest(id string) {
 // changed is told the held leases changed. The first opens the stream and
 // the last closes it; any other has the related nodes recomputed.
 // Summaries already waiting stay for the next updates call.
+//
+// The stream opens from the moment it is opened, a moment after the
+// claim: a change made between the two is not reported.
 func (w *watcher) changed() {
 	if w == nil {
 		return
 	}
 	w.mu.Lock()
 	held := len(w.held())
-	var ctx context.Context
-	var stop context.CancelFunc
+	var start, stop *stream
 	switch {
-	case held == 0 && w.cancel != nil:
-		stop, w.cancel = w.cancel, nil
+	case held == 0 && w.cur != nil:
+		stop, w.cur = w.cur, nil
 		w.related = map[string]string{}
-	case held > 0 && w.cancel == nil:
-		ctx, w.cancel = context.WithCancel(context.Background())
-		w.cursor = ""
+	case held > 0 && w.cur == nil && !w.closed:
+		w.cur = newStream()
+		start = w.cur
+		w.loops.Add(2)
+	}
+	if w.cur != nil {
+		w.cur.requestRefresh()
 	}
 	w.mu.Unlock()
 	if stop != nil {
-		stop()
+		stop.cancel()
+	}
+	if start != nil {
+		go func() {
+			defer w.loops.Done()
+			w.follow(start)
+		}()
+		go func() {
+			defer w.loops.Done()
+			w.refresher(start)
+		}()
+	}
+}
+
+// close stops any stream from opening, for a process shutting down.
+func (w *watcher) close() {
+	if w == nil {
 		return
 	}
-	if ctx != nil {
-		w.loops.Add(2)
-		go func() {
-			defer w.loops.Done()
-			w.follow(ctx)
-		}()
-		go func() {
-			defer w.loops.Done()
-			w.refresher(ctx)
-		}()
-	}
-	w.requestRefresh()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.closed = true
 }
 
 // wait blocks until every loop has ended.
@@ -165,44 +201,64 @@ func (w *watcher) wait() {
 	}
 }
 
-func (w *watcher) requestRefresh() {
-	select {
-	case w.stale <- struct{}{}:
-	default:
-	}
-}
-
 // refresher recomputes the related nodes whenever they are stale, until
-// ctx ends.
-func (w *watcher) refresher(ctx context.Context) {
+// the stream ends. A recompute that fails keeps what was watched before
+// and is tried again.
+func (w *watcher) refresher(st *stream) {
+	var retry <-chan time.Time
+	backoff := time.Second
 	for {
 		select {
-		case <-ctx.Done():
+		case <-st.ctx.Done():
 			return
-		case <-w.stale:
+		case <-st.stale:
+		case <-retry:
 		}
-		rctx, cancel := context.WithTimeout(ctx, refreshTimeout)
-		related := map[string]string{}
-		for _, h := range w.held() {
-			w.relate(rctx, h, related)
-		}
+		ctx, cancel := context.WithTimeout(st.ctx, refreshTimeout)
+		related, err := w.relatedNodes(ctx)
 		cancel()
 		w.mu.Lock()
-		if ctx.Err() == nil {
+		if w.cur == st {
+			if err != nil {
+				for id, label := range w.related {
+					if _, ok := related[id]; !ok {
+						related[id] = label
+					}
+				}
+			}
 			w.related = related
 		}
 		w.mu.Unlock()
+		retry = nil
+		if err != nil && st.ctx.Err() == nil {
+			w.log.Warn("could not read what the held nodes relate to; trying again", "error", err, "retry_in", backoff)
+			retry = time.After(backoff)
+			backoff = min(backoff*2, watchRetryMax)
+		} else {
+			backoff = time.Second
+		}
 	}
 }
 
+// relatedNodes is every held node's ancestors and blockers, each labelled
+// by how it relates to the held node.
+func (w *watcher) relatedNodes(ctx context.Context) (map[string]string, error) {
+	related := map[string]string{}
+	refs := map[string]map[string]string{} // by project id
+	var errs []error
+	for _, h := range w.held() {
+		errs = append(errs, w.relate(ctx, h, refs, related))
+	}
+	return related, errors.Join(errs...)
+}
+
 // relate adds to related the nodes that block h's node and its ancestors
-// by parent, each labelled by how it relates to h.
-func (w *watcher) relate(ctx context.Context, h *leaseHold, related map[string]string) {
+// by parent. refs caches each project's references, listed at most once.
+func (w *watcher) relate(ctx context.Context, h *leaseHold, refs map[string]map[string]string, related map[string]string) error {
 	// Only the full view carries a node's parent.
 	res, err := w.graph.GetNode(ctx, &skiftv1.GetNodeRequest{Node: h.ref, View: skiftv1.View_VIEW_FULL})
 	if err != nil {
-		w.log.Warn("read the held node to watch its parent and blockers", "node", h.ref, "error", err)
-		return
+		return fmt.Errorf("read %s: %w", h.ref, err)
 	}
 	var blockers []string
 	for _, e := range res.GetEdges() {
@@ -212,38 +268,42 @@ func (w *watcher) relate(ctx context.Context, h *leaseHold, related map[string]s
 	}
 	parent := res.GetNode().GetParentId()
 	if len(blockers) == 0 && parent == "" {
-		return
+		return nil
 	}
 	// Edges and parents name nodes by id, and a request names a node only
 	// by reference, so the project's listing is what turns one into the
 	// other.
-	refs, err := w.references(ctx, h.projectID)
-	if err != nil {
-		w.log.Warn("list the held node's project to name its relations", "node", h.ref, "error", err)
+	project, ok := refs[h.projectID]
+	if !ok {
+		project, err = w.references(ctx, h.projectID)
+		if err != nil {
+			return fmt.Errorf("list the project of %s: %w", h.ref, err)
+		}
+		refs[h.projectID] = project
 	}
 	for _, id := range blockers {
 		if _, seen := related[id]; !seen {
-			related[id] = relatedLabel(refs[id], "blocker", h.ref)
+			related[id] = relatedLabel(project[id], "blocker", h.ref)
 		}
 	}
 	relation := "parent"
 	for depth := 0; parent != "" && depth < maxAncestors; depth++ {
 		if _, seen := related[parent]; seen {
-			return
+			return nil
 		}
-		ref := refs[parent]
+		ref := project[parent]
 		related[parent] = relatedLabel(ref, relation, h.ref)
 		relation = "ancestor"
 		if ref == "" {
-			return
+			return nil
 		}
 		up, err := w.graph.GetNode(ctx, &skiftv1.GetNodeRequest{Node: ref, View: skiftv1.View_VIEW_FULL})
 		if err != nil {
-			w.log.Warn("read an ancestor of the held node", "node", ref, "error", err)
-			return
+			return fmt.Errorf("read %s, above %s: %w", ref, h.ref, err)
 		}
 		parent = up.GetNode().GetParentId()
 	}
+	return nil
 }
 
 // references maps the id of every node in a project to its reference.
@@ -270,26 +330,29 @@ func relatedLabel(ref, relation, heldRef string) string {
 	return fmt.Sprintf("a %s of %s", relation, heldRef)
 }
 
-// follow reads the change stream until ctx ends, reopening it from its
-// cursor when it breaks.
-func (w *watcher) follow(ctx context.Context) {
+// follow reads the change stream until it ends, reopening it from its
+// cursor when it breaks, and from now when the cursor has fallen out of
+// the service's replay window.
+func (w *watcher) follow(st *stream) {
 	backoff := time.Second
-	for ctx.Err() == nil {
+	for st.ctx.Err() == nil {
 		w.mu.Lock()
-		cursor := w.cursor
+		cursor := st.cursor
 		w.mu.Unlock()
-		received, err := w.read(ctx, cursor)
-		if ctx.Err() != nil {
+		received, err := w.read(st, cursor)
+		if st.ctx.Err() != nil {
 			return
 		}
-		if err != nil {
+		if connect.CodeOf(err) == connect.CodeOutOfRange {
+			w.resync(st)
+		} else if err != nil {
 			w.log.Warn("change stream broke; reopening it", "error", err, "retry_in", backoff)
 		}
 		if received {
 			backoff = time.Second
 		}
 		select {
-		case <-ctx.Done():
+		case <-st.ctx.Done():
 			return
 		case <-time.After(backoff):
 		}
@@ -297,17 +360,31 @@ func (w *watcher) follow(ctx context.Context) {
 	}
 }
 
+// resync starts the stream again from now, after the changes since its
+// cursor are no longer kept, and says so to the agent: what happened in
+// between is unknown.
+func (w *watcher) resync(st *stream) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.cur != st {
+		return
+	}
+	st.cursor = ""
+	w.add("the change stream fell behind, so changes may be missing from this list")
+	st.requestRefresh()
+}
+
 // read consumes one stream until it ends, and reports whether it
 // delivered anything.
-func (w *watcher) read(ctx context.Context, cursor string) (bool, error) {
-	stream, err := w.events.WatchEvents(ctx, &skiftv1.WatchEventsRequest{Cursor: cursor, Ops: watchedOps})
+func (w *watcher) read(st *stream, cursor string) (bool, error) {
+	events, err := w.events.WatchEvents(st.ctx, &skiftv1.WatchEventsRequest{Cursor: cursor, Ops: watchedOps})
 	if err != nil {
 		return false, err
 	}
-	defer stream.Close() //nolint:errcheck // the stream ends with the read
+	defer events.Close() //nolint:errcheck // the stream ends with the read
 	received := false
 	for {
-		res, err := stream.Receive()
+		res, err := events.Receive()
 		if errors.Is(err, io.EOF) {
 			return received, nil
 		}
@@ -316,35 +393,44 @@ func (w *watcher) read(ctx context.Context, cursor string) (bool, error) {
 		}
 		received = true
 		w.mu.Lock()
-		if res.GetCursor() != "" {
-			w.cursor = res.GetCursor()
+		if w.cur == st && res.GetCursor() != "" {
+			st.cursor = res.GetCursor()
 		}
 		w.mu.Unlock()
 		if ev := res.GetEvent(); ev != nil {
-			w.observe(ev)
+			w.observe(st, ev)
 		}
 	}
 }
 
-// observe summarises one event when it is news about a watched node.
-func (w *watcher) observe(ev *skiftv1.Event) {
+// observe summarises one event when it is news about a watched node from
+// someone else.
+func (w *watcher) observe(st *stream, ev *skiftv1.Event) {
 	label, watched := w.label(ev.GetNodeId())
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if id := ev.GetRequestId(); !watched || id != "" && slices.Contains(w.own[:], id) {
+	if !watched || w.cur != st {
+		return
+	}
+	// A change to who a held node's relations are is a change to what is
+	// watched, whoever made it.
+	if reshapes(ev) {
+		st.requestRefresh()
+	}
+	if id := ev.GetRequestId(); id != "" && slices.Contains(w.own[:], id) {
 		return
 	}
 	if line := summarize(label, ev); line != "" {
-		if len(w.pending) < updatesBound {
-			w.pending = append(w.pending, line)
-		} else {
-			w.dropped++
-		}
+		w.add(line)
 	}
-	// A change to who a held node's relations are is a change to what is
-	// watched.
-	if reshapes(ev) {
-		w.requestRefresh()
+}
+
+// add keeps a summary for the next updates call. Callers hold mu.
+func (w *watcher) add(line string) {
+	if len(w.pending) < updatesBound {
+		w.pending = append(w.pending, line)
+	} else {
+		w.dropped++
 	}
 }
 

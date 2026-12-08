@@ -35,8 +35,9 @@ var RemoteKey = remoteKey
 func SummariesAfter(heldID, heldRef string, events []*skiftv1.Event) string {
 	held := []*leaseHold{{nodeID: heldID, ref: heldRef}}
 	w := newWatcher(nil, nil, func() []*leaseHold { return held }, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	w.cur = newStream()
 	for _, ev := range events {
-		w.observe(ev)
+		w.observe(w.cur, ev)
 	}
 	return w.drain()
 }

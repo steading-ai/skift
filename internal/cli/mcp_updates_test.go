@@ -104,6 +104,7 @@ var _ = Describe("skift mcp updates", Label("unit"), func() {
 		GinkgoT().Setenv("XDG_CONFIG_HOME", GinkgoT().TempDir())
 		s = newStub()
 		s.feed = make(chan *skiftv1.WatchEventsResponse, 64)
+		s.breakStream = make(chan struct{})
 		socket = serve(s)
 
 		By("given a session holding platform#1, whose parent is platform#2, and platform#3 under the same parent")
@@ -211,6 +212,84 @@ var _ = Describe("skift mcp updates", Label("unit"), func() {
 		event, context := hookContext(raw)
 		Expect(event).To(Equal("PostToolUse"))
 		Expect(context).To(ContainSubstring("Look at the retry budget."))
+		Expect(m.closeStdin()).To(Equal(0), m.stderr.String())
+	})
+
+	It("watches a blocker the session itself adds to its node, without reporting the addition", func() {
+		blocker := s.newNode("Blocker the agent found")
+		blocker.Ready = false
+		m := watching(held)
+
+		By("given the session writes, so it has a request id of its own")
+		res := m.call("comment", map[string]any{"ref": "#1", "body": "Blocked on platform#4."})
+		Expect(res.isError).To(BeFalse(), res.text)
+		own := last[*skiftv1.ApplyPatchRequest](s).GetRequestId()
+
+		By("when that write adds platform#4 as a blocker of platform#1")
+		s.mu.Lock()
+		s.edges = append(s.edges, &skiftv1.Edge{From: blocker.GetId(), To: held.GetId(), Kind: skiftv1.EdgeKind_EDGE_KIND_BLOCKS})
+		s.mu.Unlock()
+		added := event(held, "add_edge", skiftv1.PrincipalKind_PRINCIPAL_KIND_AGENT, nil, nil)
+		added.RequestId = own
+		push(added)
+
+		By("then a later comment on platform#4 reaches the agent, and the addition itself does not")
+		settle(m, blocker)
+		push(comment(blocker, "Fixed upstream."))
+		text := nextUpdates(m)
+		Expect(text).To(ContainSubstring(`platform#4 (blocker of platform#1): comment from an agent: "Fixed upstream."`))
+		Expect(text).NotTo(ContainSubstring("a blocker was added"))
+		Expect(m.closeStdin()).To(Equal(0), m.stderr.String())
+	})
+
+	It("watches the parent again after releasing its last lease and claiming anew", func() {
+		m := startMCP("--socket", socket, "--project", "platform")
+		m.initialize()
+		lease := claimLease(m)
+		res := m.call("release", map[string]any{"lease_id": lease, "reason": "preempted"})
+		Expect(res.isError).To(BeFalse(), res.text)
+
+		claimLease(m)
+		settle(m, epic)
+		Expect(m.closeStdin()).To(Equal(0), m.stderr.String())
+	})
+
+	It("reopens a broken stream from where it was, asking for the watched operations", func() {
+		m := watching(held)
+		delivered := last[*skiftv1.WatchEventsRequest](s)
+		Expect(delivered.GetOps()).To(ConsistOf(
+			"update_node", "drop_node", "complete_node", "reopen_node", "add_edge", "remove_edge",
+			"add_comment", "edit_comment", "hold_node", "unhold_node", "release_lease", "expire_lease"))
+		probe := comment(held, "before the break")
+		push(probe)
+		Expect(nextUpdates(m)).To(ContainSubstring("before the break"))
+
+		By("when the service restarts under the stream")
+		opened := count[*skiftv1.WatchEventsRequest](s)
+		Eventually(s.breakStream).Should(BeSent(struct{}{}))
+
+		By("then the stream reopens from the last position it was given")
+		Eventually(func() int { return count[*skiftv1.WatchEventsRequest](s) }, 5*time.Second).Should(BeNumerically(">", opened))
+		Expect(last[*skiftv1.WatchEventsRequest](s).GetCursor()).To(Equal("c" + probe.GetId()))
+		push(comment(held, "after the break"))
+		Expect(nextUpdates(m)).To(ContainSubstring("after the break"))
+		Expect(m.closeStdin()).To(Equal(0), m.stderr.String())
+	})
+
+	It("starts again from now when its position has fallen out of the replay window, and says so", func() {
+		m := watching(held)
+
+		By("when the stream breaks and the service no longer keeps the changes since its position")
+		s.cursorsExpired.Store(true)
+		Eventually(s.breakStream).Should(BeSent(struct{}{}))
+
+		By("then the agent hears that changes may be missing")
+		Eventually(func() string { return updates(m, map[string]any{}) }, 5*time.Second).Should(ContainSubstring("changes may be missing"))
+
+		By("and the stream reopens from now, and goes on reporting")
+		Eventually(func() string { return last[*skiftv1.WatchEventsRequest](s).GetCursor() }, 5*time.Second).Should(BeEmpty())
+		push(comment(held, "after the resync"))
+		Expect(nextUpdates(m)).To(ContainSubstring("after the resync"))
 		Expect(m.closeStdin()).To(Equal(0), m.stderr.String())
 	})
 
