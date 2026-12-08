@@ -193,6 +193,9 @@ type mcpServer struct {
 
 	holdMu sync.Mutex
 	held   map[string]*leaseHold
+	// watch follows the change stream for the held nodes; nil without a
+	// service to follow.
+	watch *watcher
 	// heartbeats counts running heartbeat loops.
 	heartbeats sync.WaitGroup
 }
@@ -244,6 +247,9 @@ func (a *app) newMCPServer(in io.Reader, out, diag io.Writer, unconfigured error
 		harness:      "mcp",
 		agentRef:     hostname,
 		held:         map[string]*leaseHold{},
+	}
+	if a.client != nil {
+		s.watch = newWatcher(a.client.Events, a.client.Graph, s.log)
 	}
 	s.tools = s.toolset()
 	return s
@@ -472,6 +478,7 @@ func (s *mcpServer) hold(lease *skiftv1.Lease, node *skiftv1.Node) {
 	}
 	s.held[h.id] = h
 	s.holdMu.Unlock()
+	s.watch.track(h.id, node)
 	s.heartbeats.Add(1)
 	go func() {
 		defer s.heartbeats.Done()
@@ -488,6 +495,7 @@ func (s *mcpServer) forget(id string) {
 	s.holdMu.Unlock()
 	if ok {
 		h.stop()
+		s.watch.untrack(id)
 	}
 }
 
@@ -541,6 +549,7 @@ func (s *mcpServer) releaseAll(detail string) {
 		s.forget(h.id)
 	}
 	s.heartbeats.Wait()
+	s.watch.wait()
 	if len(held) == 0 {
 		return
 	}

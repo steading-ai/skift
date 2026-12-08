@@ -80,9 +80,10 @@ The plugin also registers [hooks](https://code.claude.com/docs/en/hooks), in [pl
 |------|--------------------------|---------|
 | Start, resume and `/clear` | How many nodes an agent could claim in the session's project, and how many are p0 or p1 | `skift hook session-start` |
 | After a compaction | The leases it holds: lease id, node and title, one line each | the `session` tool |
+| After every tool call | What changed under the work it holds: a comment on a held node, an edit to its parent or an ancestor, a change to a node blocking it, the node dropped or held. One line each, and the session's own writes left out | the `updates` tool |
 
 The session's project is the current one when `SKIFT_PROJECT` or the config file names one. Otherwise it is every project whose `vcs_url` is a remote of the checkout the session started in, so `skift project update --vcs-url` is what connects a repository to its project. The start hook gives up silently after two seconds, so a session never waits on an unreachable service.
 
-The leases live in the `skift mcp` process, so the hooks that need them call a tool it offers only over stdio rather than running the CLI.
+The leases live in the `skift mcp` process, so the hooks that need them call a tool it offers only over stdio rather than running the CLI. While it holds a lease, that process reads the [change stream](domain-model.md#change-stream) and keeps what is news about the held work until the next tool call. It never reports a node becoming ready: readiness is derived, and no event says so.
 
 Other harnesses can call the same tools from their own hooks.

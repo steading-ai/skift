@@ -9,7 +9,7 @@ Registers the skift MCP server, hooks that keep a Claude Code session oriented i
 | MCP server | `.mcp.json` | a `skift` server, run as `skift mcp` over stdio |
 | Skill | `skills/skift/SKILL.md` | `skift:skift`, model-invoked when the conversation touches a skift graph |
 | Skill | `skills/epic/SKILL.md` | `skift:epic`, model-invoked when work is planned as an epic before it is filed |
-| Hooks | `hooks/hooks.json` | at session start, one line saying how much is ready in the directory's project (`skift hook session-start`); after a compaction, the session's leases are put back in context through the server's `session` tool |
+| Hooks | `hooks/hooks.json` | at session start, one line saying how much is ready in the directory's project (`skift hook session-start`); after a compaction, the session's leases are put back in context through the server's `session` tool; after each tool call, what changed under the held work, through its `updates` tool |
 
 ## Native HTTP instead of a subprocess
 

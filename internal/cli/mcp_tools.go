@@ -18,6 +18,9 @@ func (s *mcpServer) toolset() []*mcpTool {
 	}
 	if s.app.client != nil {
 		execution.Graph, execution.Work = s.app.client.Graph, s.app.client.Work
+		if s.watch != nil {
+			execution.Graph, execution.Work = ownGraph{execution.Graph, s.watch}, ownWork{execution.Work, s.watch}
+		}
 	}
 	tools := mcptools.New(execution)
 	out := make([]*mcpTool, 0, len(tools))
@@ -44,7 +47,7 @@ renew themselves. A failed renewal means the lease is gone: claim again.`
 			},
 		})
 	}
-	return append(out, s.sessionTool())
+	return append(out, s.sessionTool(), s.updatesTool())
 }
 
 // sessionTool reports the leases this process holds. It is stdio-only:

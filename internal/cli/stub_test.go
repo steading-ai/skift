@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -63,6 +64,11 @@ type stub struct {
 	// unauthenticated makes ListProjects refuse the caller, as the service
 	// does one it has mapped to no principal.
 	unauthenticated bool
+	// feed, when set, is what WatchEvents streams, until the caller goes
+	// away, instead of its two canned events.
+	feed chan *skiftv1.WatchEventsResponse
+	// streams counts the WatchEvents streams open on feed.
+	streams atomic.Int32
 }
 
 // byRef finds a node by its reference, bare or qualified. Callers hold
@@ -308,7 +314,8 @@ func (s *stub) GetNode(_ context.Context, req *skiftv1.GetNodeRequest) (*skiftv1
 	}
 	ref := s.nodes[0].GetReference()
 	for _, e := range s.edges {
-		if strings.HasSuffix(ref, e.GetFrom()) || strings.HasSuffix(ref, e.GetTo()) {
+		id := s.nodes[0].GetId()
+		if strings.HasSuffix(ref, e.GetFrom()) || strings.HasSuffix(ref, e.GetTo()) || e.GetFrom() == id || e.GetTo() == id {
 			res.Edges = append(res.Edges, e)
 		}
 	}
@@ -658,8 +665,22 @@ func (s *stub) ReportUsage(_ context.Context, req *skiftv1.ReportUsageRequest) (
 
 // EventService.
 
-func (s *stub) WatchEvents(_ context.Context, req *skiftv1.WatchEventsRequest, stream skiftv1connect.EventServiceWatchEventsServerStream) error {
+func (s *stub) WatchEvents(ctx context.Context, req *skiftv1.WatchEventsRequest, stream skiftv1connect.EventServiceWatchEventsServerStream) error {
 	s.record(req)
+	if s.feed != nil {
+		s.streams.Add(1)
+		defer s.streams.Add(-1)
+		for {
+			select {
+			case <-ctx.Done():
+				return nil
+			case res := <-s.feed:
+				if err := stream.Send(res); err != nil {
+					return err
+				}
+			}
+		}
+	}
 	for i := 1; i <= 2; i++ {
 		if err := stream.Send(&skiftv1.WatchEventsResponse{
 			Event:  &skiftv1.Event{Id: fmt.Sprintf("01JEVENT%018d", i), Op: "create_node", OccurredAt: timestamppb.Now()},
