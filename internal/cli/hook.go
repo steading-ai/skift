@@ -186,13 +186,17 @@ func eachPage(maxPages int, page func(token string) (next string, err error)) er
 	}
 }
 
-// gitRemotes lists the URLs of every remote of the checkout at dir: none,
-// without error, when dir is not a checkout or git is not installed.
+// gitRemotes lists the fetch URLs of every remote of the checkout at dir,
+// as git resolves them, insteadOf rewrites applied: none, without error,
+// when dir is not a checkout or git is not installed.
 func gitRemotes(ctx context.Context, dir string) ([]string, error) {
 	if dir == "" {
 		return nil, nil
 	}
-	out, err := exec.CommandContext(ctx, "git", "-C", dir, "config", "--get-regexp", `^remote\..*\.url$`).Output()
+	cmd := exec.CommandContext(ctx, "git", "-C", dir, "remote", "-v")
+	// A child git leaves running can hold the output open past the kill.
+	cmd.WaitDelay = 100 * time.Millisecond
+	out, err := cmd.Output()
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -202,8 +206,11 @@ func gitRemotes(ctx context.Context, dir string) ([]string, error) {
 	var urls []string
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	for sc.Scan() {
-		if _, value, ok := strings.Cut(sc.Text(), " "); ok {
-			urls = append(urls, strings.TrimSpace(value))
+		// Each line is "name\turl (fetch)" or "name\turl (push)".
+		if _, rest, ok := strings.Cut(sc.Text(), "\t"); ok {
+			if url, ok := strings.CutSuffix(rest, " (fetch)"); ok {
+				urls = append(urls, url)
+			}
 		}
 	}
 	return urls, sc.Err()

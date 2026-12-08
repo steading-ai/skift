@@ -107,6 +107,19 @@ var _ = Describe("skift hook session-start", Label("unit"), func() {
 		Expect(sent.GetFilter().GetAssigneeKind()).To(Equal(skiftv1.AssigneeKind_ASSIGNEE_KIND_AGENT), "a gate is a person's work, not an agent's")
 	})
 
+	It("matches a remote as git resolves it, through an insteadOf alias", func() {
+		s.newProject("skift", "skift").VcsUrl = "https://github.com/steading-ai/skift.git"
+		s.newNode("One")
+		dir := checkout("gh:steading-ai/skift.git")
+		out, err := exec.Command("git", "-C", dir, "config", "url.git@github.com:.insteadOf", "gh:").CombinedOutput()
+		Expect(err).NotTo(HaveOccurred(), string(out))
+
+		r := sessionStart(socket, dir)
+
+		Expect(r.code).To(Equal(0), r.stderr.String())
+		Expect(r.stdout.String()).To(Equal("skift: 1 node ready for an agent in skift.\n"))
+	})
+
 	It("names the configured project without consulting the checkout's remotes", func() {
 		s.newProject("skift", "skift").VcsUrl = "https://github.com/steading-ai/skift.git"
 		s.newNode("One")
