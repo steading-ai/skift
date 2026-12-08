@@ -798,7 +798,7 @@ var _ = Describe("skift mcp", Label("unit"), func() {
 			Expect(slices.Sorted(maps.Keys(tools))).To(HaveExactElements(
 				"apply_patch", "claim", "comment", "complete", "explain", "focus", "heartbeat",
 				"hold", "inputs", "node_list", "project_create", "project_list", "project_show",
-				"ready", "release", "search", "show_node",
+				"ready", "release", "search", "session", "show_node",
 			), "the tool list changed; usage is the orchestrator's to report, so no tool here reports it")
 			for name := range tools {
 				Expect(name).NotTo(ContainSubstring("usage"), "%s reports usage, which is the orchestrator's", name)
@@ -990,8 +990,8 @@ var _ = Describe("skift mcp", Label("unit"), func() {
 			m := startMCP("--socket", socket)
 			m.initialize()
 			tools := m.tools()
-			Expect(tools).To(HaveLen(17))
-			for _, name := range []string{"search", "show_node", "inputs", "node_list", "explain", "apply_patch", "ready", "claim", "heartbeat", "release", "complete", "comment", "hold", "focus", "project_list", "project_show", "project_create"} {
+			Expect(tools).To(HaveLen(18))
+			for _, name := range []string{"search", "show_node", "inputs", "node_list", "explain", "apply_patch", "ready", "claim", "heartbeat", "release", "complete", "comment", "hold", "focus", "project_list", "project_show", "project_create", "session"} {
 				Expect(tools).To(HaveKey(name))
 				Expect(tools[name]["description"]).NotTo(BeEmpty())
 				Expect(tools[name]["inputSchema"]).To(HaveKeyWithValue("type", "object"))

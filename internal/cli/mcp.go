@@ -150,6 +150,9 @@ type leaseHold struct {
 	// ref is the held node's reference, which is how a patch response
 	// names the nodes it touched.
 	ref string
+	// title is the held node's title when it was claimed, for the
+	// session tool to name the work as well as the reference.
+	title string
 	// stop ends the heartbeat loop.
 	stop context.CancelFunc
 }
@@ -460,7 +463,7 @@ func toolErrorText(tool string, err error) string {
 // hold records a lease claimed on node and starts renewing it.
 func (s *mcpServer) hold(lease *skiftv1.Lease, node *skiftv1.Node) {
 	ctx, stop := context.WithCancel(context.Background())
-	h := &leaseHold{id: lease.GetId(), ref: node.GetReference(), stop: stop}
+	h := &leaseHold{id: lease.GetId(), ref: node.GetReference(), title: node.GetTitle(), stop: stop}
 	s.holdMu.Lock()
 	if _, exists := s.held[h.id]; exists {
 		s.holdMu.Unlock()

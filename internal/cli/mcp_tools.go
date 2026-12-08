@@ -3,6 +3,8 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"slices"
 	"strings"
 
 	skiftv1 "github.com/steading-ai/skift/gen/skift/v1"
@@ -22,13 +24,13 @@ func (s *mcpServer) toolset() []*mcpTool {
 	for _, t := range tools {
 		description := t.Description
 		if t.Name == "heartbeat" {
-			description = `Renew a lease explicitly. Leases claimed in this session are renewed
-automatically, so this is only for a lease claimed elsewhere, or a
-different TTL. A renewal that fails means the lease is gone: claim again
-rather than continuing.`
+			description = `Renew a lease claimed elsewhere, or change a TTL; this session's leases
+renew themselves. A failed renewal means the lease is gone: claim again.`
 		}
 		if t.Name == "claim" {
-			description = strings.ReplaceAll(description, "Native HTTP callers heartbeat before expiry and explicitly release or complete\nwith lease_id; response end or disconnect does not renew or release. skift mcp stdio renews\nits claims in the background and attempts release on EOF or handled signal;\na hard kill leaves expiry. Holder writes may renew live leases.", "The stdio process renews its claims and attempts release on EOF or handled\nsignal; a hard kill leaves expiry.")
+			// The server's instructions already say how a lease claimed
+			// here lives and ends, so the native HTTP paragraph goes.
+			description = strings.ReplaceAll(description, "\n\nNative HTTP callers heartbeat before expiry and explicitly release or complete\nwith lease_id; response end or disconnect does not renew or release. skift mcp stdio renews\nits claims in the background and attempts release on EOF or handled signal;\na hard kill leaves expiry. Holder writes may renew live leases.", "")
 		}
 		out = append(out, &mcpTool{name: t.Name, description: description, schema: t.InputSchema,
 			invoke: func(ctx context.Context, args json.RawMessage) mcptools.Result {
@@ -42,7 +44,43 @@ rather than continuing.`
 			},
 		})
 	}
-	return out
+	return append(out, s.sessionTool())
+}
+
+// sessionTool reports the leases this process holds. It is stdio-only:
+// a native HTTP MCP request has no session and holds nothing. The plugin's
+// SessionStart hook calls it after a compaction, whose summary can lose
+// the claim, so its text is what the agent reads then: one line per
+// lease, and nothing at all when there is none, so the hook adds nothing.
+func (s *mcpServer) sessionTool() *mcpTool {
+	return &mcpTool{
+		name:        "session",
+		description: `The leases this session holds, with node and title. Reads local state only.`,
+		schema:      map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false},
+		invoke: func(context.Context, json.RawMessage) mcptools.Result {
+			return mcptools.Result{Content: textContent(s.sessionText())}
+		},
+	}
+}
+
+// sessionText is one line per held lease, ordered by node reference.
+func (s *mcpServer) sessionText() string {
+	held := s.heldLeases()
+	slices.SortFunc(held, func(a, b *leaseHold) int { return strings.Compare(a.ref, b.ref) })
+	lines := make([]string, 0, len(held))
+	for _, h := range held {
+		lines = append(lines, fmt.Sprintf("skift: this session holds lease %s on %s %q.", h.id, h.ref, h.title))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// textContent is a tool result's content: one text part, or none for
+// empty text, so a hook reading it adds nothing to the context.
+func textContent(text string) []mcptools.Content {
+	if text == "" {
+		return []mcptools.Content{}
+	}
+	return []mcptools.Content{{Type: "text", Text: text}}
 }
 
 type stdioLeaseHooks struct{ server *mcpServer }

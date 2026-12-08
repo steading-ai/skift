@@ -1,6 +1,6 @@
 # skift plugin
 
-Registers the skift MCP server and ships two skills: one teaching an agent to drive the graph through it, or through the `skift` CLI, and one for planning an epic before it is filed.
+Registers the skift MCP server, hooks that keep a Claude Code session oriented in its work, and two skills: one teaching an agent to drive the graph through it, or through the `skift` CLI, and one for planning an epic before it is filed.
 
 ## What it installs
 
@@ -9,6 +9,7 @@ Registers the skift MCP server and ships two skills: one teaching an agent to dr
 | MCP server | `.mcp.json` | a `skift` server, run as `skift mcp` over stdio |
 | Skill | `skills/skift/SKILL.md` | `skift:skift`, model-invoked when the conversation touches a skift graph |
 | Skill | `skills/epic/SKILL.md` | `skift:epic`, model-invoked when work is planned as an epic before it is filed |
+| Hooks | `hooks/hooks.json` | after a compaction, the session's leases are put back in context through the server's `session` tool |
 
 ## Native HTTP instead of a subprocess
 

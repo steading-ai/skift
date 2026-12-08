@@ -1,0 +1,17 @@
+{
+  "description": "Keep a Claude Code agent oriented in its skift work: the lease it holds after a compaction.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "plugin:skift:skift",
+            "tool": "session"
+          }
+        ]
+      }
+    ]
+  }
+}
