@@ -48,7 +48,7 @@ var _ = Describe("root command", Label("unit"), func() {
 		Expect(names).To(ConsistOf("version", "doctor", "mcp", "serve", "admin",
 			"project", "node", "patch", "create", "update", "link", "drop", "ready", "explain", "inputs",
 			"claim", "heartbeat", "release", "complete", "estimate", "usage", "comment", "search", "events",
-			"hold", "unhold", "focus"))
+			"hold", "unhold", "focus", "hook"))
 	})
 
 	Describe("serve", func() {

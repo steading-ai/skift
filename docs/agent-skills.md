@@ -74,10 +74,15 @@ The Claude Code plugin registers the server itself, through [plugin/skift/.mcp.j
 
 ## The Claude Code hooks
 
-The plugin also registers [hooks](https://code.claude.com/docs/en/hooks), in [plugin/skift/hooks/hooks.json](../plugin/skift/hooks/hooks.json). Each one asks the `skift mcp` process for something only it knows, through a tool it offers only over stdio:
+The plugin also registers [hooks](https://code.claude.com/docs/en/hooks), in [plugin/skift/hooks/hooks.json](../plugin/skift/hooks/hooks.json). Each one puts a line or two in the agent's context, and nothing when there is nothing to say:
 
 | When | What the session is told | Through |
 |------|--------------------------|---------|
+| Start, resume and `/clear` | How many nodes an agent could claim in the session's project, and how many are p0 or p1 | `skift hook session-start` |
 | After a compaction | The leases it holds: lease id, node and title, one line each | the `session` tool |
+
+The session's project is the current one when `SKIFT_PROJECT` or the config file names one. Otherwise it is every project whose `vcs_url` is a remote of the checkout the session started in, so `skift project update --vcs-url` is what connects a repository to its project. The start hook gives up silently after two seconds, so a session never waits on an unreachable service.
+
+The leases live in the `skift mcp` process, so the hooks that need them call a tool it offers only over stdio rather than running the CLI.
 
 Other harnesses can call the same tools from their own hooks.

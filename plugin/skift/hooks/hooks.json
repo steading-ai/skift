@@ -1,7 +1,21 @@
 {
-  "description": "Keep a Claude Code agent oriented in its skift work: the lease it holds after a compaction.",
+  "description": "Keep a Claude Code agent oriented in its skift work: what is ready when a session starts, and the lease it holds after a compaction.",
   "hooks": {
     "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "skift",
+            "args": [
+              "hook",
+              "session-start"
+            ],
+            "timeout": 5
+          }
+        ]
+      },
       {
         "matcher": "compact",
         "hooks": [

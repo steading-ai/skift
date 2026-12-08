@@ -21,3 +21,7 @@ func RunJobsUnderServe(jobs ...admin.Job) (restore func()) {
 	extraJobs = append(append([]admin.Job(nil), previous...), jobs...)
 	return func() { extraJobs = previous }
 }
+
+// RemoteKey is remoteKey, which matches a checkout's remotes to a
+// project's vcs_url.
+var RemoteKey = remoteKey
