@@ -80,7 +80,7 @@ One `Principal` type, several resolvers, added in this order:
 
 | Transport | Resolver | When |
 |---|---|---|
-| Unix socket | `SO_PEERCRED`, uid to principal | Same host. Agents in grove, service in wellspring |
+| Unix socket | `SO_PEERCRED`, uid to principal | Same host, with agents and the service under separate uids |
 | tsnet | Tailscale `WhoIs` | Agents on other machines, including a laptop |
 | HTTPS | Bearer token or OIDC | Other organizations, later |
 
@@ -102,13 +102,13 @@ See ADR-011 for the HTTP response matrix, scoped SDK workaround, security bounda
 
 ## Deployment
 
-Skift is a wellspring service in homestead terms: it shares the platform PostgreSQL, and agents in application zones reach it as clients. That places it where Artifactory sat in the incident [ADR-006](adrs/006-provenance-not-authority.md) describes, which is why tenancy scoping is load-bearing rather than convenient.
+Skift is a platform service: it can share a PostgreSQL server with other services, and agents reach it as clients, under their own uids on the same host or from other machines over the tailnet. That places it where Artifactory sat in the incident [ADR-006](adrs/006-provenance-not-authority.md) describes, which is why tenancy scoping is load-bearing rather than convenient.
 
 ```
-wellspring                         grove
+service host                       same host, other uids
   skift.service    ◄── unix socket ── agents, orchestrator
   postgresql
-                                   laptop
+                                   another machine
                    ◄── tsnet ────── skift, skift mcp
 ```
 
@@ -122,7 +122,7 @@ Skift stores and serves. Everything reactive is a separate program reading the [
 
 | Consumer | Reads | Does |
 |---|---|---|
-| Orchestrator | `ClaimNext` with a wait | Dispatches agents, holds leases, reports usage |
+| Orchestrator | `ClaimNext` with a wait | Dispatches agents, holds leases, reports usage. Steading's is [mill](https://github.com/steading-ai/mill) |
 | Notifier | Gate nodes on the stream | Tells a human over Matrix that work needs them |
 | Retrieval | Content events | Indexes for semantic search and synthesis. Successor to [kb](https://github.com/ivy/kb) |
 | Moderation | Content events | Inspects what enters the backlog |
@@ -133,7 +133,7 @@ None of them are skift, and skift works without any of them.
 
 - **Between agent and skift.** The agent holds no database credential. Every write carries a transport-resolved principal it cannot forge.
 - **Between projects.** Tenancy columns on every row, every query scoped, cross-project edges permitted but policy-gated.
-- **Between skift and the platform.** Skift is not a sandbox, not an egress control, and not a supervisor. Compute isolation and network policy are homestead's.
+- **Between skift and the platform.** Skift is not a sandbox, not an egress control, and not a supervisor. Compute isolation and network policy are the platform's.
 
 ## What v1 is
 

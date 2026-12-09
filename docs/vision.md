@@ -4,7 +4,7 @@
 
 Project management systems were built for humans and treat agents as, at best, a bot account. That fails the software lifecycle that is emerging, in which most implementation is done by agents and the human's job is intent, decomposition, and review.
 
-The failure is concrete. GitHub Projects, used as a backlog for the [hive](https://github.com/ivy/hive) orchestrator, is slow, rate limited, reachable only through GraphQL, unreliable about reflecting the true board state, fragile under pagination, and searchable only through issues. It cannot express dependencies well enough to answer the one question an orchestrator needs answered: what is ready to work on right now?
+The failure is concrete. GitHub Projects, used as the backlog an orchestrator dispatches agents from, is slow, rate limited, reachable only through GraphQL, unreliable about reflecting the true board state, fragile under pagination, and searchable only through issues. It cannot express dependencies well enough to answer the one question an orchestrator needs answered: what is ready to work on right now?
 
 Repo-local trackers answer that question but bind the backlog to one repository and one checkout. An organization's work spans repositories, machines, and agents.
 
@@ -37,7 +37,7 @@ Cheap projects trade a curation problem for a discovery problem. Hundreds of sho
 
 ## What skift is not
 
-- **Not an orchestrator.** Skift stores which work is live and exposes it with leases. Deciding which live work runs next, which agent, where, in what order, and against what budget, belongs to the orchestrator. What is live is intent, and intent is recorded here; what runs next is scheduling, and it is not. Hive and its successors are consumers.
+- **Not an orchestrator.** Skift stores which work is live and exposes it with leases. Deciding which live work runs next, which agent, where, in what order, and against what budget, belongs to the orchestrator. What is live is intent, and intent is recorded here; what runs next is scheduling, and it is not. Orchestrators, such as Steading's [mill](https://github.com/steading-ai/mill), are consumers.
 - **Not an agent runtime.** Skift never spawns, supervises, or talks to an agent. Agents and orchestrators talk to skift.
 - **Not a model of the organization.** Departments, teams, objectives, and company goals are not skift's to represent. Group membership arrives as an input to policy from wherever the organization already keeps it, and a project management agent can work with a separate system for high-level priorities. The graph is work decomposition; conflating it with reporting lines or intent hierarchies is how trackers acquire their reputation.
 - **Not a workflow engine.** There are no stages, columns, or state machines in skift. A pipeline of define, plan, build, and review is four nodes and three edges. A gate that only a human can pass is a node assigned to a human.
