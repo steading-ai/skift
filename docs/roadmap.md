@@ -26,7 +26,7 @@ This is the first milestone where the vision's human-escalation story actually w
 
 ## M2 — Orchestration
 
-The hive successor dispatches from skift. Adds artifacts, usage records and cost rollups, `ClaimNext` affinity by `agent_ref`, and the MCP server so a laptop session is a first-class client.
+[mill](https://github.com/steading-ai/mill) dispatches from skift. Adds artifacts, usage records and cost rollups, `ClaimNext` affinity by `agent_ref`, and the MCP server so a laptop session is a first-class client.
 
 **Done when** work reaches pull requests without a human choosing what runs next.
 
@@ -34,11 +34,11 @@ The hive successor dispatches from skift. Adds artifacts, usage records and cost
 
 Agents on other machines. Adds tsnet, the change stream with a commit-ordered cursor, and the retrieval service as its first consumer. Cross-project work becomes ordinary.
 
-**Done when** an agent on the laptop and an agent in grove work the same graph without either knowing where the other is.
+**Done when** an agent on a laptop and an agent on a server work the same graph without either knowing where the other is.
 
 ## M4 — Product
 
-The first deployment that is not the author's. Adds a second organization and everything that implies: OIDC, policy administration, field masking for sensitive data, adaptive quotas informed by real usage, retention and export controls, backup and restore guarantees, and a web UI.
+The first deployment that is not run by skift's own maintainers. Adds a second organization and everything that implies: OIDC, policy administration, field masking for sensitive data, adaptive quotas informed by real usage, retention and export controls, backup and restore guarantees, and a web UI.
 
 Most of the [external review's](adrs/) deferred findings live here. That is deliberate: they are the cost of a second tenant, and paying it before there is one is how projects die before shipping.
 
