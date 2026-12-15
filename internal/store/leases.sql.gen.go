@@ -284,10 +284,12 @@ func (q *Queries) GetUnreleasedLease(ctx context.Context, arg GetUnreleasedLease
 }
 
 const listExpiredLeases = `-- name: ListExpiredLeases :many
-SELECT id, org_id, node_id, holder, on_behalf_of, harness, agent_ref, session_ref, claimed_at, expires_at, released_at, release_reason FROM leases
-WHERE org_id = $1 AND released_at IS NULL AND expires_at <= now()
-ORDER BY expires_at, id
+SELECT l.id, l.org_id, l.node_id, l.holder, l.on_behalf_of, l.harness, l.agent_ref, l.session_ref, l.claimed_at, l.expires_at, l.released_at, l.release_reason FROM leases l
+JOIN nodes n ON n.org_id = l.org_id AND n.id = l.node_id
+WHERE l.org_id = $1 AND l.released_at IS NULL AND l.expires_at <= now()
+ORDER BY l.expires_at, l.id
 LIMIT $2
+FOR UPDATE OF n SKIP LOCKED
 `
 
 type ListExpiredLeasesParams struct {
@@ -295,7 +297,11 @@ type ListExpiredLeasesParams struct {
 	PageSize int32  `db:"page_size"`
 }
 
-// Unreleased leases whose TTL has passed, for the expiry timer.
+// Unreleased leases whose TTL has passed, for the expiry timer, with each
+// one's node locked. A node another transaction holds is skipped rather
+// than waited for: the reaper locks nodes before leases like every other
+// writer, and never waits on a node while it holds a lease. A skipped
+// lease is left for the holder of its node, or for the next run.
 func (q *Queries) ListExpiredLeases(ctx context.Context, arg ListExpiredLeasesParams) ([]Lease, error) {
 	rows, err := q.db.Query(ctx, listExpiredLeases, arg.OrgID, arg.PageSize)
 	if err != nil {

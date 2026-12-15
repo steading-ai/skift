@@ -239,6 +239,21 @@ Patches that mutate edges or parents take a transaction-scoped advisory lock key
 
 `ClaimNext` participates in the same protocol. A readiness-changing mutation against a leased node is rejected, except for the holder's own gate-and-release.
 
+### Lock order
+
+A node's row is locked before its lease's row, by every writer. Two transactions that take them in opposite orders deadlock, and PostgreSQL ends one of them with an error the caller did nothing to earn. Inserting an event, a result or a usage record also locks the node's row, in `FOR KEY SHARE` mode through the foreign key, and that waits on a writer holding the node, so a lease write followed by an event on an unlocked node counts as lease before node.
+
+| Writer | Order |
+|---|---|
+| Patch | Locks each existing node it writes as it fences it, then writes the node, its events and usage, and releases or renews the lease last |
+| Claim | Locks the node it selects with `SKIP LOCKED`, expires a stale lease on it, then creates the new lease |
+| Heartbeat and release | Read the lease to find its node, lock the node, then read the lease again, since it may have changed while they waited, and write it |
+| Reaper | Lists expired leases with their nodes locked `SKIP LOCKED`, so it never waits on a node, then releases those leases. A lease whose node is held is left to that node's writer or the next run |
+
+A heartbeat therefore waits behind a patch on the same node, as it already did when its event insert waited on the node's row; the wait is bounded by the statement timeout. A lease that expires while its heartbeat waits is judged by the heartbeat's own transaction, like any fenced write.
+
+Patches that write several existing nodes lock them in the order their operations name them, so two such patches naming the same nodes in opposite orders can still deadlock each other.
+
 ### Authorization
 
 A patch is authorized **inside its transaction, after resolution**, not in an interceptor. Aliases must be resolved and cascades expanded before the effective write set is known, so an interceptor cannot see which resources a patch actually touches. One denial rolls the whole patch back. The interceptor still performs authentication and coarse method-level checks.

@@ -36,12 +36,18 @@ SET released_at = now(), release_reason = $3
 WHERE org_id = $1 AND id = $2 AND released_at IS NULL
 RETURNING *;
 
--- Unreleased leases whose TTL has passed, for the expiry timer.
+-- Unreleased leases whose TTL has passed, for the expiry timer, with each
+-- one's node locked. A node another transaction holds is skipped rather
+-- than waited for: the reaper locks nodes before leases like every other
+-- writer, and never waits on a node while it holds a lease. A skipped
+-- lease is left for the holder of its node, or for the next run.
 -- name: ListExpiredLeases :many
-SELECT * FROM leases
-WHERE org_id = $1 AND released_at IS NULL AND expires_at <= now()
-ORDER BY expires_at, id
-LIMIT sqlc.arg(page_size);
+SELECT l.* FROM leases l
+JOIN nodes n ON n.org_id = l.org_id AND n.id = l.node_id
+WHERE l.org_id = $1 AND l.released_at IS NULL AND l.expires_at <= now()
+ORDER BY l.expires_at, l.id
+LIMIT sqlc.arg(page_size)
+FOR UPDATE OF n SKIP LOCKED;
 
 -- The named lease only while it is live: unreleased, and its TTL not yet
 -- passed by the server clock. The fencing lookup a write starts with.
