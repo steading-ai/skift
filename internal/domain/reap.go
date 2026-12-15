@@ -38,7 +38,8 @@ type Reaped struct {
 }
 
 // Reap releases every lease in every organization whose TTL has passed,
-// as expired, recording each as an event on its node. It is idempotent: a
+// as expired, recording each as an event on its node. A lease whose node
+// a writer holds is skipped and left for the next run. It is idempotent: a
 // lease is released once, and a run that finds nothing writes nothing.
 // Two runs at once are safe: the releasing statement takes the row lock
 // and re-checks that the lease is still unreleased, so a lease the other

@@ -468,10 +468,11 @@ func leaseOp(ctx context.Context, s *store.Store, pol *policy.Bundle, orgID stri
 				if err != nil {
 					return nil, err
 				}
-				// Node before lease, as every writer takes them; the Lock
-				// order section of docs/domain-model.md says why. The lease
-				// is read again under the lock, since a write that held the
-				// node may have renewed or released it meanwhile.
+				// The node is locked before the lease is written, so this
+				// transaction never waits on a node while it holds a lease;
+				// the Lock order section of docs/domain-model.md says why.
+				// The lease is read again under the lock, since a patch that
+				// held the node may have renewed or released it meanwhile.
 				if err := tx.LockNode(ctx, store.LockNodeParams{OrgID: orgID, ID: found.NodeID}); err != nil {
 					return nil, fmt.Errorf("lock node %s: %w", found.NodeID, err)
 				}

@@ -478,7 +478,7 @@ func applyOnce(ctx context.Context, tx store.Tx, pol *policy.Bundle, orgID strin
 		if err := CheckAcyclic(ctx, tx, orgID, a.touched); err != nil {
 			return nil, err
 		}
-		if err := a.renewLease(ctx); err != nil {
+		if err := a.settleLease(ctx); err != nil {
 			return nil, err
 		}
 		return a.result(), nil
@@ -631,9 +631,9 @@ type applier struct {
 	resolver *Resolver
 	// lease is the live lease the patch carries, or nil.
 	lease *store.Lease
-	// released reports that an operation ended the patch's lease, so
-	// there is nothing left to renew at the end of the patch.
-	released bool
+	// ending is how an operation ended the patch's lease, written at the
+	// end of the patch in place of the renewal, or nil.
+	ending *leaseEnd
 	// created are the nodes this patch created: new, so nothing holds them.
 	created map[string]bool
 	// fenced are the existing nodes already checked and locked.
@@ -733,22 +733,11 @@ func (a *applier) fence(ctx context.Context, nodeID string) error {
 	return nil
 }
 
-// renewLease is the renewal any write by the holder earns: the lease's
-// expiry moves out to [DefaultLeaseTTL] from now, and never back. The
-// statement is fenced, so a lease that stopped being live while the patch
-// ran rejects the whole patch here.
-func (a *applier) renewLease(ctx context.Context) error {
-	if a.lease == nil || a.released {
-		return nil
-	}
-	_, err := a.tx.ExtendLease(ctx, store.ExtendLeaseParams{OrgID: a.orgID, ID: a.lease.ID, ExpiresAt: time.Now().Add(DefaultLeaseTTL)})
-	if errors.Is(err, store.ErrNoRows) {
-		return fmt.Errorf("lease %s: %w", a.lease.ID, ErrLeaseNotLive)
-	}
-	if err != nil {
-		return fmt.Errorf("renew lease %s: %w", a.lease.ID, err)
-	}
-	return nil
+// leaseEnd is an operation's ending of the patch's lease: the node it
+// ended on, and why.
+type leaseEnd struct {
+	node   store.Node
+	reason string
 }
 
 // releaseLease ends the patch's lease on node with reason, in the
@@ -757,20 +746,46 @@ func (a *applier) renewLease(ctx context.Context) error {
 // written like any other release, so `release_reason` records how the
 // attempt ended rather than leaving the node held until expiry. See the
 // Lease section of docs/domain-model.md.
-func (a *applier) releaseLease(ctx context.Context, node store.Node, reason string) error {
-	if a.lease == nil || a.lease.NodeID != node.ID || a.released {
+//
+// The release is written by settleLease, after every other write of the
+// patch: a transaction that holds a lease's row never then waits on a
+// node's. See the Lock order section of docs/domain-model.md.
+func (a *applier) releaseLease(node store.Node, reason string) {
+	if a.lease == nil || a.lease.NodeID != node.ID || a.ending != nil {
+		return
+	}
+	a.ending = &leaseEnd{node: node, reason: reason}
+}
+
+// settleLease is the patch's last write: the release an operation asked
+// for, or else the renewal any write by the holder earns, which moves the
+// lease's expiry out to [DefaultLeaseTTL] from now and never back. Both
+// statements are fenced, so a lease that stopped being live while the
+// patch ran rejects the whole patch here.
+func (a *applier) settleLease(ctx context.Context) error {
+	if a.lease == nil {
 		return nil
 	}
 	before := *a.lease
-	after, err := a.tx.ReleaseLiveLease(ctx, store.ReleaseLiveLeaseParams{OrgID: a.orgID, ID: before.ID, ReleaseReason: &reason})
+	if a.ending == nil {
+		_, err := a.tx.ExtendLease(ctx, store.ExtendLeaseParams{OrgID: a.orgID, ID: before.ID, ExpiresAt: time.Now().Add(DefaultLeaseTTL)})
+		if errors.Is(err, store.ErrNoRows) {
+			return fmt.Errorf("lease %s: %w", before.ID, ErrLeaseNotLive)
+		}
+		if err != nil {
+			return fmt.Errorf("renew lease %s: %w", before.ID, err)
+		}
+		return nil
+	}
+	end := a.ending
+	after, err := a.tx.ReleaseLiveLease(ctx, store.ReleaseLiveLeaseParams{OrgID: a.orgID, ID: before.ID, ReleaseReason: &end.reason})
 	if errors.Is(err, store.ErrNoRows) {
 		return fmt.Errorf("lease %s: %w", before.ID, ErrLeaseNotLive)
 	}
 	if err != nil {
 		return fmt.Errorf("release lease %s: %w", before.ID, err)
 	}
-	a.released = true
-	return a.event(ctx, OpReleaseLease, node.ID, node.ProjectID, &reason, before, after)
+	return a.event(ctx, OpReleaseLease, end.node.ID, end.node.ProjectID, &end.reason, before, after)
 }
 
 // ulidShape is the canonical ULID text the schema accepts, used to tell an

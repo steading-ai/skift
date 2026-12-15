@@ -2,7 +2,9 @@ package domain_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -18,9 +20,9 @@ import (
 // orders deadlock, and PostgreSQL kills one of them. Each crossing below
 // pauses one write just after the statement that takes its first lock,
 // sends the other against it, waits until the second is waiting on a lock
-// or done, and lets the first go on. Every write locks the node before the
-// lease, so neither may fail with a deadlock. See the Lock order section
-// of docs/domain-model.md.
+// or done, and lets the first go on. No write waits on a node while it
+// holds a lease, so neither may fail with a deadlock. See the Lock order
+// section of docs/domain-model.md.
 
 // crossing is two writes against one node: first, paused after the
 // statement containing pause, and second, sent while first is paused.
@@ -33,6 +35,10 @@ type crossing struct {
 	meanwhile func()
 	// check judges both outcomes once both have ended.
 	check func(first, second error)
+	// passes requires second to finish while first is still paused.
+	passes bool
+	// waits requires second to wait on a lock first holds.
+	waits bool
 }
 
 // lockWaiters counts the sessions on the spec's database waiting for a
@@ -57,6 +63,7 @@ const (
 	pauseRenewLease  = "-- name: RenewLease :one"
 	pauseClaimLock   = "SKIP LOCKED"
 	pauseExpireLease = "-- name: ExpireLeases :many"
+	pauseCreateEvent = "-- name: CreateEvent :one"
 )
 
 // The node every crossing contends for.
@@ -70,12 +77,16 @@ var _ = Describe("Lock order", Label(testsupport.DBLabel), func() {
 		s      *store.Store
 		g      *graph
 		worker domain.Actor
+		// owner is a user, whom the default policy lets write any node,
+		// so a crossing can write nodes the worker's lease does not cover.
+		owner domain.Actor
 	)
 
 	BeforeEach(func(ctx SpecContext) {
 		s = store.FromPool(pg.Database(ctx))
 		g = newGraph(ctx, s)
 		worker = g.agent(ctx)
+		owner = g.principal(ctx)
 	})
 
 	// claimed lays the contested node and claims it as the worker.
@@ -107,50 +118,101 @@ var _ = Describe("Lock order", Label(testsupport.DBLabel), func() {
 	claim := func(ctx context.Context, through *store.Store) (*domain.Claimed, error) {
 		return domain.Claim(ctx, through, pol, g.org, worker, claimReq("reclaim", time.Hour))
 	}
-
-	DescribeTable("a lease write crossing a node write ends without a deadlock",
-		func(ctx SpecContext, arm func(context.Context) crossing) {
-			c := arm(ctx)
-			hold := newPauser(c.pause)
-			traced := tracedStore(ctx, s.Pool(), hold)
-
-			By("given the first write paused holding its first lock")
-			firstDone := make(chan error, 1)
-			go func() {
-				defer GinkgoRecover()
-				firstDone <- c.first(traced)
-			}()
-			Eventually(hold.reached, 5*time.Second).Should(BeClosed())
-			if c.meanwhile != nil {
-				c.meanwhile()
+	// lay commits nodes of the spec's project.
+	lay := func(ctx context.Context, numbers ...int64) {
+		g.given(ctx, func(ctx context.Context, tx store.Tx) {
+			for _, n := range numbers {
+				g.node(ctx, tx, n, nil)
 			}
+		})
+	}
+	apply := func(ctx context.Context, through *store.Store, who domain.Actor, requestID, leaseID string, ops ...domain.Op) error {
+		_, err := domain.Apply(ctx, through, pol, g.org, who, domain.Patch{
+			RequestID: requestID, Project: "platform", LeaseID: leaseID, Ops: ops,
+		})
+		return err
+	}
+	// leased reports whether ref has an unreleased lease.
+	leased := func(ctx context.Context, ref string) bool {
+		GinkgoHelper()
+		_, err := s.Queries().GetUnreleasedLease(ctx, store.GetUnreleasedLeaseParams{OrgID: g.org, NodeID: g.id(ref)})
+		if errors.Is(err, store.ErrNoRows) {
+			return false
+		}
+		Expect(err).NotTo(HaveOccurred())
+		return true
+	}
+	isReady := func(ctx context.Context, ref string) (ready bool) {
+		GinkgoHelper()
+		Expect(s.WithTx(ctx, func(ctx context.Context, tx store.Tx) (err error) {
+			ready, err = tx.IsReady(ctx, g.org, g.id(ref))
+			return err
+		})).To(Succeed())
+		return ready
+	}
 
-			By("when the second write arrives and waits on it, or finishes")
-			var secondErr error
-			secondDone := make(chan struct{})
-			go func() {
-				defer GinkgoRecover()
-				defer close(secondDone)
-				secondErr = c.second()
-			}()
+	// cross runs one crossing: it pauses first after its pause statement,
+	// sends second, waits until second is waiting on a lock or done (or,
+	// for a crossing that must pass, done), lets first go on, and judges
+	// both once both have ended. A second write that waited on a lock is
+	// reported, so a crossing can say that it serialized.
+	cross := func(ctx context.Context, c crossing) {
+		GinkgoHelper()
+		hold := newPauser(c.pause)
+		traced := tracedStore(ctx, s.Pool(), hold)
+		var let sync.Once
+		letGo := func() { let.Do(func() { close(hold.release) }) }
+		DeferCleanup(letGo)
+
+		By("given the first write paused holding its first lock")
+		firstDone := make(chan error, 1)
+		go func() {
+			defer GinkgoRecover()
+			firstDone <- c.first(traced)
+		}()
+		Eventually(hold.reached, 5*time.Second).Should(BeClosed())
+		if c.meanwhile != nil {
+			c.meanwhile()
+		}
+
+		By("when the second write arrives")
+		var secondErr error
+		secondDone := make(chan struct{})
+		go func() {
+			defer GinkgoRecover()
+			defer close(secondDone)
+			secondErr = c.second()
+		}()
+		waited := false
+		if c.passes {
+			Eventually(secondDone, 5*time.Second).Should(BeClosed(), "the second write waited on the paused first")
+		} else {
 			Eventually(func() bool {
 				select {
 				case <-secondDone:
 					return true
 				default:
-					return g.lockWaiters(ctx) > 0
+					waited = g.lockWaiters(ctx) > 0
+					return waited
 				}
 			}, 5*time.Second, 10*time.Millisecond).Should(BeTrue())
-			close(hold.release)
+		}
+		if c.waits {
+			Expect(waited).To(BeTrue(), "the second write finished beside the paused first")
+		}
+		letGo()
 
-			By("then both end, and neither as a deadlock victim")
-			var firstErr error
-			Eventually(firstDone, 10*time.Second).Should(Receive(&firstErr))
-			Eventually(secondDone, 10*time.Second).Should(BeClosed())
-			Expect(deadlocked(firstErr)).To(BeFalse(), "first write: %v", firstErr)
-			Expect(deadlocked(secondErr)).To(BeFalse(), "second write: %v", secondErr)
-			c.check(firstErr, secondErr)
-		},
+		By("then both end, and neither as a deadlock victim")
+		var firstErr error
+		Eventually(firstDone, 10*time.Second).Should(Receive(&firstErr))
+		Eventually(secondDone, 10*time.Second).Should(BeClosed())
+		Expect(deadlocked(firstErr)).To(BeFalse(), "first write: %v", firstErr)
+		Expect(deadlocked(secondErr)).To(BeFalse(), "second write: %v", secondErr)
+		c.check(firstErr, secondErr)
+	}
+
+	DescribeTable("a lease write crossing a node write ends without a deadlock",
+		func(ctx SpecContext, arm func(context.Context) crossing) { cross(ctx, arm(ctx)) },
 
 		Entry("a completion holds the node when its heartbeat lands", func(ctx context.Context) crossing {
 			lease := claimed(ctx).Lease
@@ -280,6 +342,263 @@ var _ = Describe("Lock order", Label(testsupport.DBLabel), func() {
 					Expect(claimErr).NotTo(HaveOccurred())
 					Expect(*g.getLease(ctx, expired.ID).ReleaseReason).To(Equal(domain.ReleaseExpired))
 					Expect(g.expireEvents(ctx, contested)).To(Equal(1))
+				},
+			}
+		}),
+
+		Entry("a completion that goes on to another node crosses a write to that node under the same lease", func(ctx context.Context) crossing {
+			lay(ctx, contestedNumber)
+			lease := g.mustClaim(ctx, owner, claimReq("claim", time.Hour)).Lease
+			lay(ctx, 6)
+			return crossing{
+				pause: pauseLockNode,
+				first: func(t *store.Store) error { return apply(ctx, t, owner, "update", lease.ID, update("#6", "First")) },
+				second: func() error {
+					return apply(ctx, s, owner, "complete", lease.ID, complete(contested, "Done"), update("#6", "Second"))
+				},
+				check: func(write, completion error) {
+					Expect(write).NotTo(HaveOccurred())
+					Expect(completion).NotTo(HaveOccurred())
+					Expect(g.getNode(ctx, "#6").Title).To(Equal("Second"))
+					Expect(*g.getLease(ctx, lease.ID).ReleaseReason).To(Equal(domain.ReleaseComplete))
+				},
+			}
+		}),
+
+		Entry("a heartbeat that waited on a renewing write records the lease that write left", func(ctx context.Context) crossing {
+			g.given(ctx, func(ctx context.Context, tx store.Tx) { g.node(ctx, tx, contestedNumber, nil) })
+			lease := g.mustClaim(ctx, worker, claimReq("claim", time.Minute)).Lease
+			var beat *domain.LeaseChange
+			return crossing{
+				pause: pauseLockNode,
+				first: func(t *store.Store) error { return patch(ctx, t, lease.ID, update(contested, "Retitled")) },
+				second: func() (err error) {
+					beat, err = domain.Heartbeat(ctx, s, pol, g.org, worker, "heartbeat", lease.ID, time.Minute)
+					return err
+				},
+				waits: true,
+				check: func(write, beatErr error) {
+					Expect(write).NotTo(HaveOccurred())
+					Expect(beatErr).NotTo(HaveOccurred())
+					Expect(beat.Events).To(HaveLen(1))
+					var before store.Lease
+					Expect(json.Unmarshal(beat.Events[0].Before, &before)).To(Succeed())
+					Expect(before.ExpiresAt).To(BeTemporally(">", lease.ExpiresAt.Add(10*time.Minute)),
+						"the write renewed the lease to its default TTL before the heartbeat read it")
+				},
+			}
+		}),
+	)
+
+	// A comment, an estimate or an edge out of a node references the node
+	// and so locks its row FOR KEY SHARE, which a lease write's node lock
+	// must not wait on.
+	DescribeTable("a lease write passes a write that only references its node",
+		func(ctx SpecContext, arm func(context.Context) crossing) { cross(ctx, arm(ctx)) },
+
+		Entry("a heartbeat passes a comment", func(ctx context.Context) crossing {
+			lease := claimed(ctx).Lease
+			return crossing{
+				pause: pauseCreateEvent, passes: true,
+				first: func(t *store.Store) error {
+					return apply(ctx, t, owner, "note", "", addComment("", contested, "a note"))
+				},
+				second: func() error { return heartbeat(ctx, s, lease.ID) },
+				check: func(note, beat error) {
+					Expect(note).NotTo(HaveOccurred())
+					Expect(beat).NotTo(HaveOccurred())
+				},
+			}
+		}),
+
+		Entry("a heartbeat passes an estimate", func(ctx context.Context) crossing {
+			lease := claimed(ctx).Lease
+			return crossing{
+				pause: pauseCreateEvent, passes: true,
+				first: func(t *store.Store) error {
+					return apply(ctx, t, owner, "guess", "", estimate(contested, "opus", 10, 5, "a guess"))
+				},
+				second: func() error { return heartbeat(ctx, s, lease.ID) },
+				check: func(guess, beat error) {
+					Expect(guess).NotTo(HaveOccurred())
+					Expect(beat).NotTo(HaveOccurred())
+				},
+			}
+		}),
+
+		Entry("a heartbeat passes an edge out of its node", func(ctx context.Context) crossing {
+			lease := claimed(ctx).Lease
+			lay(ctx, 6)
+			return crossing{
+				pause: pauseCreateEvent, passes: true,
+				first:  func(t *store.Store) error { return apply(ctx, t, owner, "link", "", addEdge(contested, "#6")) },
+				second: func() error { return heartbeat(ctx, s, lease.ID) },
+				check: func(link, beat error) {
+					Expect(link).NotTo(HaveOccurred())
+					Expect(beat).NotTo(HaveOccurred())
+				},
+			}
+		}),
+
+		Entry("a release passes a comment", func(ctx context.Context) crossing {
+			lease := claimed(ctx).Lease
+			return crossing{
+				pause: pauseCreateEvent, passes: true,
+				first: func(t *store.Store) error {
+					return apply(ctx, t, owner, "note", "", addComment("", contested, "a note"))
+				},
+				second: func() error {
+					_, err := domain.Release(ctx, s, pol, g.org, worker, "release", lease.ID, domain.ReleaseGate, "")
+					return err
+				},
+				check: func(note, release error) {
+					Expect(note).NotTo(HaveOccurred())
+					Expect(release).NotTo(HaveOccurred())
+				},
+			}
+		}),
+
+		Entry("the reaper expires a lease whose node has a comment in flight", func(ctx context.Context) crossing {
+			expired := expiredLeaseOn(ctx)
+			return crossing{
+				pause: pauseCreateEvent, passes: true,
+				first: func(t *store.Store) error {
+					return apply(ctx, t, owner, "note", "", addComment("", contested, "a note"))
+				},
+				second: func() error { return reap(ctx, s) },
+				check: func(note, reaped error) {
+					Expect(note).NotTo(HaveOccurred())
+					Expect(reaped).NotTo(HaveOccurred())
+					Expect(g.getLease(ctx, expired.ID).ReleaseReason).To(HaveValue(Equal(domain.ReleaseExpired)))
+				},
+			}
+		}),
+	)
+
+	It("the reaper fills its page past a lease whose node a writer holds", func(ctx SpecContext) {
+		lay(ctx, contestedNumber, 6)
+		busy := g.mustClaim(ctx, worker, claimReq("claim-1", time.Hour)).Lease
+		free := g.mustClaim(ctx, worker, claimReq("claim-2", time.Hour)).Lease
+		if busy.NodeID != g.id(contested) {
+			busy, free = free, busy
+		}
+		g.age(ctx, busy.ID, 2*time.Hour, -2*time.Minute)
+		g.age(ctx, free.ID, 2*time.Hour, -time.Minute)
+		var reaped []domain.Reaped
+		cross(ctx, crossing{
+			pause: pauseLockNode, passes: true,
+			// The owner's write holds the node of the lease that expired
+			// first, so a page of one lease starts at it.
+			first: func(t *store.Store) error { return apply(ctx, t, owner, "retitle", "", update(contested, "Retitled")) },
+			second: func() (err error) {
+				reaped, err = domain.Reap(ctx, s, pol, 1)
+				return err
+			},
+			check: func(write, reapErr error) {
+				Expect(write).NotTo(HaveOccurred())
+				Expect(reapErr).NotTo(HaveOccurred())
+				Expect(reaped).To(HaveLen(1))
+				Expect(reaped[0].Expired).To(ConsistOf(HaveField("ID", free.ID)))
+				Expect(g.getLease(ctx, busy.ID).ReleasedAt).To(BeNil(), "left for the next run")
+			},
+		})
+	})
+
+	// A write that inserts a row referencing a node, and a write that
+	// holds that node. The ones that must serialize lock the node
+	// themselves; the rest commit in either order to the same graph.
+	DescribeTable("a write that references a node crossing a write that holds it",
+		func(ctx SpecContext, arm func(context.Context) crossing) { cross(ctx, arm(ctx)) },
+
+		Entry("a child filed under a node waits for its completion", func(ctx context.Context) crossing {
+			lease := claimed(ctx).Lease
+			return crossing{
+				pause: pauseLockNode, waits: true,
+				first: func(t *store.Store) error { return patch(ctx, t, lease.ID, complete(contested, "Done")) },
+				second: func() error {
+					return apply(ctx, s, owner, "file", "", domain.Op{CreateNode: &domain.CreateNode{Title: "Child", Parent: contested}})
+				},
+				check: func(completion, file error) {
+					Expect(completion).NotTo(HaveOccurred())
+					Expect(file).NotTo(HaveOccurred())
+					Expect(g.getNode(ctx, contested).Status).To(Equal("done"))
+				},
+			}
+		}),
+
+		Entry("a blocker added to a node waits for its completion", func(ctx context.Context) crossing {
+			lease := claimed(ctx).Lease
+			lay(ctx, 6)
+			return crossing{
+				pause: pauseLockNode, waits: true,
+				first:  func(t *store.Store) error { return patch(ctx, t, lease.ID, complete(contested, "Done")) },
+				second: func() error { return apply(ctx, s, owner, "block", "", addEdge("#6", contested)) },
+				check: func(completion, block error) {
+					Expect(completion).NotTo(HaveOccurred())
+					Expect(block).NotTo(HaveOccurred())
+				},
+			}
+		}),
+
+		Entry("an edge out of a completing node leaves what it blocks ready", func(ctx context.Context) crossing {
+			lease := claimed(ctx).Lease
+			lay(ctx, 6)
+			return crossing{
+				pause:  pauseLockNode,
+				first:  func(t *store.Store) error { return patch(ctx, t, lease.ID, complete(contested, "Done")) },
+				second: func() error { return apply(ctx, s, owner, "link", "", addEdge(contested, "#6")) },
+				check: func(completion, link error) {
+					Expect(completion).NotTo(HaveOccurred())
+					Expect(link).NotTo(HaveOccurred())
+					Expect(isReady(ctx, "#6")).To(BeTrue())
+				},
+			}
+		}),
+
+		Entry("a comment on a completing node lands beside the completion", func(ctx context.Context) crossing {
+			lease := claimed(ctx).Lease
+			return crossing{
+				pause:  pauseLockNode,
+				first:  func(t *store.Store) error { return patch(ctx, t, lease.ID, complete(contested, "Done")) },
+				second: func() error { return apply(ctx, s, owner, "note", "", addComment("", contested, "a note")) },
+				check: func(completion, note error) {
+					Expect(completion).NotTo(HaveOccurred())
+					Expect(note).NotTo(HaveOccurred())
+					Expect(g.getNode(ctx, contested).Status).To(Equal("done"))
+				},
+			}
+		}),
+
+		Entry("a claim passes over a node being held", func(ctx context.Context) crossing {
+			lay(ctx, contestedNumber)
+			var c *domain.Claimed
+			return crossing{
+				pause: pauseLockNode, passes: true,
+				first: func(t *store.Store) error {
+					return apply(ctx, t, owner, "park", "", domain.Op{HoldNode: &domain.HoldNode{Node: contested, Reason: "parked"}})
+				},
+				second: func() (err error) { c, err = claim(ctx, s); return err },
+				check: func(park, claimErr error) {
+					Expect(park).NotTo(HaveOccurred())
+					Expect(claimErr).NotTo(HaveOccurred())
+					Expect(c).To(BeNil())
+					Expect(leased(ctx, contested)).To(BeFalse())
+				},
+			}
+		}),
+
+		Entry("a claim passes over a node being completed", func(ctx context.Context) crossing {
+			lay(ctx, contestedNumber)
+			var c *domain.Claimed
+			return crossing{
+				pause: pauseLockNode, passes: true,
+				first:  func(t *store.Store) error { return apply(ctx, t, owner, "finish", "", complete(contested, "Done")) },
+				second: func() (err error) { c, err = claim(ctx, s); return err },
+				check: func(completion, claimErr error) {
+					Expect(completion).NotTo(HaveOccurred())
+					Expect(claimErr).NotTo(HaveOccurred())
+					Expect(c).To(BeNil())
+					Expect(leased(ctx, contested)).To(BeFalse())
 				},
 			}
 		}),

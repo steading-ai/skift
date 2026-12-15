@@ -127,4 +127,28 @@ var mutants = []mutant{
 		New:  `where("n.labels && $%d::text[]", f.Labels)`,
 		Rule: "the node list's every-label filter becomes any-label",
 	},
+	{
+		ID: "M19", File: "internal/store/nodes.sql.gen.go",
+		Old:  "n.id = $2 FOR NO KEY UPDATE",
+		New:  "n.id = $2 FOR UPDATE",
+		Rule: "a heartbeat waits behind a comment on its node",
+	},
+	{
+		ID: "M20", File: "internal/store/leases.sql.gen.go",
+		Old:  "FOR NO KEY UPDATE SKIP LOCKED\n) locked",
+		New:  "FOR NO KEY UPDATE\n) locked",
+		Rule: "the reaper waits on a node a writer holds",
+	},
+	{
+		ID: "M21", File: "internal/store/leases.sql.gen.go",
+		Old:  "FOR NO KEY UPDATE SKIP LOCKED\n) locked",
+		New:  "FOR UPDATE SKIP LOCKED\n) locked",
+		Rule: "the reaper skips a lease whose node has a comment in flight",
+	},
+	{
+		ID: "M22", File: "internal/store/leases.sql.gen.go",
+		Old:  "    ORDER BY e.expires_at, e.id\n    OFFSET 0\n",
+		New:  "    ORDER BY e.expires_at, e.id\n    LIMIT $2\n",
+		Rule: "a skipped lease uses up the reaper's page",
+	},
 }
