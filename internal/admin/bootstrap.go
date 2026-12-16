@@ -15,14 +15,19 @@ import (
 // that starts from nothing, run by a person or an installer against the
 // database directly, before the service has anyone to serve.
 
-// The identity schemes of a caller on the unix socket and on the tailnet,
-// and the kind of the principal bootstrap creates. All are spelled here
-// rather than imported from the server package, which admin does not
-// depend on.
+// The identity schemes of a caller on the unix socket and on the tailnet.
+// Both are spelled here rather than imported from the server package,
+// which admin does not depend on.
 const (
 	bootstrapScheme    = "unix"
 	bootstrapTailscale = "tailscale"
-	bootstrapKind      = "user"
+)
+
+// The kinds of principal bootstrap creates. A service principal is not
+// among them: nothing in a deployment needs one before the service is up.
+const (
+	KindUser  = "user"
+	KindAgent = "agent"
 )
 
 // bootstrapLock is the advisory lock key two bootstraps of one database
@@ -40,6 +45,22 @@ var ErrIdentityElsewhere = errors.New("identity belongs to a principal of anothe
 // Bootstrap does not move it either.
 var ErrIdentityHeld = errors.New("identity belongs to another principal")
 
+// ErrUnsupportedKind is returned when the kind is not one bootstrap
+// creates.
+var ErrUnsupportedKind = errors.New(`kind must be "user" or "agent"`)
+
+// ErrKindMismatch is returned when the unix identity already belongs to a
+// principal of a kind other than the one asked for. Bootstrap never
+// changes a principal's kind, and never reports a principal of the wrong
+// kind as found.
+var ErrKindMismatch = errors.New("identity belongs to a principal of another kind")
+
+// ErrOrganizationRequired is returned when an agent is bootstrapped into
+// an organization that does not exist yet. The first principal of an
+// organization is a user: only a user can complete a gate or place a
+// hold, so an organization of agents alone has nobody to answer them.
+var ErrOrganizationRequired = errors.New("organization does not exist; bootstrap its first user before an agent")
+
 // BootstrapParams names what the first organization and its first
 // principal are.
 type BootstrapParams struct {
@@ -54,6 +75,10 @@ type BootstrapParams struct {
 	// it. It is bound to the principal the uid resolves to; a node already
 	// bound there is adopted.
 	TailscaleNode string
+	// Kind is the kind of the principal: [KindUser] or [KindAgent]. Empty
+	// means a user. A principal already holding the uid must be of this
+	// kind, or bootstrap refuses with [ErrKindMismatch].
+	Kind string
 }
 
 // Bootstrapped is what [Bootstrap] left in the database, whether it
@@ -91,7 +116,8 @@ type BootstrappedIdentity struct {
 }
 
 // Bootstrap ensures the database holds an organization named
-// params.OrgName and, in it, a user principal that a caller with unix uid
+// params.OrgName and, in it, a principal of params.Kind (a user by
+// default) that a caller with unix uid
 // params.UID resolves to, and that a caller from tailnet node
 // params.TailscaleNode, when one is given, resolves to as well. It is
 // idempotent: a second run with the same
@@ -103,9 +129,22 @@ type BootstrappedIdentity struct {
 // that fails with [ErrIdentityElsewhere] and the transaction rolls back.
 // Nor is a tailscale identity held by any other principal; that fails with
 // [ErrIdentityHeld].
+//
+// The kind is part of what is found. A uid held by a principal of another
+// kind fails with [ErrKindMismatch], which is also how a uid that is a
+// person's refuses to bind an agent's tailnet node to the person. An agent
+// needs an organization to join, so one that would have to create it fails
+// with [ErrOrganizationRequired].
 func Bootstrap(ctx context.Context, s *store.Store, params BootstrapParams) (Bootstrapped, error) {
 	if params.OrgName == "" {
 		return Bootstrapped{}, errors.New("bootstrap: an organization name is required")
+	}
+	kind := params.Kind
+	if kind == "" {
+		kind = KindUser
+	}
+	if kind != KindUser && kind != KindAgent {
+		return Bootstrapped{}, fmt.Errorf("bootstrap: kind %q: %w", params.Kind, ErrUnsupportedKind)
 	}
 	identity := BootstrappedIdentity{Scheme: bootstrapScheme, Value: strconv.FormatUint(uint64(params.UID), 10)}
 	var out Bootstrapped
@@ -116,6 +155,8 @@ func Bootstrap(ctx context.Context, s *store.Store, params BootstrapParams) (Boo
 
 		org, err := tx.GetOrganizationByName(ctx, params.OrgName)
 		switch {
+		case errors.Is(err, store.ErrNoRows) && kind != KindUser:
+			return fmt.Errorf("%q: %w", params.OrgName, ErrOrganizationRequired)
 		case errors.Is(err, store.ErrNoRows):
 			org, err = tx.CreateOrganization(ctx, store.CreateOrganizationParams{ID: ulid.New(), Name: params.OrgName})
 			if err != nil {
@@ -130,7 +171,7 @@ func Bootstrap(ctx context.Context, s *store.Store, params BootstrapParams) (Boo
 		principal, err := tx.GetPrincipalByIdentity(ctx, store.GetPrincipalByIdentityParams{Scheme: identity.Scheme, Value: identity.Value})
 		switch {
 		case errors.Is(err, store.ErrNoRows):
-			principal, err = tx.CreatePrincipal(ctx, store.CreatePrincipalParams{ID: ulid.New(), OrgID: org.ID, Kind: bootstrapKind})
+			principal, err = tx.CreatePrincipal(ctx, store.CreatePrincipalParams{ID: ulid.New(), OrgID: org.ID, Kind: kind})
 			if err != nil {
 				return fmt.Errorf("create principal: %w", err)
 			}
@@ -144,6 +185,8 @@ func Bootstrap(ctx context.Context, s *store.Store, params BootstrapParams) (Boo
 			return fmt.Errorf("look up identity: %w", err)
 		case principal.OrgID != org.ID:
 			return fmt.Errorf("%s:%s: %w", identity.Scheme, identity.Value, ErrIdentityElsewhere)
+		case principal.Kind != kind:
+			return fmt.Errorf("%s:%s has a principal of kind %s, not %s: %w", identity.Scheme, identity.Value, principal.Kind, kind, ErrKindMismatch)
 		}
 		out.Principal.ID, out.Principal.Kind = principal.ID, principal.Kind
 		out.Principal.Identities = append(out.Principal.Identities, identity)

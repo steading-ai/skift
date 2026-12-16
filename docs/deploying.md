@@ -89,6 +89,10 @@ DATABASE_URL=postgres://skift:...@db.example/skift skift admin bootstrap "$(id -
 
 Every caller that will reach the socket needs a principal; run it once per uid. It is idempotent: an organization already carrying the name and a principal already holding the uid are adopted, so provisioning can run it every time without knowing whether it has run before.
 
+`--kind` picks the principal's kind: `user` (the default) or `agent`. Nothing else is accepted, `service` included. The kind is part of what is found. A uid already held by a principal of the other kind is refused and nothing changes, so a run without `--kind` against an agent's uid fails rather than reporting an agent as a user, and `--kind agent` against a person's uid fails rather than turning them into one. An agent joins an organization that exists: `--kind agent` for an organization that does not yet exist is refused, so bootstrap the first user first.
+
+An agent principal is for a worker that must not hold a person's authority. [Principal](domain-model.md#principal) says what one can and cannot do.
+
 ## Start the service
 
 ```sh
@@ -229,4 +233,12 @@ Bind each calling node to a principal with `--tailscale-node`:
 DATABASE_URL=postgres://skift:...@db.example/skift skift admin bootstrap "$(id -u)" <organization> --tailscale-node <stable id>
 ```
 
-The stable id is what `tailscale status --json | jq -r .Self.ID` prints on the calling machine. A caller there reaches the service with `SKIFT_ADDRESS=http://<hostname>.<tailnet>.ts.net` and is identified by its own node. [Identity by transport](architecture.md#identity-by-transport) describes how each transport resolves a caller.
+The stable id is what `tailscale status --json | jq -r .Self.ID` prints on the calling machine. A caller there reaches the service with `SKIFT_ADDRESS=http://<hostname>.<tailnet>.ts.net` and is identified by its own node.
+
+A worker in its own VM should be an agent, not a person. Run the command with `--kind agent` and a uid no person uses on the server, since a remote worker has no uid there and `<uid>` is only the label of its unix identity:
+
+```sh
+DATABASE_URL=postgres://skift:...@db.example/skift skift admin bootstrap --kind agent 65533 <organization> --tailscale-node <stable id>
+```
+
+The node binds to the agent. Give each worker its own uid: a second node bootstrapped with the same one joins the same principal. With `--kind agent`, a uid that already belongs to a person is refused, so the worker's node cannot end up bound to them. Without it the command makes a user, and a person's uid binds the node to that person. A node already bound to any principal is refused for another, and no command unbinds one, so check the flag before the first run. A local process running under that label's uid on the server also resolves to the agent. [Identity by transport](architecture.md#identity-by-transport) describes how each transport resolves a caller.
