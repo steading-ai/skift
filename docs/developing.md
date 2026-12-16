@@ -111,6 +111,22 @@ SKIFT_FLOOR_POLICY_SKIP=1 make lint
 
 The step still maps each raise to a release and fails a raise no release carries yet. CI never sets the variable, so the pull request confirms the rule.
 
+## Explain a change to the contract
+
+The contract is the proto, `docs/domain-model.md`, `docs/core-principles.md`, `docs/adrs/`, the Rego under `policy/` other than its specs, and the migrations and queries under `internal/store/`. The `model-change` step in `make lint` compares them, as the working tree has them, with the merge base of `HEAD` and `origin/main`. A line that occurs fewer times than it did there, and that a diff removed, is a removed or reworded line. In Markdown that is a sentence or a table cell, not the paragraph. Moving, re-indenting and re-wrapping text is not a change, and adding is not one either. Its code is in `internal/tools/modelchange`.
+
+For each such line the step prints where it was, who last changed it, and in which commit, then a block to paste. Put the block in `model-changes/<slug>.md`: a fenced quote of the lines, then prose saying what they meant, why that changes, and which ADR decides it.
+
+````markdown
+```proto
+// PRINCIPAL_KIND_AGENT is a model-driven agent or the orchestrator running one.
+```
+
+The orchestrator is a principal of its own kind, so this line no longer covers it. The ADR that decides it is named here.
+````
+
+One fence may quote many lines that share a reason. A line is explained when a fence quotes its text, with comment markers and spacing ignored, and prose that is not a heading and has no `TODO` follows that fence. Only files under `model-changes/` that your change adds or modifies count, so an older explanation never covers a new change. The step fails, rather than skips, when a repository with a remote has no `origin/main` to compare with; run `git fetch origin main`. A copy of the tree with no commit or no remote has nothing to compare with, and passes.
+
 ## Run the mutation tests
 
 ```sh
