@@ -64,14 +64,16 @@ func (l *switchLookup) set(p interceptor.Principal) {
 	l.principal = p
 }
 
-// fixture is one organization with a user and an agent principal, served.
+// fixture is one organization with a user, an agent and an orchestrator
+// principal, served.
 type fixture struct {
-	pool   *pgxpool.Pool
-	run    *running
-	lookup *switchLookup
-	org    string
-	user   interceptor.Principal
-	agent  interceptor.Principal
+	pool         *pgxpool.Pool
+	run          *running
+	lookup       *switchLookup
+	org          string
+	user         interceptor.Principal
+	agent        interceptor.Principal
+	orchestrator interceptor.Principal
 }
 
 // newFixture creates the organization and its principals directly, since
@@ -84,9 +86,10 @@ func newFixture(ctx context.Context) *fixture {
 	f := &fixture{pool: pool, org: newID()}
 	f.user = interceptor.Principal{ID: newID(), OrgID: f.org, Kind: interceptor.KindUser}
 	f.agent = interceptor.Principal{ID: newID(), OrgID: f.org, Kind: interceptor.KindAgent}
+	f.orchestrator = interceptor.Principal{ID: newID(), OrgID: f.org, Kind: interceptor.KindOrchestrator}
 	_, err := pool.Exec(ctx, `INSERT INTO organizations (id, name) VALUES ($1, $2)`, f.org, "acme")
 	Expect(err).NotTo(HaveOccurred())
-	for _, p := range []interceptor.Principal{f.user, f.agent} {
+	for _, p := range []interceptor.Principal{f.user, f.agent, f.orchestrator} {
 		_, err := pool.Exec(ctx, `INSERT INTO principals (id, org_id, kind) VALUES ($1, $2, $3)`, p.ID, p.OrgID, string(p.Kind))
 		Expect(err).NotTo(HaveOccurred())
 	}
@@ -163,11 +166,13 @@ func (f *fixture) claim(ctx context.Context, project string, ttl *durationpb.Dur
 	return res
 }
 
-// claimAsUser claims the next ready node of project as the user
-// principal: the shape an orchestrator takes work in, holding the lease
-// itself while it dispatches an agent under it.
-func (f *fixture) claimAsUser(ctx context.Context, project string) *skiftv1.ClaimNextResponse {
+// claimAs claims the next ready node of project as p: the shape an
+// orchestrator takes work in, holding the lease itself while it runs an
+// agent under it.
+func (f *fixture) claimAs(ctx context.Context, p interceptor.Principal, project string) *skiftv1.ClaimNextResponse {
 	GinkgoHelper()
+	f.as(p)
+	defer f.as(f.user)
 	res, err := f.work().ClaimNext(ctx, &skiftv1.ClaimNextRequest{
 		RequestId: newID(), Filter: &skiftv1.NodeFilter{Projects: []string{project}}, Harness: "spec", AgentRef: "spec",
 	})

@@ -334,6 +334,17 @@ var _ = Describe("skift mcp updates", Label("unit"), func() {
 			To(ContainSubstring("platform#1: its lease expired"))
 	})
 
+	It("names an orchestrator, and calls a kind newer than this client someone", func() {
+		for kind, who := range map[skiftv1.PrincipalKind]string{
+			skiftv1.PrincipalKind_PRINCIPAL_KIND_ORCHESTRATOR: "an orchestrator",
+			skiftv1.PrincipalKind(99):                         "someone",
+		} {
+			dropped := event(held, "drop_node", kind, nil, nil)
+			Expect(cli.SummariesAfter(held.GetId(), held.GetReference(), []*skiftv1.Event{dropped})).
+				To(ContainSubstring("by " + who))
+		}
+	})
+
 	It("is what the plugin's PostToolUse hook calls after every tool call", func() {
 		m := startMCP("--socket", socket, "--project", "platform")
 		m.initialize()

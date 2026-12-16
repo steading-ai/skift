@@ -547,6 +547,8 @@ func actor(kind skiftv1.PrincipalKind) string {
 		return "a person"
 	case skiftv1.PrincipalKind_PRINCIPAL_KIND_AGENT:
 		return "an agent"
+	case skiftv1.PrincipalKind_PRINCIPAL_KIND_ORCHESTRATOR:
+		return "an orchestrator"
 	case skiftv1.PrincipalKind_PRINCIPAL_KIND_SERVICE:
 		return "a service"
 	}

@@ -75,7 +75,8 @@ var _ = Describe("Estimates and usage", Label(testsupport.DBLabel), func() {
 		It("stores a usage record for the lease and rolls it up on the node", func(ctx SpecContext) {
 			By("given a node claimed by the orchestrator that dispatches it")
 			f.mustApply(ctx, createOp("work", "Do the work"))
-			lease := f.claimAsUser(ctx, "platform").GetLease()
+			lease := f.claimAs(ctx, f.orchestrator, "platform").GetLease()
+			f.as(f.orchestrator)
 
 			By("when it reports what the attempt has cost")
 			res, err := f.work().ReportUsage(ctx, &skiftv1.ReportUsageRequest{
@@ -88,7 +89,7 @@ var _ = Describe("Estimates and usage", Label(testsupport.DBLabel), func() {
 			stored := res.GetUsage()
 			Expect(stored.GetKind()).To(Equal(skiftv1.UsageKind_USAGE_KIND_ACTUAL))
 			Expect(stored.GetLeaseId()).To(Equal(lease.GetId()))
-			Expect(stored.GetPrincipal()).To(Equal(f.user.ID))
+			Expect(stored.GetPrincipal()).To(Equal(f.orchestrator.ID))
 			Expect(stored.GetInputTokens()).To(Equal(int64(1200)))
 
 			By("and GetNode shows the rollup of what the node has cost")
@@ -111,6 +112,27 @@ var _ = Describe("Estimates and usage", Label(testsupport.DBLabel), func() {
 			Expect(actual).To(HaveLen(1))
 			Expect(actual[0].GetRecords()).To(Equal(int64(2)))
 			Expect(actual[0].GetInputTokens()).To(Equal(int64(2000)))
+		})
+
+		It("admits a user principal, for a person who dispatches agents", func(ctx SpecContext) {
+			f.mustApply(ctx, createOp("work", "Do the work"))
+			lease := f.claimAs(ctx, f.user, "platform").GetLease()
+			res, err := f.work().ReportUsage(ctx, &skiftv1.ReportUsageRequest{
+				RequestId: newID(), Project: "platform", LeaseId: lease.GetId(), Node: "#1", InputTokens: 1200,
+			})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(res.GetUsage().GetPrincipal()).To(Equal(f.user.ID))
+		})
+
+		It("refuses an orchestrator reporting on a lease another principal holds", func(ctx SpecContext) {
+			f.mustApply(ctx, createOp("work", "Do the work"))
+			lease := f.claimAs(ctx, f.agent, "platform").GetLease()
+			f.as(f.orchestrator)
+			_, err := f.work().ReportUsage(ctx, &skiftv1.ReportUsageRequest{
+				RequestId: newID(), Project: "platform", LeaseId: lease.GetId(), Node: "#1", InputTokens: 1200,
+			})
+			Expect(err).To(HaveOccurred())
+			Expect(f.getNode(ctx, "platform", "#1").GetUsage().GetActual()).To(BeEmpty())
 		})
 
 		It("refuses an agent principal, saying the orchestrator reports usage", func(ctx SpecContext) {

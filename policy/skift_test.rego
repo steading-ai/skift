@@ -427,3 +427,76 @@ test_hold_refusal_names_the_next_move if {
 	some hint in decision.reasons
 	contains(hint, "comment")
 }
+
+# Workers. An orchestrator holds every permission an agent holds and is
+# refused everything an agent is, so each case runs as both, under one id.
+# Reporting usage is the one difference, and the ReportUsage RPC makes it
+# rather than this policy.
+
+workers := {"agent", "orchestrator"}
+
+as_kind(op, id, kind) := object.union(op, {"principal": {"id": id, "kind": kind}})
+
+# What the owner of lease L7 may do, A being a worker of either kind.
+worker_may := {
+	"claim work": patch(null, "claim_node", {"node": node8, "lease": {"id": "L8", "node_id": "n8", "holder": "A"}}, null, null),
+	"change its node": node_op(null, "update_node", node7, node7, lease_a),
+	"complete its node": node_op(null, "complete_node", node7, object.union(node7, {"status": "done"}), lease_a),
+	"attach to its node": node_op(null, "attach_artifact", node7, node7, lease_a),
+	"file a node": node_op(null, "create_node", null, node("n11", null, "A", []), null),
+	"file a gate": node_op(null, "create_node", null, object.union(node("n11", null, "A", []), {"assignee_kind": "user"}), null),
+	"file under its node": node_op(null, "create_node", null, created("n11", node7, "A"), lease_a),
+	"block its node on a gate": add_edge(null, edge(node9, node7), lease_a),
+	"block its node on work somebody else filed": add_edge(null, edge(node8, node7), lease_a),
+	"link what it filed": add_edge(null, edge(node7, created("n11", node7, "A")), lease_a),
+	"unblock its node": remove_edge(null, edge(node8, node7), lease_a),
+	"block a filed node": add_edge(null, edge(node8, node("n11", null, "A", [])), null),
+	"unblock a filed node": remove_edge(null, edge(node8, node("n11", null, "A", [])), null),
+	"comment on its node": comment_op(null, "add_comment", node7, null, comment("c7", "n7", "A"), lease_a),
+	"estimate its node": usage_op(null, "estimate_node", node7, usage("n7", null, "A", "estimate"), lease_a),
+	"renew its lease": patch(null, "heartbeat_lease", {"node": node7, "lease": lease_a}, null, lease_a),
+	"release its lease": patch(null, "release_lease", {"node": node7, "lease": lease_a}, null, lease_a),
+	"open a project": {"action": "create_project"},
+	"search": {"action": "search"},
+}
+
+# What only a user may do.
+only_a_user_may := {
+	"claim a gate": patch(null, "claim_node", {"node": node9, "lease": {"id": "L9", "node_id": "n9", "holder": "A"}}, null, null),
+	"complete a gate": node_op(null, "complete_node", node9, object.union(node9, {"status": "done"}), lease_a),
+	"drop a gate": node_op(null, "drop_node", node9, object.union(node9, {"status": "dropped"}), lease_a),
+	"reassign a gate": node_op(null, "update_node", node9, object.union(node9, {"assignee": "A"}), lease_a),
+	"turn a gate into work": node_op(null, "update_node", node9, object.union(node9, {"assignee_kind": "agent"}), lease_a),
+	"reclassify a gate": node_op(null, "update_node", node9, object.union(node9, {"kind": "chore"}), lease_a),
+	"unlink a gate": remove_edge(null, edge(node9, node7), lease_a),
+	"hold a node": {"action": "hold_node"},
+	"release a held node": {"action": "unhold_node"},
+	"hold a project": {"action": "hold_project"},
+	"release a held project": {"action": "unhold_project"},
+	"change a project": {"action": "update_project"},
+	"archive a project": {"action": "archive_project"},
+	"change a node with no lease": node_op(null, "update_node", node8, node8, null),
+}
+
+test_every_worker_holds_the_same_permissions if {
+	every kind in workers {
+		refused := {name | some name, op in worker_may; not authz.allow with input as as_kind(op, "A", kind)}
+		refused == set()
+	}
+}
+
+test_every_worker_is_refused_what_only_a_user_may_do if {
+	every kind in workers {
+		allowed := {name | some name, op in only_a_user_may; authz.allow with input as as_kind(op, "A", kind)}
+		allowed == set()
+	}
+	refused := {name | some name, op in only_a_user_may; not authz.allow with input as as_kind(op, "U", "user")}
+	refused == set()
+}
+
+test_refusals_name_the_kind_they_refuse if {
+	claimed := authz.decision with input as as_kind(only_a_user_may["claim a gate"], "A", "orchestrator")
+	"an orchestrator may not claim gate n9: a person performs it; do the preparation in a node of your own that the gate depends on, and leave the gate ready for a person" in claimed.reasons
+	held := authz.decision with input as as_kind(only_a_user_may["hold a node"], "A", "orchestrator")
+	"no rule permits orchestrator hold_node" in held.reasons
+}

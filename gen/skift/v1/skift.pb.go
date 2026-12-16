@@ -164,7 +164,8 @@ type AssigneeKind int32
 const (
 	// ASSIGNEE_KIND_UNSPECIFIED is the zero value: the node is agent-eligible.
 	AssigneeKind_ASSIGNEE_KIND_UNSPECIFIED AssigneeKind = 0
-	// ASSIGNEE_KIND_AGENT restricts completion to agent principals.
+	// ASSIGNEE_KIND_AGENT is work for an agent or an orchestrator. A user may
+	// complete it too.
 	AssigneeKind_ASSIGNEE_KIND_AGENT AssigneeKind = 1
 	// ASSIGNEE_KIND_USER restricts completion to user principals, making the
 	// node a gate that only a person can satisfy.
@@ -212,7 +213,8 @@ func (AssigneeKind) EnumDescriptor() ([]byte, []int) {
 	return file_skift_v1_skift_proto_rawDescGZIP(), []int{2}
 }
 
-// PrincipalKind classifies who acts: a person, an agent, or a service.
+// PrincipalKind classifies who acts: a person, an agent, an orchestrator, or
+// a service.
 type PrincipalKind int32
 
 const (
@@ -220,12 +222,15 @@ const (
 	PrincipalKind_PRINCIPAL_KIND_UNSPECIFIED PrincipalKind = 0
 	// PRINCIPAL_KIND_USER is a human.
 	PrincipalKind_PRINCIPAL_KIND_USER PrincipalKind = 1
-	// PRINCIPAL_KIND_AGENT is a model-driven agent or the orchestrator running
-	// one.
+	// PRINCIPAL_KIND_AGENT is a model-driven agent.
 	PrincipalKind_PRINCIPAL_KIND_AGENT PrincipalKind = 2
 	// PRINCIPAL_KIND_SERVICE is a non-interactive service such as a notifier or
 	// an indexer.
 	PrincipalKind_PRINCIPAL_KIND_SERVICE PrincipalKind = 3
+	// PRINCIPAL_KIND_ORCHESTRATOR is a process that claims work, runs agents on
+	// it, and reports what they cost. It may do what an agent may, and is
+	// refused at a gate or a hold as an agent is.
+	PrincipalKind_PRINCIPAL_KIND_ORCHESTRATOR PrincipalKind = 4
 )
 
 // Enum value maps for PrincipalKind.
@@ -235,12 +240,14 @@ var (
 		1: "PRINCIPAL_KIND_USER",
 		2: "PRINCIPAL_KIND_AGENT",
 		3: "PRINCIPAL_KIND_SERVICE",
+		4: "PRINCIPAL_KIND_ORCHESTRATOR",
 	}
 	PrincipalKind_value = map[string]int32{
-		"PRINCIPAL_KIND_UNSPECIFIED": 0,
-		"PRINCIPAL_KIND_USER":        1,
-		"PRINCIPAL_KIND_AGENT":       2,
-		"PRINCIPAL_KIND_SERVICE":     3,
+		"PRINCIPAL_KIND_UNSPECIFIED":  0,
+		"PRINCIPAL_KIND_USER":         1,
+		"PRINCIPAL_KIND_AGENT":        2,
+		"PRINCIPAL_KIND_SERVICE":      3,
+		"PRINCIPAL_KIND_ORCHESTRATOR": 4,
 	}
 )
 
@@ -2501,12 +2508,13 @@ const file_skift_v1_skift_proto_rawDesc = "" +
 	"\fAssigneeKind\x12\x1d\n" +
 	"\x19ASSIGNEE_KIND_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13ASSIGNEE_KIND_AGENT\x10\x01\x12\x16\n" +
-	"\x12ASSIGNEE_KIND_USER\x10\x02*~\n" +
+	"\x12ASSIGNEE_KIND_USER\x10\x02*\x9f\x01\n" +
 	"\rPrincipalKind\x12\x1e\n" +
 	"\x1aPRINCIPAL_KIND_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13PRINCIPAL_KIND_USER\x10\x01\x12\x18\n" +
 	"\x14PRINCIPAL_KIND_AGENT\x10\x02\x12\x1a\n" +
-	"\x16PRINCIPAL_KIND_SERVICE\x10\x03*;\n" +
+	"\x16PRINCIPAL_KIND_SERVICE\x10\x03\x12\x1f\n" +
+	"\x1bPRINCIPAL_KIND_ORCHESTRATOR\x10\x04*;\n" +
 	"\bEdgeKind\x12\x19\n" +
 	"\x15EDGE_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10EDGE_KIND_BLOCKS\x10\x01*\xd4\x01\n" +

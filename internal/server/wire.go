@@ -55,9 +55,10 @@ var assigneeKinds = enum[skiftv1.AssigneeKind]{
 }
 
 var principalKinds = enum[skiftv1.PrincipalKind]{
-	skiftv1.PrincipalKind_PRINCIPAL_KIND_USER:    "user",
-	skiftv1.PrincipalKind_PRINCIPAL_KIND_AGENT:   "agent",
-	skiftv1.PrincipalKind_PRINCIPAL_KIND_SERVICE: "service",
+	skiftv1.PrincipalKind_PRINCIPAL_KIND_USER:         "user",
+	skiftv1.PrincipalKind_PRINCIPAL_KIND_AGENT:        "agent",
+	skiftv1.PrincipalKind_PRINCIPAL_KIND_ORCHESTRATOR: "orchestrator",
+	skiftv1.PrincipalKind_PRINCIPAL_KIND_SERVICE:      "service",
 }
 
 var usageKinds = enum[skiftv1.UsageKind]{

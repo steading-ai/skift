@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/steading-ai/skift/internal/store"
 	"github.com/steading-ai/skift/internal/ulid"
@@ -26,9 +28,13 @@ const (
 // The kinds of principal bootstrap creates. A service principal is not
 // among them: nothing in a deployment needs one before the service is up.
 const (
-	KindUser  = "user"
-	KindAgent = "agent"
+	KindUser         = "user"
+	KindAgent        = "agent"
+	KindOrchestrator = "orchestrator"
 )
+
+// BootstrapKinds are the kinds bootstrap accepts, the default first.
+var BootstrapKinds = []string{KindUser, KindAgent, KindOrchestrator}
 
 // bootstrapLock is the advisory lock key two bootstraps of one database
 // serialize on, so that a race creates one organization rather than two
@@ -47,7 +53,7 @@ var ErrIdentityHeld = errors.New("identity belongs to another principal")
 
 // ErrUnsupportedKind is returned when the kind is not one bootstrap
 // creates.
-var ErrUnsupportedKind = errors.New(`kind must be "user" or "agent"`)
+var ErrUnsupportedKind = errors.New("kind must be one of " + strings.Join(BootstrapKinds, ", "))
 
 // ErrKindMismatch is returned when the unix identity already belongs to a
 // principal of a kind other than the one asked for. Bootstrap never
@@ -55,11 +61,12 @@ var ErrUnsupportedKind = errors.New(`kind must be "user" or "agent"`)
 // kind as found.
 var ErrKindMismatch = errors.New("identity belongs to a principal of another kind")
 
-// ErrOrganizationRequired is returned when an agent is bootstrapped into
-// an organization that does not exist yet. The first principal of an
-// organization is a user: only a user can complete a gate or place a
-// hold, so an organization of agents alone has nobody to answer them.
-var ErrOrganizationRequired = errors.New("organization does not exist; bootstrap its first user before an agent")
+// ErrOrganizationRequired is returned when an agent or an orchestrator is
+// bootstrapped into an organization that does not exist yet. The first
+// principal of an organization is a user: only a user can complete a gate
+// or place a hold, so an organization without one has nobody to answer
+// them.
+var ErrOrganizationRequired = errors.New("organization does not exist; bootstrap its first user before any other principal")
 
 // BootstrapParams names what the first organization and its first
 // principal are.
@@ -75,7 +82,7 @@ type BootstrapParams struct {
 	// it. It is bound to the principal the uid resolves to; a node already
 	// bound there is adopted.
 	TailscaleNode string
-	// Kind is the kind of the principal: [KindUser] or [KindAgent]. Empty
+	// Kind is the kind of the principal, one of [BootstrapKinds]. Empty
 	// means a user. A principal already holding the uid must be of this
 	// kind, or bootstrap refuses with [ErrKindMismatch].
 	Kind string
@@ -132,9 +139,9 @@ type BootstrappedIdentity struct {
 //
 // The kind is part of what is found. A uid held by a principal of another
 // kind fails with [ErrKindMismatch], which is also how a uid that is a
-// person's refuses to bind an agent's tailnet node to the person. An agent
-// needs an organization to join, so one that would have to create it fails
-// with [ErrOrganizationRequired].
+// person's refuses to bind a worker's tailnet node to the person. An agent
+// or an orchestrator needs an organization to join, so one that would have
+// to create it fails with [ErrOrganizationRequired].
 func Bootstrap(ctx context.Context, s *store.Store, params BootstrapParams) (Bootstrapped, error) {
 	if params.OrgName == "" {
 		return Bootstrapped{}, errors.New("bootstrap: an organization name is required")
@@ -143,7 +150,7 @@ func Bootstrap(ctx context.Context, s *store.Store, params BootstrapParams) (Boo
 	if kind == "" {
 		kind = KindUser
 	}
-	if kind != KindUser && kind != KindAgent {
+	if !slices.Contains(BootstrapKinds, kind) {
 		return Bootstrapped{}, fmt.Errorf("bootstrap: kind %q: %w", params.Kind, ErrUnsupportedKind)
 	}
 	identity := BootstrappedIdentity{Scheme: bootstrapScheme, Value: strconv.FormatUint(uint64(params.UID), 10)}

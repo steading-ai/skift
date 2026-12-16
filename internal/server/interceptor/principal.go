@@ -31,11 +31,12 @@ import (
 // principals.kind column and Principal.kind in the domain model.
 type Kind string
 
-// The three kinds of principal.
+// The kinds of principal.
 const (
-	KindUser    Kind = "user"
-	KindAgent   Kind = "agent"
-	KindService Kind = "service"
+	KindUser         Kind = "user"
+	KindAgent        Kind = "agent"
+	KindOrchestrator Kind = "orchestrator"
+	KindService      Kind = "service"
 )
 
 // Principal is the stable actor every event and lease refers to.

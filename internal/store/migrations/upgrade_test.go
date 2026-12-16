@@ -232,6 +232,7 @@ func seedFor(v int64) func(context.Context, *pgxpool.Pool) {
 	fixtures := map[int64]func(context.Context, *pgxpool.Pool){
 		20: seedSchema20,
 		28: seedSchema28,
+		30: seedSchema30,
 	}
 	var best int64
 	for at := range fixtures {
@@ -326,6 +327,21 @@ func seedSchema28(ctx context.Context, db *pgxpool.Pool) {
 		_, err := db.Exec(ctx, stmt)
 		Expect(err).NotTo(HaveOccurred(), stmt)
 	}
+}
+
+// seedSchema30 adds an orchestrator to schema 28's rows, with an event and
+// a denial of its own, so the downgrade spec serves them with releases
+// that do not know the kind.
+func seedSchema30(ctx context.Context, db *pgxpool.Pool) {
+	GinkgoHelper()
+	seedSchema28(ctx, db)
+
+	By("an orchestrator that has written once and been refused once")
+	var org string
+	Expect(db.QueryRow(ctx, `SELECT id FROM organizations LIMIT 1`).Scan(&org)).To(Succeed())
+	orchestrator := newPrincipal(ctx, db, org, "orchestrator")
+	Expect(insertEventAs(ctx, db, org, orchestrator, "orchestrator")).To(Succeed())
+	Expect(insertDenialAs(ctx, db, org, orchestrator, "orchestrator")).To(Succeed())
 }
 
 // rowCounts counts the rows in every table but goose's own, partitions

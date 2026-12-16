@@ -16,7 +16,7 @@ A unit of work. The only entity a human or agent thinks about directly.
 | `title`, `body` | Body is markdown and is the prompt an agent receives |
 | `status` | `open`, `done`, `dropped`. Nothing else is stored |
 | `priority` | `p0` to `p4`, default `p2`. Advisory, and comparable only within a project. See [Priority](#priority) |
-| `assignee_kind` | `agent` or `user`, matching `Principal.kind`. Unset means agent-eligible, never nobody's problem. A user-assigned node is a gate |
+| `assignee_kind` | `agent` or `user`. An `agent` node is work for an agent or an orchestrator. Unset means agent-eligible, never nobody's problem. A user-assigned node is a gate |
 | `assignee` | Optional specific principal |
 | `labels` | Free strings for projection and filtering |
 | `held_at`, `held_by`, `held_reason` | Set while the node is parked. See [Hold](#hold) |
@@ -353,7 +353,7 @@ Currency is a rate table applied at query time. Subtree rollups of actual and es
 |---|---|
 | `id` | ULID, stable, internal. What every event and lease refers to |
 | `org_id` | Tenancy scope |
-| `kind` | `user`, `agent`, `service`. `skift admin bootstrap --kind` creates the first two; a principal's kind never changes |
+| `kind` | `user`, `agent`, `orchestrator`, `service`. `skift admin bootstrap --kind` creates the first three; a principal's kind never changes |
 
 Identity is separate from the principal, in a table keyed by scheme and value:
 
@@ -368,7 +368,9 @@ One principal may hold several identities, so the same person reaching skift ove
 
 The internal id is deliberately not a URN. A URN bakes the scheme into the identity, which is the migration problem it would appear to solve. A URN is a reasonable display and interop form over the stable id.
 
-A worker in its own zone should be an `agent` principal, not a `user`: bootstrap creates one with `--kind agent`, bound to the worker's tailnet node. An agent principal cannot complete a gate, place or release a hold, or report usage, because those are a person's or an orchestrator's to do. It can file nodes and gates and claim work, and under its lease it can change, comment on and estimate the node it holds and what it filed under it. Bootstrap refuses a uid held by a principal of the other kind, so a person is never turned into an agent or the reverse, and a new organization's first principal is always a user.
+A worker in its own zone should be an `agent` principal, not a `user`: bootstrap creates one with `--kind agent`, bound to the worker's tailnet node. An agent principal cannot claim or complete a gate, place or release a hold, or report usage, because those are a person's or an orchestrator's to do. It can file nodes and gates and claim work, and under its lease it can change, comment on and estimate the node it holds and what it filed under it. Bootstrap refuses a uid held by a principal of another kind, so a person is never turned into an agent or the reverse, and a new organization's first principal is always a user.
+
+An orchestrator in its own zone, such as [mill](https://github.com/steading-ai/mill), should be an `orchestrator` principal, created with `--kind orchestrator`. It may do everything an agent may, and it also reports what an attempt cost, on a lease it holds. Gates and holds refuse it as they refuse an agent, and its writes are not a person's, so they don't count as `human_touched`. To park work that failed, it files a gate that blocks the node, and the person who answers the gate puts the node back. A model that runs in the orchestrator's zone is that orchestrator and can report a cost, so run agents in zones of their own. See [ADR-019](adrs/019-an-orchestrator-is-its-own-kind-of-principal.md).
 
 Handlers never see the transport. Authorization is evaluated per request from principal, action, and resource by embedded Rego policy.
 
@@ -438,7 +440,7 @@ Semantic retrieval, hybrid ranking, and synthesized answers are not skift's. The
 
 ## Default policy
 
-The default Rego policy for an agent:
+The default Rego policy for an agent, and for an orchestrator:
 
 - May **file work with no lease at all**: create a node at the root of a project, or under a lineage it created itself. It may also block what it filed on anything it can see in the project, and unblock it again. Filing is how an agent turns intent into a graph, and it is not mutation; changing a filed node afterwards needs its lease like any other write
 - As a lease holder, may mutate **its own node and the children it creates under it**, and nothing else. Not arbitrary descendants
@@ -446,7 +448,7 @@ The default Rego policy for an agent:
 - May not add edges out of its node without link permission on the target
 - Cross-project edges require write on the source and link permission on the target
 - May not dispose of a gate it filed. See [Gates](#gates)
-- May not hold or release anything. Parking work is a user's call; an agent that thinks work should be parked says so in a comment. See [Hold](#hold)
+- May not hold or release anything. Parking work is a user's call; an agent that thinks work should be parked says so in a comment, and an orchestrator files a gate that blocks the work. See [Hold](#hold)
 - Anything else is rejected; the agent files a gate node to ask
 
 Policy is evaluated on the resolved patch inside its transaction. See [Authorization](#authorization).

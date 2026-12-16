@@ -8,7 +8,7 @@ The existing [stdio plugin](../plugin/skift/README.md) remains supported and is 
 
 The administrator maps the **client machine's stable Tailscale node ID** to a Skift principal (the existing `skift admin bootstrap --tailscale-node` path), not its IP, user-supplied headers, MCP clientInfo, or session provenance. Tailnet ACLs must admit the connection; Skift still authenticates every request and applies domain authorization. An unmapped node gets HTTP 401 even for discovery and tool listing; ask the administrator to map it, not the client to invent a token. There is no public OAuth, bearer-token passthrough or proxy identity mode.
 
-To map a worker's node to an agent rather than a person, run `skift admin bootstrap --kind agent <uid> <organization> --tailscale-node <id>` with a uid no person uses on the server; see [Bootstrap](deploying.md#create-the-first-principal).
+To map a worker's node to an agent rather than a person, run `skift admin bootstrap --kind agent <uid> <organization> --tailscale-node <id>` with a uid no person uses on the server. For an orchestrator, use `--kind orchestrator`. See [Bootstrap](deploying.md#create-the-first-principal).
 
 **All processes on a mapped machine share its principal.** If it is mapped to a user, agents on that machine inherit the user's gate and hold authority. This is not per-agent isolation. Use separately enrolled and appropriately mapped nodes for separate trust boundaries. `harness`, `agent_ref`, `session_ref` and MCP clientInfo annotate provenance; they grant no authority. The server reuses its existing enrolled tsnet node for Connect and HTTPS; it does not enroll a second service identity.
 

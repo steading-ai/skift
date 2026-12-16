@@ -181,11 +181,11 @@ func (w *WorkService) ReportUsage(ctx context.Context, req *skiftv1.ReportUsageR
 // dispatching it. What an attempt cost is counted by the process running
 // the agent, never by the agent's own account of itself, so ReportUsage
 // is a door agents do not have; an agent says what work is expected to
-// cost with the estimate_node operation of a patch instead. Only a user
-// principal passes today: an orchestrator runs under the person whose
-// work it dispatches, and no principal kind names an orchestrator.
+// cost with the estimate_node operation of a patch instead. A user passes
+// as well as an orchestrator: a person may dispatch agents too.
 func onlyOrchestrators(actor domain.Actor) error {
-	if actor.PrincipalKind == string(interceptor.KindUser) {
+	switch interceptor.Kind(actor.PrincipalKind) {
+	case interceptor.KindOrchestrator, interceptor.KindUser:
 		return nil
 	}
 	return connect.Errorf(connect.CodePermissionDenied, "the orchestrator reports usage, not the %s that does the work: "+

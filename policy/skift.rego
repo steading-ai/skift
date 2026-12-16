@@ -5,7 +5,8 @@
 #
 # Input:
 #
-#   principal  {id, kind}                      kind is user, agent, or service
+#   principal  {id, kind}                      kind is user, agent,
+#                                              orchestrator, or service
 #   action     one of the action names below
 #   resource   {node, edge, lease, comment}    what the action is applied to,
 #                                              as it stands before; a search
@@ -73,7 +74,7 @@ comment_actions := {"add_comment", "edit_comment", "resolve_comment"}
 usage_actions := {"report_usage", "estimate_node"}
 
 # A project is an authorization scope, not a unit that requires a grant,
-# and it is free to create: a user or an agent opens one without ceremony.
+# and it is free to create: a user or a worker opens one without ceremony.
 # Archiving is a deliberate lifecycle act, and what a project says about
 # itself -- the repository it delivers to -- is a person's to change, so
 # both are a user's.
@@ -85,6 +86,14 @@ project_actions := {"create_project", "update_project", "archive_project"}
 # An agent running under a person's uid is that person's principal and
 # holds with their authority; see ADR-009 and ADR-010.
 hold_actions := {"hold_node", "unhold_node", "hold_project", "unhold_project"}
+
+# An agent does work and an orchestrator runs the agents that do it, each in
+# a trust zone of its own. The policy treats them alike: every rule below
+# that permits a worker permits both, and every veto over a worker refuses
+# both. What sets them apart is reporting what an attempt cost, which the
+# ReportUsage RPC refuses an agent. See
+# docs/adrs/019-an-orchestrator-is-its-own-kind-of-principal.md.
+worker if input.principal.kind in {"agent", "orchestrator"}
 
 # Users act for the organization: every action within its scope, except
 # what the vetoes below refuse everyone.
@@ -125,7 +134,7 @@ permitted if {
 }
 
 permitted if {
-	input.principal.kind == "agent"
+	worker
 	input.action == "create_project"
 }
 
@@ -155,17 +164,17 @@ permitted if {
 # it, and nothing else. A descendant somebody else created is not its own.
 
 permitted if {
-	input.principal.kind == "agent"
+	worker
 	input.action in node_actions
 	own(input.after.node)
 }
 
-# Filing is not mutation. An agent may create a node at the root of a
+# Filing is not mutation. A worker may create a node at the root of a
 # project, or under a lineage it created itself, holding no lease at all:
-# that is how an agent turns intent into a graph. Changing a filed node
+# that is how it turns intent into a graph. Changing a filed node
 # afterwards is mutation, and needs its lease like any other write.
 permitted if {
-	input.principal.kind == "agent"
+	worker
 	input.action == "create_node"
 	filed(input.after.node)
 }
@@ -180,7 +189,7 @@ filed(node) if {
 # A lease holder may comment on its own node, and on what it created under
 # it, as it may mutate them.
 permitted if {
-	input.principal.kind == "agent"
+	worker
 	input.action in comment_actions
 	own(input.after.node)
 }
@@ -188,14 +197,14 @@ permitted if {
 # A lease holder may report what its own node cost and estimate what it
 # and the work it created under it will cost, as it may mutate them.
 permitted if {
-	input.principal.kind == "agent"
+	worker
 	input.action in usage_actions
 	own(input.after.node)
 }
 
 # A lease holder may block its own node on anything it can see.
 permitted if {
-	input.principal.kind == "agent"
+	worker
 	input.action == "add_edge"
 	same_project(input.after.edge)
 	own(input.after.edge.to)
@@ -203,7 +212,7 @@ permitted if {
 
 # An edge out of a node needs link permission on the target.
 permitted if {
-	input.principal.kind == "agent"
+	worker
 	input.action == "add_edge"
 	same_project(input.after.edge)
 	write(input.after.edge.from)
@@ -220,29 +229,29 @@ permitted if {
 
 # Removing an edge changes the readiness of its waiting side.
 permitted if {
-	input.principal.kind == "agent"
+	worker
 	input.action == "remove_edge"
 	write(input.resource.edge.to)
 }
 
-# Filing extends to the dependencies among filed work. Holding no lease, an
-# agent may block a node it filed on anything it can see in the project, and
+# Filing extends to the dependencies among filed work. Holding no lease, a
+# worker may block a node it filed on anything it can see in the project, and
 # unblock it again: only work it filed itself waits differently as a result.
 permitted if {
-	input.principal.kind == "agent"
+	worker
 	input.action == "add_edge"
 	same_project(input.after.edge)
 	filed(input.after.edge.to)
 }
 
 permitted if {
-	input.principal.kind == "agent"
+	worker
 	input.action == "remove_edge"
 	filed(input.resource.edge.to)
 }
 
 permitted if {
-	input.principal.kind == "agent"
+	worker
 	input.action == "claim_node"
 }
 
@@ -317,14 +326,14 @@ vetoes contains msg if {
 	msg := sprintf("only the author of comment %s may edit it", [input.resource.comment.id])
 }
 
-# A gate is a person's to perform, so it is not an agent's to take. A
-# claimed gate leaves the ready set and its lease renews itself, so an
-# agent holding one hides it from the person it is waiting for.
+# A gate is a person's to perform, so it is not a worker's to take. A
+# claimed gate leaves the ready set and its lease renews itself, so a
+# worker holding one hides it from the person it is waiting for.
 vetoes contains msg if {
 	input.action == "claim_node"
-	input.principal.kind == "agent"
+	worker
 	gate(input.resource.node)
-	msg := sprintf("an agent may not claim gate %s: a person performs it; do the preparation in a node of your own that the gate depends on, and leave the gate ready for a person", [input.resource.node.id])
+	msg := sprintf("an %s may not claim gate %s: a person performs it; do the preparation in a node of your own that the gate depends on, and leave the gate ready for a person", [input.principal.kind, input.resource.node.id])
 }
 
 verb := {"drop_node": "drop", "complete_node": "complete"}
@@ -351,19 +360,19 @@ own(node) if {
 	}
 }
 
-# The default policy grants an agent write and link on its own nodes only.
+# The default policy grants a worker write and link on its own nodes only.
 # A user has both everywhere in the organization.
 
 write(_) if input.principal.kind == "user"
 
 write(node) if {
-	input.principal.kind == "agent"
+	worker
 	own(node)
 }
 
 link(_) if input.principal.kind == "user"
 
 link(node) if {
-	input.principal.kind == "agent"
+	worker
 	own(node)
 }
