@@ -364,7 +364,7 @@ Currency is a rate table applied at query time. Subtree rollups of actual and es
 |---|---|
 | `id` | ULID, stable, internal. What every event and lease refers to |
 | `org_id` | Tenancy scope |
-| `kind` | `user`, `agent`, `service` |
+| `kind` | `user`, `agent`, `service`. `skift admin bootstrap --kind` creates the first two; a principal's kind never changes |
 
 Identity is separate from the principal, in a table keyed by scheme and value:
 
@@ -378,6 +378,8 @@ Identity is separate from the principal, in a table keyed by scheme and value:
 One principal may hold several identities, so the same person reaching skift over a unix socket and over the tailnet is one principal, and adding a transport is inserting a row rather than migrating. The identity used is recorded on each event, which answers "acted via which transport."
 
 The internal id is deliberately not a URN. A URN bakes the scheme into the identity, which is the migration problem it would appear to solve. A URN is a reasonable display and interop form over the stable id.
+
+A worker in its own zone should be an `agent` principal, not a `user`: bootstrap creates one with `--kind agent`, bound to the worker's tailnet node. An agent principal cannot complete a gate, place or release a hold, or report usage, because those are a person's or an orchestrator's to do. It can file nodes and gates and claim work, and under its lease it can change, comment on and estimate the node it holds and what it filed under it. Bootstrap refuses a uid held by a principal of the other kind, so a person is never turned into an agent or the reverse, and a new organization's first principal is always a user.
 
 Handlers never see the transport. Authorization is evaluated per request from principal, action, and resource by embedded Rego policy.
 

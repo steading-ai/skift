@@ -91,6 +91,40 @@ var _ = Describe("skift admin bootstrap", func() {
 		Expect(string(session.Err.Contents())).To(ContainSubstring("another principal"))
 	})
 
+	It("creates an agent with --kind agent in an existing organization", Label(testsupport.DBLabel), func(ctx SpecContext) {
+		url := pg.Database(ctx).Config().ConnString()
+		Expect(skift(binary, "admin", "bootstrap", "--database-url", url, "1000", "acme").ExitCode()).To(BeZero())
+
+		session := skift(binary, "admin", "bootstrap", "--database-url", url, "--kind", "agent", "--tailscale-node", "nAgentNode11CNTRL", "65533", "acme")
+		Expect(session.ExitCode()).To(BeZero(), "stderr: %s", session.Err.Contents())
+		out := bootstrapped(session)
+		Expect(out.Principal.Kind).To(Equal("agent"))
+		Expect(out.Principal.Created).To(BeTrue())
+		principals, identities := principalRows(ctx, url)
+		Expect(principals).To(Equal(2))
+		Expect(identities).To(Equal(3))
+
+		By("and a rerun without --kind refuses to report it as a user")
+		session = skift(binary, "admin", "bootstrap", "--database-url", url, "65533", "acme")
+		Expect(session.ExitCode()).To(Equal(cli.ExitFailure))
+		Expect(string(session.Err.Contents())).To(ContainSubstring("another kind"))
+	})
+
+	It("refuses --kind agent for a new organization", Label(testsupport.DBLabel), func(ctx SpecContext) {
+		url := pg.Database(ctx).Config().ConnString()
+		session := skift(binary, "admin", "bootstrap", "--database-url", url, "--kind", "agent", "65533", "acme")
+		Expect(session.ExitCode()).To(Equal(cli.ExitFailure))
+		Expect(string(session.Err.Contents())).To(ContainSubstring("first user"))
+		principals, _ := principalRows(ctx, url)
+		Expect(principals).To(BeZero())
+	})
+
+	It("rejects a kind other than user or agent as a usage error", Label("unit"), func() {
+		session := skift(binary, "admin", "bootstrap", "--database-url", unreachableDB, "--kind", "service", "1000", "acme")
+		Expect(session.ExitCode()).To(Equal(cli.ExitUsage))
+		Expect(string(session.Err.Contents())).To(ContainSubstring("the accepted values are"))
+	})
+
 	It("rejects a uid that is not a number as a usage error", Label("unit"), func() {
 		session := skift(binary, "admin", "bootstrap", "--database-url", unreachableDB, "ivy", "acme")
 		Expect(session.ExitCode()).To(Equal(cli.ExitUsage))
