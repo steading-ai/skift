@@ -15,7 +15,7 @@ import (
 
 // fedoraImage is the Fedora the rpm is installed on to see what dnf does
 // with it. renovate.json5 keeps it current.
-const fedoraImage = "quay.io/fedora/fedora:45@sha256:781a22526f6639ccf964f54f4974e45f61354ac2d3840381fc00619984f620ce"
+const fedoraImage = "quay.io/fedora/fedora:45@sha256:dc4565da9a995282fb0de7fbb78f1d7b6d1c7c50289019a3e4a1a7dc6c8145a0"
 
 // configRelease is the release whose package installed /etc/skift/env as
 // %config(noreplace), carrying the template itself. An upgrade from it
