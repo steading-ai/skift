@@ -284,9 +284,17 @@ func (q *Queries) GetUnreleasedLease(ctx context.Context, arg GetUnreleasedLease
 }
 
 const listExpiredLeases = `-- name: ListExpiredLeases :many
-SELECT id, org_id, node_id, holder, on_behalf_of, harness, agent_ref, session_ref, claimed_at, expires_at, released_at, release_reason FROM leases
-WHERE org_id = $1 AND released_at IS NULL AND expires_at <= now()
-ORDER BY expires_at, id
+SELECT l.id, l.org_id, l.node_id, l.holder, l.on_behalf_of, l.harness, l.agent_ref, l.session_ref, l.claimed_at, l.expires_at, l.released_at, l.release_reason FROM (
+    SELECT e.id, e.org_id, e.node_id, e.holder, e.on_behalf_of, e.harness, e.agent_ref, e.session_ref, e.claimed_at, e.expires_at, e.released_at, e.release_reason FROM leases e
+    WHERE e.org_id = $1 AND e.released_at IS NULL AND e.expires_at <= now()
+    ORDER BY e.expires_at, e.id
+    OFFSET 0
+) l
+CROSS JOIN LATERAL (
+    SELECT 1 FROM nodes n WHERE n.org_id = l.org_id AND n.id = l.node_id
+    FOR NO KEY UPDATE SKIP LOCKED
+) locked
+ORDER BY l.expires_at, l.id
 LIMIT $2
 `
 
@@ -295,7 +303,17 @@ type ListExpiredLeasesParams struct {
 	PageSize int32  `db:"page_size"`
 }
 
-// Unreleased leases whose TTL has passed, for the expiry timer.
+// Unreleased leases whose TTL has passed, for the expiry timer, with each
+// one's node locked. A node another writer holds is skipped rather than
+// waited for, so the reaper never waits on a node, and its lease is left
+// for the next run.
+//
+// The leases are sorted first, behind OFFSET 0 so the planner keeps the
+// sort below the lock, and each one's node is then locked in that order
+// by a primary key lookup until the page is full. A skipped lease yields
+// no row and so does not use up the page, and no node past the page is
+// locked. A join instead reads every node, and a sort above the lock
+// locks every expired lease's node.
 func (q *Queries) ListExpiredLeases(ctx context.Context, arg ListExpiredLeasesParams) ([]Lease, error) {
 	rows, err := q.db.Query(ctx, listExpiredLeases, arg.OrgID, arg.PageSize)
 	if err != nil {

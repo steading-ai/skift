@@ -239,6 +239,21 @@ Patches that mutate edges or parents take a transaction-scoped advisory lock key
 
 `ClaimNext` participates in the same protocol. A readiness-changing mutation against a leased node is rejected, except for the holder's own gate-and-release.
 
+### Lock order
+
+A transaction that holds a lease's row never then waits for a node's row. Each writer writes a lease only once it holds every node lock it will take, so a wait for a node never closes a cycle through a lease, and PostgreSQL never ends a heartbeat, a release, a claim, a reap or a patch as a deadlock victim on a lease.
+
+| Writer | Order |
+|---|---|
+| Patch | Locks each existing node it writes as it fences it, then writes the node, its events and usage. Its lease is written last: the release a `complete_node` asked for, or else the renewal. A patch that carries a lease but writes only other nodes renews the lease without locking its node |
+| Claim | Locks the node it selects with `SKIP LOCKED`, expires a stale lease on it, then creates the new lease |
+| Heartbeat and release | Read the lease to find its node, lock the node, then read the lease again, since a patch that held the node may have renewed or released it meanwhile, and write it |
+| Reaper | Takes expired leases in expiry order and locks each one's node with `SKIP LOCKED`, so it never waits on a node, then releases those leases. A lease whose node is held is left for the next run |
+
+The fence, heartbeat, release and reaper lock a node `FOR NO KEY UPDATE`, the mode an `UPDATE` of the row takes anyway; a claim locks it `FOR UPDATE`. A comment, an estimate, an edge or an event that references a node takes `FOR KEY SHARE` on it through the foreign key, which conflicts with a claim and with none of the others. So a heartbeat waits behind a patch, a claim or the reaper on the same node, bounded by the statement timeout, and never behind a comment, an estimate or an edge out of the node. Writes that must not land beside a patch on a node lock the node themselves: filing a child under a node and adding a blocker to it both fence it, and a claim skips any node a writer holds.
+
+Patches that write several existing nodes lock them in the order their operations name them, so two patches naming the same nodes in opposite orders can still deadlock each other, with or without a lease.
+
 ### Authorization
 
 A patch is authorized **inside its transaction, after resolution**, not in an interceptor. Aliases must be resolved and cascades expanded before the effective write set is known, so an interceptor cannot see which resources a patch actually touches. One denial rolls the whole patch back. The interceptor still performs authentication and coarse method-level checks.

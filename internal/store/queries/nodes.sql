@@ -112,5 +112,9 @@ ORDER BY hold_group;
 -- is what makes a write's fence hold until commit: a claim selects with
 -- SKIP LOCKED and so cannot take the node while a fenced write is in
 -- flight, and a fenced write cannot proceed on a node a claim is taking.
+-- NO KEY UPDATE is the mode an UPDATE of the row takes anyway. It leaves
+-- the FOR KEY SHARE a foreign key check takes free, so a comment, an
+-- estimate or an edge out of the node never waits on a heartbeat, and a
+-- heartbeat never waits on one of them.
 -- name: LockNode :exec
-SELECT 1 FROM nodes n WHERE n.org_id = $1 AND n.id = $2 FOR UPDATE;
+SELECT 1 FROM nodes n WHERE n.org_id = $1 AND n.id = $2 FOR NO KEY UPDATE;

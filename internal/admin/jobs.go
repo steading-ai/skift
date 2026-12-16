@@ -26,12 +26,14 @@ type Job struct {
 	Run func(ctx context.Context) error
 }
 
-// ExpireLeases is the name of the job that releases every lease whose TTL
-// has passed, so its node is ready again.
+// ExpireLeases is the name of the job that releases the leases whose TTL
+// has passed, so their nodes are ready again. A lease whose node a writer
+// holds when the job reaches it is left for the next run.
 const ExpireLeases = "expire-leases"
 
 // expireLeasesEvery is how often stale leases are expired. A lease outlives
-// its TTL by at most this long.
+// its TTL by about this long, and by a run more each time a writer holds
+// its node when the job reaches it.
 const expireLeasesEvery = time.Minute
 
 // Schedule is the background work `skift serve` runs. db is kept in shape

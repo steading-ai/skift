@@ -36,11 +36,29 @@ SET released_at = now(), release_reason = $3
 WHERE org_id = $1 AND id = $2 AND released_at IS NULL
 RETURNING *;
 
--- Unreleased leases whose TTL has passed, for the expiry timer.
+-- Unreleased leases whose TTL has passed, for the expiry timer, with each
+-- one's node locked. A node another writer holds is skipped rather than
+-- waited for, so the reaper never waits on a node, and its lease is left
+-- for the next run.
+--
+-- The leases are sorted first, behind OFFSET 0 so the planner keeps the
+-- sort below the lock, and each one's node is then locked in that order
+-- by a primary key lookup until the page is full. A skipped lease yields
+-- no row and so does not use up the page, and no node past the page is
+-- locked. A join instead reads every node, and a sort above the lock
+-- locks every expired lease's node.
 -- name: ListExpiredLeases :many
-SELECT * FROM leases
-WHERE org_id = $1 AND released_at IS NULL AND expires_at <= now()
-ORDER BY expires_at, id
+SELECT l.* FROM (
+    SELECT e.* FROM leases e
+    WHERE e.org_id = $1 AND e.released_at IS NULL AND e.expires_at <= now()
+    ORDER BY e.expires_at, e.id
+    OFFSET 0
+) l
+CROSS JOIN LATERAL (
+    SELECT 1 FROM nodes n WHERE n.org_id = l.org_id AND n.id = l.node_id
+    FOR NO KEY UPDATE SKIP LOCKED
+) locked
+ORDER BY l.expires_at, l.id
 LIMIT sqlc.arg(page_size);
 
 -- The named lease only while it is live: unreleased, and its TTL not yet

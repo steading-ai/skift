@@ -464,6 +464,18 @@ func leaseOp(ctx context.Context, s *store.Store, pol *policy.Bundle, orgID stri
 	for attempt := 0; ; attempt++ {
 		err := s.WithTx(ctx, func(ctx context.Context, tx store.Tx) error {
 			result, replayed, err := withRequest(ctx, tx, orgID, requestID, hash, func(ctx context.Context) (*LeaseChange, error) {
+				found, err := heldLease(ctx, tx, orgID, actor, leaseID)
+				if err != nil {
+					return nil, err
+				}
+				// The node is locked before the lease is written, so this
+				// transaction never waits on a node while it holds a lease;
+				// the Lock order section of docs/domain-model.md says why.
+				// The lease is read again under the lock, since a patch that
+				// held the node may have renewed or released it meanwhile.
+				if err := tx.LockNode(ctx, store.LockNodeParams{OrgID: orgID, ID: found.NodeID}); err != nil {
+					return nil, fmt.Errorf("lock node %s: %w", found.NodeID, err)
+				}
 				before, err := heldLease(ctx, tx, orgID, actor, leaseID)
 				if err != nil {
 					return nil, err
@@ -515,10 +527,11 @@ func heldLease(ctx context.Context, tx store.Tx, orgID string, actor Actor, leas
 
 // ExpireLeases releases up to pageSize leases of the organization whose
 // TTL has passed, as expired, and records each as an event on its node.
-// Releasing returns the node to the ready set. This is what the expiry
-// timer calls; actor is the service principal it runs as, and the events
-// carry no request id since no client asked. The released leases are
-// returned, oldest expiry first.
+// Releasing returns the node to the ready set. A lease whose node another
+// transaction has locked is skipped, not waited for, and left to the next
+// run. This is what the expiry timer calls; actor is the service
+// principal it runs as, and the events carry no request id since no
+// client asked. The released leases are returned, oldest expiry first.
 //
 // pageSize is bounded by [Limits.PageSize]: zero takes the ceiling, and
 // more is a [*LimitError].
