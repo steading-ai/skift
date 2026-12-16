@@ -119,27 +119,33 @@ func (g *Service) Explain(ctx context.Context, orgID, project, ref string) (*Exp
 		if err != nil {
 			return err
 		}
-		e, err := Explain(ctx, tx, orgID, resolved.ID)
-		if err != nil {
-			return err
-		}
-		nodes := []store.Node{e.Node}
-		for _, r := range e.Reasons {
-			if r.Blocker != nil {
-				nodes = append(nodes, *r.Blocker)
-			}
-			if r.Child != nil {
-				nodes = append(nodes, *r.Child)
-			}
-		}
-		derived, err := derive(ctx, tx, orgID, nodes)
-		if err != nil {
-			return err
-		}
-		out = &Explained{Explanation: e, Derived: derived}
-		return nil
+		out, err = explainDerived(ctx, tx, orgID, resolved.ID)
+		return err
 	})
 	return out, err
+}
+
+// explainDerived is [Explain] with the derived state of every node the
+// answer names.
+func explainDerived(ctx context.Context, tx store.Tx, orgID, nodeID string) (*Explained, error) {
+	e, err := Explain(ctx, tx, orgID, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	nodes := []store.Node{e.Node}
+	for _, r := range e.Reasons {
+		if r.Blocker != nil {
+			nodes = append(nodes, *r.Blocker)
+		}
+		if r.Child != nil {
+			nodes = append(nodes, *r.Child)
+		}
+	}
+	derived, err := derive(ctx, tx, orgID, nodes)
+	if err != nil {
+		return nil, err
+	}
+	return &Explained{Explanation: e, Derived: derived}, nil
 }
 
 // GetInputs returns the predecessors that satisfy the node ref names, for
@@ -364,8 +370,22 @@ func (g *Service) ClaimNext(ctx context.Context, orgID string, actor Actor, req 
 	if err != nil || claimed == nil {
 		return nil, err
 	}
+	return g.claimOutcome(ctx, orgID, claimed)
+}
+
+// ClaimNode claims the node req names. See [ClaimNode].
+func (g *Service) ClaimNode(ctx context.Context, orgID string, actor Actor, req ClaimNodeRequest) (*ClaimOutcome, error) {
+	claimed, err := ClaimNode(ctx, g.s, g.pol, orgID, actor, req)
+	if err != nil {
+		return nil, err
+	}
+	return g.claimOutcome(ctx, orgID, claimed)
+}
+
+// claimOutcome reads what a claimant is told beside the node and lease.
+func (g *Service) claimOutcome(ctx context.Context, orgID string, claimed *Claimed) (*ClaimOutcome, error) {
 	out := &ClaimOutcome{Claimed: claimed}
-	err = g.s.WithTx(ctx, func(ctx context.Context, tx store.Tx) error {
+	err := g.s.WithTx(ctx, func(ctx context.Context, tx store.Tx) error {
 		states, err := annotate(ctx, tx, orgID, []store.Node{claimed.Node})
 		if err != nil {
 			return err

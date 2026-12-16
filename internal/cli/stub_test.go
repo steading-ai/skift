@@ -622,6 +622,13 @@ func (s *stub) ClaimNext(ctx context.Context, req *skiftv1.ClaimNextRequest) (*s
 	}
 }
 
+// Claim answers as a service too old for it does. No command sends it: the
+// CLI and the MCP tools claim through ClaimNext alone.
+func (s *stub) Claim(_ context.Context, req *skiftv1.ClaimRequest) (*skiftv1.ClaimResponse, error) {
+	s.record(req)
+	return nil, connect.NewError(connect.CodeUnimplemented, "Claim is not served here")
+}
+
 func (s *stub) Heartbeat(_ context.Context, req *skiftv1.HeartbeatRequest) (*skiftv1.HeartbeatResponse, error) {
 	s.record(req)
 	s.mu.Lock()

@@ -176,11 +176,7 @@ func (g *GraphService) Explain(ctx context.Context, req *skiftv1.ExplainRequest)
 	if err != nil {
 		return nil, connectError(err)
 	}
-	res := &skiftv1.ExplainResponse{Node: toNode(domain.NodeState{Node: explained.Node, Derived: explained.Derived[explained.Node.ID]})}
-	for _, r := range explained.Reasons {
-		res.Reasons = append(res.Reasons, toReason(r, explained.Derived))
-	}
-	return res, nil
+	return toExplanation(explained), nil
 }
 
 // Search implements skiftv1connect.GraphServiceHandler.

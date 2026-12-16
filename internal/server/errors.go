@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connectproto"
 
 	"github.com/steading-ai/skift/internal/domain"
 )
@@ -15,7 +16,9 @@ import (
 // is the one place they become codes.
 
 // connectError maps err to a Connect error. A Connect error passes through
-// unchanged. Anything the domain did not type is internal.
+// unchanged. Anything the domain did not type is internal. A claim refused
+// because its node is not ready carries what Explain answers as a detail,
+// so a client reads the reasons without parsing the message.
 func connectError(err error) error {
 	if err == nil {
 		return nil
@@ -24,7 +27,16 @@ func connectError(err error) error {
 	if errors.As(err, &cerr) {
 		return err
 	}
-	return connect.NewError(codeOf(err), err.Error()).WithCause(err)
+	out := connect.NewError(codeOf(err), err.Error()).WithCause(err)
+	var unclaimable *domain.NotClaimableError
+	if errors.As(err, &unclaimable) {
+		detail, detailErr := connectproto.NewErrorDetail(toExplanation(unclaimable.Explained))
+		if detailErr != nil {
+			return connect.NewError(connect.CodeInternal, detailErr.Error()).WithCause(errors.Join(err, detailErr))
+		}
+		out = out.WithDetail(detail)
+	}
+	return out
 }
 
 // codeOf is the Connect code for one domain error. Typed errors are
@@ -40,6 +52,7 @@ func codeOf(err error) connect.Code {
 		conflict *domain.RequestConflictError
 		parse    *domain.ParseError
 		cascade  *domain.CascadeTooLargeError
+		unready  *domain.NotClaimableError
 	)
 	switch {
 	case errors.Is(err, context.Canceled):
@@ -65,12 +78,14 @@ func codeOf(err error) connect.Code {
 		return connect.CodeNotFound
 
 	// The graph is not in the state the request needs: a cycle, a subtree
-	// larger than the cascade that would take it stated, a fence the
-	// write does not pass, an archived project, a transition from the
-	// wrong status. Distinct from a permission denial: nothing about who
-	// asked is at issue, only what the graph looks like now.
+	// larger than the cascade that would take it stated, a named node that
+	// is not ready to claim, a fence the write does not pass, an archived
+	// project, a transition from the wrong status. Distinct from a
+	// permission denial: nothing about who asked is at issue, only what the
+	// graph looks like now.
 	case errors.As(err, &cycle),
 		errors.As(err, &cascade),
+		errors.As(err, &unready),
 		errors.Is(err, domain.ErrLeaseNotLive),
 		errors.Is(err, domain.ErrNotLeaseHolder),
 		errors.Is(err, domain.ErrLeaseRequired),

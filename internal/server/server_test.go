@@ -12,11 +12,13 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	skiftv1 "github.com/steading-ai/skift/gen/skift/v1"
+	"github.com/steading-ai/skift/gen/skift/v1/skiftv1connect"
 	"github.com/steading-ai/skift/internal/server"
 	"github.com/steading-ai/skift/internal/testsupport"
 )
@@ -45,6 +47,20 @@ var _ = Describe("Connect server over a unix socket", Label("unit"), func() {
 		By("then every call is answered by the handler, as a Connect error rather than a 404")
 		Expect(connect.CodeOf(graphErr)).To(Equal(connect.CodeUnimplemented))
 		Expect(connect.CodeOf(workErr)).To(Equal(connect.CodeUnimplemented))
+	})
+
+	It("An RPC the server is too old to know answers Unimplemented", func(ctx SpecContext) {
+		By("given a server asked for an RPC none of its services has")
+		r := start(server.Config{}, server.Services{}, pinger{})
+		through := r.httpClient()
+		through.Transport = renamedRPC{next: through.Transport, from: skiftv1connect.WorkServiceClaimProcedure, to: "/skift.v1.WorkService/FromANewerRelease"}
+		work := skiftv1connect.NewWorkServiceClient(connect.NewClient(connecthttp.NewTransport(through, baseURL)))
+
+		By("when a newer client calls it")
+		_, err := work.Claim(ctx, &skiftv1.ClaimRequest{Node: "platform#1"})
+
+		By("then the code says so, so the client can tell it from a refusal")
+		Expect(connect.CodeOf(err)).To(Equal(connect.CodeUnimplemented))
 	})
 
 	It("Socket file permissions restrict access to the intended group", func() {
