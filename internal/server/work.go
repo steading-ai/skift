@@ -126,6 +126,37 @@ func (w *WorkService) ClaimNext(ctx context.Context, req *skiftv1.ClaimNextReque
 	return res, nil
 }
 
+// Claim implements skiftv1connect.WorkServiceHandler.
+func (w *WorkService) Claim(ctx context.Context, req *skiftv1.ClaimRequest) (*skiftv1.ClaimResponse, error) {
+	orgID, actor, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ttl, err := fromDuration(req.GetTtl())
+	if err != nil {
+		return nil, err
+	}
+	out, err := w.svc.ClaimNode(ctx, orgID, actor, domain.ClaimNodeRequest{
+		RequestID:  req.GetRequestId(),
+		Project:    req.GetProject(),
+		Node:       req.GetNode(),
+		TTL:        ttl,
+		Harness:    req.GetHarness(),
+		AgentRef:   req.GetAgentRef(),
+		SessionRef: req.GetSessionRef(),
+	})
+	if err != nil {
+		return nil, connectError(err)
+	}
+	return &skiftv1.ClaimResponse{
+		Node:     toNode(*out.Node),
+		Lease:    toLease(out.Lease),
+		Inputs:   toInputsHint(out.Inputs),
+		Comments: toCommentsHint(out.Comments),
+		Project:  toProject(*out.Project),
+	}, nil
+}
+
 // Heartbeat implements skiftv1connect.WorkServiceHandler.
 func (w *WorkService) Heartbeat(ctx context.Context, req *skiftv1.HeartbeatRequest) (*skiftv1.HeartbeatResponse, error) {
 	orgID, actor, err := caller(ctx)

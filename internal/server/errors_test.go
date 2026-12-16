@@ -28,6 +28,7 @@ var _ = Describe("Connect codes for domain errors", Label("unit"), func() {
 		Entry("a node id nobody holds", domain.ErrNodeNotFound, connect.CodeNotFound),
 		Entry("a policy denial", &domain.Denial{Op: "create_node", Err: &policy.DeniedError{Action: "create_node", Reasons: []string{"no"}}}, connect.CodePermissionDenied),
 		Entry("a cycle", &domain.CycleError{Path: []domain.Hop{{From: domain.NodeRef{Project: "p", Number: 1}, To: domain.NodeRef{Project: "p", Number: 2}, Via: domain.RelationBlocks}}}, connect.CodeFailedPrecondition),
+		Entry("a named node that is not ready to claim", &domain.NotClaimableError{Explained: &domain.Explained{Explanation: &domain.Explanation{Reasons: []domain.Reason{{Kind: domain.ReasonNotOpen, Status: "done"}}}}}, connect.CodeFailedPrecondition),
 		Entry("a lease that is not live", domain.ErrLeaseNotLive, connect.CodeFailedPrecondition),
 		Entry("a lease held by somebody else", domain.ErrNotLeaseHolder, connect.CodeFailedPrecondition),
 		Entry("a write to a held node carrying no lease", domain.ErrLeaseRequired, connect.CodeFailedPrecondition),

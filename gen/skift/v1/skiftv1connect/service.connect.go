@@ -84,6 +84,8 @@ const (
 	WorkServiceReadyProcedure = "/skift.v1.WorkService/Ready"
 	// WorkServiceClaimNextProcedure is the procedure name of the WorkService's ClaimNext RPC.
 	WorkServiceClaimNextProcedure = "/skift.v1.WorkService/ClaimNext"
+	// WorkServiceClaimProcedure is the procedure name of the WorkService's Claim RPC.
+	WorkServiceClaimProcedure = "/skift.v1.WorkService/Claim"
 	// WorkServiceHeartbeatProcedure is the procedure name of the WorkService's Heartbeat RPC.
 	WorkServiceHeartbeatProcedure = "/skift.v1.WorkService/Heartbeat"
 	// WorkServiceReleaseProcedure is the procedure name of the WorkService's Release RPC.
@@ -720,6 +722,13 @@ var (
 			Procedure:  WorkServiceClaimNextProcedure,
 		}
 	})
+	workServiceClaimSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_skift_v1_service_proto.Services().ByName("WorkService").Methods().ByName("Claim"),
+			Procedure:  WorkServiceClaimProcedure,
+		}
+	})
 	workServiceHeartbeatSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -752,6 +761,14 @@ type WorkServiceClient interface {
 	// matches it waits up to the request's wait duration for work to appear,
 	// and returns the node already claimed under a lease.
 	ClaimNext(context.Context, *v1.ClaimNextRequest) (*v1.ClaimNextResponse, error)
+	// Claim takes one node the caller already knows it must work, or nothing:
+	// it never selects another. It is for a caller that was told which node
+	// to run, such as an orchestrator; a caller looking for work uses
+	// ClaimNext. It does not wait for the node to become ready. A node that
+	// is not ready is refused with failed_precondition, carrying an
+	// ExplainResponse as an error detail that says why. A server older than
+	// this RPC answers unimplemented and claims nothing.
+	Claim(context.Context, *v1.ClaimRequest) (*v1.ClaimResponse, error)
 	// Heartbeat renews a live lease. Any write to the node by the holder
 	// renews it implicitly; this is the explicit form.
 	Heartbeat(context.Context, *v1.HeartbeatRequest) (*v1.HeartbeatResponse, error)
@@ -781,6 +798,14 @@ type WorkServiceHandler interface {
 	// matches it waits up to the request's wait duration for work to appear,
 	// and returns the node already claimed under a lease.
 	ClaimNext(context.Context, *v1.ClaimNextRequest) (*v1.ClaimNextResponse, error)
+	// Claim takes one node the caller already knows it must work, or nothing:
+	// it never selects another. It is for a caller that was told which node
+	// to run, such as an orchestrator; a caller looking for work uses
+	// ClaimNext. It does not wait for the node to become ready. A node that
+	// is not ready is refused with failed_precondition, carrying an
+	// ExplainResponse as an error detail that says why. A server older than
+	// this RPC answers unimplemented and claims nothing.
+	Claim(context.Context, *v1.ClaimRequest) (*v1.ClaimResponse, error)
 	// Heartbeat renews a live lease. Any write to the node by the holder
 	// renews it implicitly; this is the explicit form.
 	Heartbeat(context.Context, *v1.HeartbeatRequest) (*v1.HeartbeatResponse, error)
@@ -801,6 +826,7 @@ func RegisterWorkServiceHandler(server *connect.Server, svc WorkServiceHandler) 
 	server.Register(
 		connect.Method{Spec: workServiceReadySpec(), Handler: adapter.ready},
 		connect.Method{Spec: workServiceClaimNextSpec(), Handler: adapter.claimNext},
+		connect.Method{Spec: workServiceClaimSpec(), Handler: adapter.claim},
 		connect.Method{Spec: workServiceHeartbeatSpec(), Handler: adapter.heartbeat},
 		connect.Method{Spec: workServiceReleaseSpec(), Handler: adapter.release},
 		connect.Method{Spec: workServiceReportUsageSpec(), Handler: adapter.reportUsage},
@@ -816,6 +842,10 @@ func (UnimplementedWorkServiceHandler) Ready(context.Context, *v1.ReadyRequest) 
 
 func (UnimplementedWorkServiceHandler) ClaimNext(context.Context, *v1.ClaimNextRequest) (*v1.ClaimNextResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "skift.v1.WorkService.ClaimNext is not implemented")
+}
+
+func (UnimplementedWorkServiceHandler) Claim(context.Context, *v1.ClaimRequest) (*v1.ClaimResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "skift.v1.WorkService.Claim is not implemented")
 }
 
 func (UnimplementedWorkServiceHandler) Heartbeat(context.Context, *v1.HeartbeatRequest) (*v1.HeartbeatResponse, error) {
@@ -845,6 +875,14 @@ func (c *workServiceClient) Ready(ctx context.Context, req *v1.ReadyRequest) (*v
 func (c *workServiceClient) ClaimNext(ctx context.Context, req *v1.ClaimNextRequest) (*v1.ClaimNextResponse, error) {
 	var res v1.ClaimNextResponse
 	if err := c.client.CallUnary(ctx, workServiceClaimNextSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *workServiceClient) Claim(ctx context.Context, req *v1.ClaimRequest) (*v1.ClaimResponse, error) {
+	var res v1.ClaimResponse
+	if err := c.client.CallUnary(ctx, workServiceClaimSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -894,6 +932,18 @@ func (h workServiceHandler) claimNext(ctx context.Context, _ connect.Spec, strea
 		return err
 	}
 	res, err := h.svc.ClaimNext(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h workServiceHandler) claim(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ClaimRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.Claim(ctx, &req)
 	if err != nil {
 		return err
 	}

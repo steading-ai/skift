@@ -139,6 +139,21 @@ func (r *running) httpClient() *http.Client {
 	}}
 }
 
+// renamedRPC sends calls to one procedure to another path, so a generated
+// client can ask a server for an RPC the server does not have.
+type renamedRPC struct {
+	next     http.RoundTripper
+	from, to string
+}
+
+func (t renamedRPC) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.URL.Path == t.from {
+		req = req.Clone(req.Context())
+		req.URL.Path = t.to
+	}
+	return t.next.RoundTrip(req)
+}
+
 const baseURL = "http://skift"
 
 func (r *running) graph() skiftv1connect.GraphServiceClient {

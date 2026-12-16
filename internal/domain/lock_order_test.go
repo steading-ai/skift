@@ -118,6 +118,9 @@ var _ = Describe("Lock order", Label(testsupport.DBLabel), func() {
 	claim := func(ctx context.Context, through *store.Store) (*domain.Claimed, error) {
 		return domain.Claim(ctx, through, pol, g.org, worker, claimReq("reclaim", time.Hour))
 	}
+	claimNamed := func(ctx context.Context, through *store.Store) (*domain.Claimed, error) {
+		return domain.ClaimNode(ctx, through, pol, g.org, worker, claimNodeReq("named", contested))
+	}
 	// lay commits nodes of the spec's project.
 	lay := func(ctx context.Context, numbers ...int64) {
 		g.given(ctx, func(ctx context.Context, tx store.Tx) {
@@ -341,6 +344,20 @@ var _ = Describe("Lock order", Label(testsupport.DBLabel), func() {
 					Expect(reaped).NotTo(HaveOccurred())
 					Expect(claimErr).NotTo(HaveOccurred())
 					Expect(*g.getLease(ctx, expired.ID).ReleaseReason).To(Equal(domain.ReleaseExpired))
+					Expect(g.expireEvents(ctx, contested)).To(Equal(1))
+				},
+			}
+		}),
+
+		Entry("the reaper holds an expired lease when a claim naming its node arrives", func(ctx context.Context) crossing {
+			expiredLeaseOn(ctx)
+			return crossing{
+				pause: pauseExpireLease, waits: true,
+				first:  func(t *store.Store) error { return reap(ctx, t) },
+				second: func() error { _, err := claimNamed(ctx, s); return err },
+				check: func(reapErr, claimErr error) {
+					Expect(reapErr).NotTo(HaveOccurred())
+					Expect(claimErr).NotTo(HaveOccurred())
 					Expect(g.expireEvents(ctx, contested)).To(Equal(1))
 				},
 			}
@@ -599,6 +616,38 @@ var _ = Describe("Lock order", Label(testsupport.DBLabel), func() {
 					Expect(claimErr).NotTo(HaveOccurred())
 					Expect(c).To(BeNil())
 					Expect(leased(ctx, contested)).To(BeFalse())
+				},
+			}
+		}),
+
+		Entry("a claim naming a node waits while it is being held, then is refused for the hold", func(ctx context.Context) crossing {
+			lay(ctx, contestedNumber)
+			return crossing{
+				pause: pauseLockNode, waits: true,
+				first: func(t *store.Store) error {
+					return apply(ctx, t, owner, "park", "", domain.Op{HoldNode: &domain.HoldNode{Node: contested, Reason: "parked"}})
+				},
+				second: func() error { _, err := claimNamed(ctx, s); return err },
+				check: func(park, claimErr error) {
+					Expect(park).NotTo(HaveOccurred())
+					Expect(refusal(claimErr)).To(HaveExactElements(BeReason(domain.ReasonHeld)))
+					Expect(leased(ctx, contested)).To(BeFalse())
+				},
+			}
+		}),
+
+		Entry("a claim for the next node passes over one being claimed by name", func(ctx context.Context) crossing {
+			lay(ctx, contestedNumber)
+			var c *domain.Claimed
+			return crossing{
+				pause: pauseLockNode, passes: true,
+				first:  func(t *store.Store) error { _, err := claimNamed(ctx, t); return err },
+				second: func() (err error) { c, err = claim(ctx, s); return err },
+				check: func(named, claimErr error) {
+					Expect(named).NotTo(HaveOccurred())
+					Expect(claimErr).NotTo(HaveOccurred())
+					Expect(c).To(BeNil())
+					Expect(leased(ctx, contested)).To(BeTrue())
 				},
 			}
 		}),

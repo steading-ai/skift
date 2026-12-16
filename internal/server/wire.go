@@ -698,6 +698,14 @@ func toReason(r domain.Reason, derived map[string]domain.Derived) *skiftv1.Reaso
 	return &skiftv1.Reason{}
 }
 
+func toExplanation(e *domain.Explained) *skiftv1.ExplainResponse {
+	res := &skiftv1.ExplainResponse{Node: toNode(domain.NodeState{Node: e.Node, Derived: e.Derived[e.Node.ID]})}
+	for _, r := range e.Reasons {
+		res.Reasons = append(res.Reasons, toReason(r, e.Derived))
+	}
+	return res
+}
+
 func toHit(h domain.Hit, view skiftv1.View) *skiftv1.SearchHit {
 	// A search hit is a node without derived state: the page is ranked
 	// text, and readiness is Explain's to answer.
