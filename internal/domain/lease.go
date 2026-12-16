@@ -205,15 +205,26 @@ func Claim(ctx context.Context, s *store.Store, pol *policy.Bundle, orgID string
 		return nil, err
 	}
 
+	claimed, err := retryClaim(ctx, s, orgID, actor, req.RequestID, func(ctx context.Context, tx store.Tx) (*Claimed, error) {
+		return claimOnce(ctx, tx, pol, orgID, actor, req, hash)
+	})
+	if errors.Is(err, errNothingReady) {
+		return nil, nil
+	}
+	return claimed, err
+}
+
+// retryClaim runs once in a transaction of its own until it claims or is
+// refused, restarting it when it lost a race, up to [claimAttempts] times.
+// A policy denial is audited.
+func retryClaim(ctx context.Context, s *store.Store, orgID string, actor Actor, requestID string, once func(context.Context, store.Tx) (*Claimed, error)) (*Claimed, error) {
 	for attempt := 0; attempt < claimAttempts; attempt++ {
 		var claimed *Claimed
 		err := s.WithTx(ctx, func(ctx context.Context, tx store.Tx) (err error) {
-			claimed, err = claimOnce(ctx, tx, pol, orgID, actor, req, hash)
+			claimed, err = once(ctx, tx)
 			return err
 		})
 		switch {
-		case errors.Is(err, errNothingReady):
-			return nil, nil
 		// Another claim on the same node may have committed first. The
 		// readiness recheck under the row lock makes a live-lease conflict
 		// unreachable in practice; the index is the invariant's backstop,
@@ -221,7 +232,7 @@ func Claim(ctx context.Context, s *store.Store, pol *policy.Bundle, orgID string
 		case errors.Is(err, errClaimLost), store.IsIdempotencyKeyConflict(err), store.IsLiveLeaseConflict(err):
 			continue
 		case err != nil:
-			return nil, auditDenial(ctx, s, orgID, actor, &req.RequestID, err)
+			return nil, auditDenial(ctx, s, orgID, actor, &requestID, err)
 		}
 		return claimed, nil
 	}
@@ -286,40 +297,47 @@ func claimOnce(ctx context.Context, tx store.Tx, pol *policy.Bundle, orgID strin
 			return nil, err
 		}
 
-		// The row lock is held from here to commit. Read committed gives
-		// each statement below a fresh snapshot, so what they see is
-		// everything that committed before the lock was taken, which the
-		// selecting statement's snapshot may predate.
-		r := recorder{tx: tx, orgID: orgID, actor: actor, policy: pol, request: &req.RequestID}
-		if err := r.expireOn(ctx, node); err != nil {
-			return nil, err
-		}
-		ready, err := isReady(ctx, tx, orgID, node.ID)
-		if err != nil {
-			return nil, err
-		}
-		if !ready {
-			return nil, errClaimLost
-		}
-
-		lease, err := tx.CreateLease(ctx, store.CreateLeaseParams{
-			ID: newULID(), OrgID: orgID, NodeID: node.ID, Holder: actor.PrincipalID,
+		r := &recorder{tx: tx, orgID: orgID, actor: actor, policy: pol, request: &req.RequestID}
+		return r.leaseLocked(ctx, node, store.CreateLeaseParams{
 			Harness: req.Harness, AgentRef: req.AgentRef, SessionRef: optional(req.SessionRef),
 			ExpiresAt: time.Now().Add(boundTTL(req.TTL)),
 		})
-		if err != nil {
-			return nil, fmt.Errorf("create lease: %w", err)
-		}
-		if err := r.event(ctx, OpClaimNode, node.ID, node.ProjectID, nil, nil, lease); err != nil {
-			return nil, err
-		}
-		return &Claimed{Node: node, Lease: lease, Events: r.events}, nil
 	})
 	if err != nil {
 		return nil, err
 	}
 	claimed.Replayed = replayed
 	return claimed, nil
+}
+
+// leaseLocked leases node, whose row the caller has locked, to the actor
+// on the attempt's terms, and records it. errClaimLost when the node is not
+// ready.
+//
+// The row lock is held until commit. Read committed gives each statement
+// here a fresh snapshot, so what they see is everything that committed
+// before the lock was taken, which the statement that found the node may
+// predate.
+func (r *recorder) leaseLocked(ctx context.Context, node store.Node, attempt store.CreateLeaseParams) (*Claimed, error) {
+	if err := r.expireOn(ctx, node); err != nil {
+		return nil, err
+	}
+	ready, err := isReady(ctx, r.tx, r.orgID, node.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !ready {
+		return nil, errClaimLost
+	}
+	attempt.ID, attempt.OrgID, attempt.NodeID, attempt.Holder = newULID(), r.orgID, node.ID, r.actor.PrincipalID
+	lease, err := r.tx.CreateLease(ctx, attempt)
+	if err != nil {
+		return nil, fmt.Errorf("create lease: %w", err)
+	}
+	if err := r.event(ctx, OpClaimNode, node.ID, node.ProjectID, nil, nil, lease); err != nil {
+		return nil, err
+	}
+	return &Claimed{Node: node, Lease: lease, Events: r.events}, nil
 }
 
 // lockNextReady selects the first node of the ordered ready set and locks

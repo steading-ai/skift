@@ -135,6 +135,16 @@ The children rule is what makes an epic behave without anyone declaring one. A n
 
 `Ready` orders by priority then age within a project. Priority is project-scoped, so a cross-project ordering would be arithmetic on incomparable scales; instead, a filter naming several projects (or none, meaning every project the caller can read) gets a round-robin turn across the projects with ready work, one node per project per pass, rotating per principal and per filter so repeated calls advance rather than repeat. Cost and estimate rollups attach on request. `ClaimNext` performs `Ready` and `Claim` in one round trip using row locking with skip-locked semantics.
 
+### Claiming a named node
+
+`Claim` takes one node by reference. It is for a caller that was told which node to run, such as an orchestrator asked to run `platform#7`. A caller looking for work uses `ClaimNext`, which selects and claims in one call.
+
+`Claim` takes that node or nothing, and never selects another. Every other rule of a claim holds: the node must be ready, the policy decides who may take it, the request id covers the node, and one live lease is the limit. It has no filters, because the node is already chosen, and it does not move the round-robin turn `ClaimNext` keeps.
+
+It does not wait for the node to become ready. A node that is not ready is refused with `failed_precondition`, and the error carries the answer `Explain` gives as a detail, so a caller reads a hold, a blocker or another holder's lease without a second call. A refusal leaves the request id unused, so a caller that wants to wait sends the same request again. A reference that resolves to nothing is `not_found`, and a claim the policy refuses is `permission_denied`, as elsewhere.
+
+`Claim` is an RPC of its own rather than a node field on `ClaimNext` because a server ignores a field it does not know. A server without the field would lease whichever node came first. A server without the RPC answers `unimplemented` and leases nothing, so a client can tell an older server from a refusal.
+
 ### Why not ready
 
 Readiness is derived, so un-readiness is derivable too: the same anti-join, un-negated. `Explain` answers it for one node as blocked by these open nodes, leased until this time, parked by this hold, or waiting on a person.
@@ -151,7 +161,7 @@ Hold is an eligibility axis, not a stage. A lease already removes a node from th
 
 **Containment carries a hold.** A node is *effectively held* when it, any ancestor through `parent_id`, or its project carries one. Holding an epic that did not hold its children would hold nothing claimable, and a child filed under a parked epic tomorrow must be parked too. The inheritance is a walk at read time, never a flag written down the subtree.
 
-**A hold blocks claiming, not writing.** Held work is read, decomposed, commented on, re-linked, and re-estimated as usual; only `Claim` and `ClaimNext` refuse, naming the hold and the next move. This is the whole difference between a hold and archiving, which makes a project read-only.
+**A hold blocks claiming, not writing.** Held work is read, decomposed, commented on, re-linked, and re-estimated as usual; only claiming is refused. `Claim` names the hold, and `ClaimNext` passes over the node. This is the whole difference between a hold and archiving, which makes a project read-only.
 
 **A held node still blocks its dependents.** Parking one node stalls everything downstream of it, and the cone is not itself held. `Hold` reports the number of nodes it parks, and `Explain` on a stalled dependent traces to the hold rather than stopping at the blocker.
 
@@ -237,7 +247,7 @@ Applying a patch in one transaction is necessary and not sufficient. Under snaps
 
 Patches that mutate edges or parents take a transaction-scoped advisory lock keyed on the organization. Patches that only create or update nodes do not. This is chosen over `SERIALIZABLE` with retry because it is trivially correct and needs no retry path; if it ever contends, that is measurable and the lock can narrow to a connected component.
 
-`ClaimNext` participates in the same protocol. A readiness-changing mutation against a leased node is rejected, except for the holder's own gate-and-release.
+`Claim` and `ClaimNext` participate in the same protocol. A readiness-changing mutation against a leased node is rejected, except for the holder's own gate-and-release.
 
 ### Lock order
 
@@ -246,11 +256,12 @@ A transaction that holds a lease's row never then waits for a node's row. Each w
 | Writer | Order |
 |---|---|
 | Patch | Locks each existing node it writes as it fences it, then writes the node, its events and usage. Its lease is written last: the release a `complete_node` asked for, or else the renewal. A patch that carries a lease but writes only other nodes renews the lease without locking its node |
-| Claim | Locks the node it selects with `SKIP LOCKED`, expires a stale lease on it, then creates the new lease |
+| `ClaimNext` | Locks the node it selects with `SKIP LOCKED`, expires a stale lease on it, then creates the new lease |
+| `Claim` | Locks the node it names, waiting for it, then does as `ClaimNext` does. It holds no lease while it waits |
 | Heartbeat and release | Read the lease to find its node, lock the node, then read the lease again, since a patch that held the node may have renewed or released it meanwhile, and write it |
 | Reaper | Takes expired leases in expiry order and locks each one's node with `SKIP LOCKED`, so it never waits on a node, then releases those leases. A lease whose node is held is left for the next run |
 
-The fence, heartbeat, release and reaper lock a node `FOR NO KEY UPDATE`, the mode an `UPDATE` of the row takes anyway; a claim locks it `FOR UPDATE`. A comment, an estimate, an edge or an event that references a node takes `FOR KEY SHARE` on it through the foreign key, which conflicts with a claim and with none of the others. So a heartbeat waits behind a patch, a claim or the reaper on the same node, bounded by the statement timeout, and never behind a comment, an estimate or an edge out of the node. Writes that must not land beside a patch on a node lock the node themselves: filing a child under a node and adding a blocker to it both fence it, and a claim skips any node a writer holds.
+The fence, `Claim`, heartbeat, release and reaper lock a node `FOR NO KEY UPDATE`, the mode an `UPDATE` of the row takes anyway; `ClaimNext` locks it `FOR UPDATE`. A comment, an estimate, an edge or an event that references a node takes `FOR KEY SHARE` on it through the foreign key, which conflicts with `ClaimNext` and with none of the others. So a heartbeat or a `Claim` waits behind a patch, a claim or the reaper on the same node, bounded by the statement timeout, and never behind a comment, an estimate or an edge out of the node. Writes that must not land beside a patch on a node lock the node themselves: filing a child under a node and adding a blocker to it both fence it, and `ClaimNext` skips any node a writer holds.
 
 Patches that write several existing nodes lock them in the order their operations name them, so two patches naming the same nodes in opposite orders can still deadlock each other, with or without a lease.
 

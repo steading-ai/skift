@@ -1,13 +1,16 @@
 package server_test
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connectproto"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	skiftv1 "github.com/steading-ai/skift/gen/skift/v1"
@@ -187,6 +190,69 @@ var _ = Describe("WorkService", Label(testsupport.DBLabel), func() {
 			Expect(connect.CodeOf(err)).To(Equal(connect.CodeNotFound))
 			_, err = f.work().ClaimNext(ctx, &skiftv1.ClaimNextRequest{RequestId: newID(), Filter: &skiftv1.NodeFilter{Projects: []string{"platform"}}, Wait: durationpb.New(-time.Second)})
 			Expect(connect.CodeOf(err)).To(Equal(connect.CodeInvalidArgument))
+		})
+	})
+
+	Describe("Claim", func() {
+		It("hands an agent the node it names, with everything ClaimNext carries", func(ctx SpecContext) {
+			f.mustApply(ctx,
+				createOpWith(&skiftv1.CreateNodeOp{Alias: "a", Title: "A", Priority: skiftv1.Priority_PRIORITY_P0}),
+				createOpWith(&skiftv1.CreateNodeOp{Alias: "b", Title: "B", Body: "the work order", Priority: skiftv1.Priority_PRIORITY_P4}),
+			)
+			f.as(f.agent)
+			res, err := f.work().Claim(ctx, &skiftv1.ClaimRequest{
+				RequestId: newID(), Project: "platform", Node: "#2", Ttl: durationpb.New(time.Minute),
+				Harness: "spec", AgentRef: "agent", SessionRef: "session",
+			})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(res.GetNode().GetReference()).To(Equal("platform#2"))
+			Expect(res.GetNode().GetBody()).To(Equal("the work order"))
+			Expect(res.GetNode().GetClaimed()).To(BeTrue())
+			Expect(res.GetLease().GetNodeId()).To(Equal(res.GetNode().GetId()))
+			Expect(res.GetLease().GetHolder()).To(Equal(f.agent.ID))
+			Expect(res.GetLease().GetHarness()).To(Equal("spec"))
+			Expect(res.GetLease().GetAgentRef()).To(Equal("agent"))
+			Expect(res.GetLease().GetSessionRef()).To(Equal("session"))
+			Expect(res.GetLease().GetExpiresAt().AsTime()).To(BeTemporally("~", time.Now().Add(time.Minute), 20*time.Second))
+			Expect(res.GetProject().GetSlug()).To(Equal("platform"))
+			Expect(res.GetInputs()).NotTo(BeNil())
+			Expect(res.GetComments()).NotTo(BeNil())
+		})
+
+		It("refuses a node that is not ready with Explain's answer as a detail", func(ctx SpecContext) {
+			f.mustApply(ctx, createOp("a", "A"), createOpWith(&skiftv1.CreateNodeOp{Alias: "b", Title: "B", BlockedBy: []string{"a"}}))
+			f.as(f.agent)
+			_, err := f.work().Claim(ctx, &skiftv1.ClaimRequest{RequestId: newID(), Node: "platform#2", Harness: "spec", AgentRef: "spec"})
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodeFailedPrecondition))
+			Expect(err).To(MatchError(ContainSubstring("platform#2 cannot be claimed: it is blocked by open node #1")))
+
+			var refused *connect.Error
+			Expect(errors.As(err, &refused)).To(BeTrue())
+			Expect(refused.Details()).To(HaveLen(1))
+			detail, detailErr := connectproto.UnmarshalErrorDetail(refused.Details()[0])
+			Expect(detailErr).NotTo(HaveOccurred())
+			explained, explainErr := f.graph().Explain(ctx, &skiftv1.ExplainRequest{Node: "platform#2"})
+			Expect(explainErr).NotTo(HaveOccurred())
+			Expect(proto.Equal(detail, explained)).To(BeTrue(), "detail %v, Explain %v", detail, explained)
+		})
+
+		It("tells a gate, an unknown node and a malformed request apart by code", func(ctx SpecContext) {
+			f.mustApply(ctx, createOpWith(&skiftv1.CreateNodeOp{Alias: "g", Title: "G", AssigneeKind: skiftv1.AssigneeKind_ASSIGNEE_KIND_USER}))
+			f.as(f.agent)
+			for _, c := range []struct {
+				req  *skiftv1.ClaimRequest
+				code connect.Code
+			}{
+				{&skiftv1.ClaimRequest{Node: "platform#1"}, connect.CodePermissionDenied},
+				{&skiftv1.ClaimRequest{Node: "platform#9"}, connect.CodeNotFound},
+				{&skiftv1.ClaimRequest{Node: "rival/platform#1"}, connect.CodeNotFound},
+				{&skiftv1.ClaimRequest{}, connect.CodeInvalidArgument},
+				{&skiftv1.ClaimRequest{Node: "platform#1", Ttl: durationpb.New(-time.Second)}, connect.CodeInvalidArgument},
+			} {
+				c.req.RequestId = newID()
+				_, err := f.work().Claim(ctx, c.req)
+				Expect(connect.CodeOf(err)).To(Equal(c.code), "%v: %v", c.req, err)
+			}
 		})
 	})
 

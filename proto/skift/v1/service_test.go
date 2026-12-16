@@ -24,6 +24,7 @@ var referenceFields = map[string][]string{
 	"AddCommentOp":     {"node"},
 	"GetNodeRequest":   {"node"},
 	"ExplainRequest":   {"node"},
+	"ClaimRequest":     {"node"},
 	"NodeFilter":       {"parent"},
 }
 
@@ -182,6 +183,16 @@ var _ = Describe("service.proto", func() {
 		expectField(c, "ClaimNextRequest", "wait", "google.protobuf.Duration", false)
 	})
 
+	It("claims one named node with no filter or wait beside it", func() {
+		var names []string
+		for _, f := range c.fieldsOf("ClaimRequest") {
+			names = append(names, f.name)
+		}
+		Expect(names).To(ConsistOf("request_id", "project", "node", "ttl", "harness", "agent_ref", "session_ref"))
+		expectField(c, "ClaimResponse", "node", "Node", false)
+		expectField(c, "ClaimResponse", "lease", "Lease", false)
+	})
+
 	It("returns structured reasons from Explain, not prose", func() {
 		reasons := c.field("ExplainResponse", "reasons")
 		Expect(reasons.repeated).To(BeTrue())
@@ -216,7 +227,7 @@ var _ = Describe("service.proto", func() {
 			"GraphService": {"ApplyPatch", "GetNode", "GetInputs", "ListNodes", "Explain", "Search",
 				"CreateProject", "GetProject", "ListProjects", "UpdateProject", "ArchiveProject",
 				"HoldProject", "UnholdProject", "Focus", "ClearFocus"},
-			"WorkService":  {"Ready", "ClaimNext", "Heartbeat", "Release", "ReportUsage"},
+			"WorkService":  {"Ready", "ClaimNext", "Claim", "Heartbeat", "Release", "ReportUsage"},
 			"EventService": {"WatchEvents"},
 		}
 		for service, names := range want {

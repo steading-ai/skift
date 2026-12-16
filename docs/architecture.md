@@ -122,7 +122,7 @@ Skift stores and serves. Everything reactive is a separate program reading the [
 
 | Consumer | Reads | Does |
 |---|---|---|
-| Orchestrator | `ClaimNext` with a wait | Dispatches agents, holds leases, reports usage. Steading's is [mill](https://github.com/steading-ai/mill) |
+| Orchestrator | `ClaimNext` with a wait, or `Claim` for a node it was told to run | Dispatches agents, holds leases, reports usage. Steading's is [mill](https://github.com/steading-ai/mill) |
 | Notifier | Gate nodes on the stream | Tells a human over Matrix that work needs them |
 | Retrieval | Content events | Indexes for semantic search and synthesis. Successor to [kb](https://github.com/ivy/kb) |
 | Moderation | Content events | Inspects what enters the backlog |

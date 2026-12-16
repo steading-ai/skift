@@ -96,6 +96,14 @@ service WorkService {
   // matches it waits up to the request's wait duration for work to appear,
   // and returns the node already claimed under a lease.
   rpc ClaimNext(ClaimNextRequest) returns (ClaimNextResponse);
+  // Claim takes one node the caller already knows it must work, or nothing:
+  // it never selects another. It is for a caller that was told which node
+  // to run, such as an orchestrator; a caller looking for work uses
+  // ClaimNext. It does not wait for the node to become ready. A node that
+  // is not ready is refused with failed_precondition, carrying an
+  // ExplainResponse as an error detail that says why. A server older than
+  // this RPC answers unimplemented and claims nothing.
+  rpc Claim(ClaimRequest) returns (ClaimResponse);
   // Heartbeat renews a live lease. Any write to the node by the holder
   // renews it implicitly; this is the explicit form.
   rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
@@ -988,6 +996,49 @@ message ClaimNextResponse {
   Project project = 4;
   // What the claimed node's unresolved comments come to. Unset when
   // nothing was claimed.
+  CommentsHint comments = 5;
+}
+
+// ClaimRequest asks for one named node, claimed. It carries no filter,
+// since the node is already chosen, and no wait, since a refusal says why
+// the node cannot be claimed now.
+message ClaimRequest {
+  // Client-supplied idempotency key. Required. The node is part of what it
+  // covers: the same key naming another node is an error. A refused claim
+  // does not use the key up.
+  string request_id = 1;
+  // The project a bare "#7" reference resolves in, by slug, org/slug, or
+  // id. Optional when the node reference carries its own project.
+  string project = 2;
+  // Node reference of the node to claim. Required.
+  string node = 3;
+  // Requested lease TTL. The server bounds it and applies its default when
+  // unset.
+  google.protobuf.Duration ttl = 4;
+  // Free string naming the executing harness, such as claude-code or hive.
+  string harness = 5;
+  // Where this attempt will run: an A2A agent card URL, or whatever the
+  // harness identifies itself as. Recorded for placement affinity.
+  string agent_ref = 6;
+  // Optional harness session identifier, for a session that works several
+  // nodes.
+  string session_ref = 7;
+}
+
+// ClaimResponse is the claimed node and the lease fencing it. Both are
+// always set: a node that could not be claimed is an error.
+message ClaimResponse {
+  // The claimed node.
+  Node node = 1;
+  // The lease. Its id is the fencing token every later write to the node
+  // must carry.
+  Lease lease = 2;
+  // How much the claimed node's inputs come to.
+  InputsHint inputs = 3;
+  // The project the node belongs to, so an orchestrator reads where the
+  // work delivers without a second call.
+  Project project = 4;
+  // What the claimed node's unresolved comments come to.
   CommentsHint comments = 5;
 }
 
