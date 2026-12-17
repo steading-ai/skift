@@ -127,6 +127,8 @@ The orchestrator is a principal of its own kind, so this line no longer covers i
 
 One fence may quote many lines that share a reason. A line is explained when a fence quotes it, with comment markers, spacing and wrapping ignored, and prose that is not a heading and has no `TODO` follows that fence. Only files under `model-changes/` that your change adds or modifies count, so an older explanation never covers a new change. The step fails, rather than skips, when a repository with a remote has no `origin/main` to compare with; run `git fetch origin main`. A copy of the tree with no commit or no remote has nothing to compare with, and passes.
 
+To change the check itself, run `go test ./internal/tools/modelchange/...`: besides the examples it sweeps every edit operator over this tree's own contract, so a line the check fails to report, or a harmless edit it reports, shows up without anyone thinking of the edit. When something slips past the check, add a row to the escape table in `escapes_test.go` first and watch it fail, then fix the check. Run `make mutate PKG=internal/tools/modelchange` after a change to see which mutations of the check no spec notices.
+
 ## Run the mutation tests
 
 ```sh
