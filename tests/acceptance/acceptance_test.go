@@ -553,6 +553,65 @@ var _ = Describe("End to end", Label(testsupport.DBLabel), func() {
 		})
 	})
 
+	Describe("Scenario: An agent votes through MCP", func() {
+		It("An agent votes through MCP", func(ctx SpecContext) {
+			d := deploy(ctx)
+
+			By("given a node in the current project")
+			d.laptop.createProject("Platform")
+			d.laptop.patch(request(platform, createOp("report", "The MCP tool names no node")))
+
+			By(`when the entry_set tool sets "stead.ing/votes" key "s1" to true`)
+			session := d.host.mcp()
+			defer session.close()
+			voted := &skiftv1.ApplyPatchResponse{}
+			session.call("entry_set", map[string]any{"ref": "#1", "namespace": "stead.ing/votes", "key": "s1", "value": true}).into(voted)
+			Expect(voted.GetEventCount()).To(BeEquivalentTo(1))
+
+			By(`then show_node reports 1 entry in "stead.ing/votes"`)
+			shown := &skiftv1.GetNodeResponse{}
+			session.call("show_node", map[string]any{"ref": "#1"}).into(shown)
+			Expect(shown.GetNode().GetEntryCounts()).To(HaveLen(1))
+			Expect(shown.GetNode().GetEntryCounts()[0].GetNamespace()).To(Equal("stead.ing/votes"))
+			Expect(shown.GetNode().GetEntryCounts()[0].GetEntries()).To(BeEquivalentTo(1))
+		})
+	})
+
+	Describe("Scenario: The CLI lists one namespace", func() {
+		It("The CLI lists one namespace", func(ctx SpecContext) {
+			d := deploy(ctx)
+
+			By(`given a node with entries in "stead.ing/votes" and "stead.ing/plan"`)
+			d.laptop.createProject("Platform")
+			d.laptop.patch(request(platform, createOp("initiative", "Move to the new runtime")))
+			for _, args := range [][]string{
+				{"stead.ing/votes", "s1", "true"},
+				{"stead.ing/plan", "due", `"2027-03-01"`},
+				{"stead.ing/plan", "estimate", `{"weeks": 6}`},
+			} {
+				d.laptop.call(&skiftv1.ApplyPatchResponse{}, append([]string{"entry", "set", "platform#1"}, args...)...)
+			}
+
+			By("when skift entry list is run with --namespace stead.ing/plan")
+			listed := &skiftv1.ListEntriesResponse{}
+			d.laptop.call(listed, "entry", "list", "platform#1", "--namespace", "stead.ing/plan")
+
+			By(`then only the "stead.ing/plan" entries are printed`)
+			Expect(listed.GetEntries()).To(HaveLen(2))
+			for _, e := range listed.GetEntries() {
+				Expect(e.GetNamespace()).To(Equal("stead.ing/plan"))
+			}
+			Expect(listed.GetEntries()[1].GetValue().AsInterface()).To(Equal(map[string]any{"weeks": float64(6)}))
+
+			By("and MCP answers with the same JSON")
+			session := d.laptop.mcp()
+			defer session.close()
+			fromMCP := &skiftv1.ListEntriesResponse{}
+			session.call("entry_list", map[string]any{"ref": "#1", "namespace": "stead.ing/plan"}).into(fromMCP)
+			Expect(proto.Equal(listed, fromMCP)).To(BeTrue(), "the CLI and MCP disagree:\n%v\n%v", listed, fromMCP)
+		})
+	})
+
 	Describe("Scenario: Search finds work across projects", func() {
 		It("Search finds work across projects", func(ctx SpecContext) {
 			d := deploy(ctx)

@@ -788,7 +788,11 @@ type Node struct {
 	Hold *Hold `protobuf:"bytes,21,opt,name=hold,proto3" json:"hold,omitempty"`
 	// Output only. Derived: this node, a node containing it, or its project
 	// carries a hold. Explain says which.
-	Held          bool `protobuf:"varint,22,opt,name=held,proto3" json:"held,omitempty"`
+	Held bool `protobuf:"varint,22,opt,name=held,proto3" json:"held,omitempty"`
+	// Output only. Derived: how many entries the node holds in each
+	// namespace that holds any, in namespace order. The entries themselves
+	// are ListEntries's to page.
+	EntryCounts   []*EntryCount `protobuf:"bytes,23,rep,name=entry_counts,json=entryCounts,proto3" json:"entry_counts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -975,6 +979,13 @@ func (x *Node) GetHeld() bool {
 		return x.Held
 	}
 	return false
+}
+
+func (x *Node) GetEntryCounts() []*EntryCount {
+	if x != nil {
+		return x.EntryCounts
+	}
+	return nil
 }
 
 // Edge is a directed relation between two nodes in the same organization.
@@ -1800,6 +1811,158 @@ func (x *Comment) GetRevisions() []*CommentRevision {
 	return nil
 }
 
+// Entry is structured data a consumer keeps on a node: one JSON value
+// under a namespace and a key. Skift stores and attributes it and never
+// interprets it. See docs/adrs/019-entries-and-traits.md.
+type Entry struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Output only. The node the entry is on.
+	NodeId string `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	// The namespace, <prefix>/<name> after Kubernetes annotation keys, such
+	// as stead.ing/votes. The prefix skift.stead.ing is reserved.
+	Namespace string `protobuf:"bytes,2,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	// The key within the namespace: 1 to 256 bytes of UTF-8 without control
+	// characters. Its meaning is the namespace's.
+	Key string `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
+	// Any JSON value but null, under the configured size cap.
+	Value *structpb.Value `protobuf:"bytes,4,opt,name=value,proto3" json:"value,omitempty"`
+	// Output only. Id of the principal that last wrote the value, resolved
+	// from the transport.
+	WrittenBy string `protobuf:"bytes,5,opt,name=written_by,json=writtenBy,proto3" json:"written_by,omitempty"`
+	// Output only. When the value was last written.
+	WrittenAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=written_at,json=writtenAt,proto3" json:"written_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Entry) Reset() {
+	*x = Entry{}
+	mi := &file_skift_v1_skift_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Entry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Entry) ProtoMessage() {}
+
+func (x *Entry) ProtoReflect() protoreflect.Message {
+	mi := &file_skift_v1_skift_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Entry.ProtoReflect.Descriptor instead.
+func (*Entry) Descriptor() ([]byte, []int) {
+	return file_skift_v1_skift_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *Entry) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *Entry) GetNamespace() string {
+	if x != nil {
+		return x.Namespace
+	}
+	return ""
+}
+
+func (x *Entry) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *Entry) GetValue() *structpb.Value {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+func (x *Entry) GetWrittenBy() string {
+	if x != nil {
+		return x.WrittenBy
+	}
+	return ""
+}
+
+func (x *Entry) GetWrittenAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.WrittenAt
+	}
+	return nil
+}
+
+// EntryCount is how many entries a node holds in one namespace. A vote is
+// a key in a set, so a namespace of votes counts its voters.
+type EntryCount struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The namespace.
+	Namespace string `protobuf:"bytes,1,opt,name=namespace,proto3" json:"namespace,omitempty"`
+	// How many keys the node holds in it.
+	Entries       int64 `protobuf:"varint,2,opt,name=entries,proto3" json:"entries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EntryCount) Reset() {
+	*x = EntryCount{}
+	mi := &file_skift_v1_skift_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EntryCount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EntryCount) ProtoMessage() {}
+
+func (x *EntryCount) ProtoReflect() protoreflect.Message {
+	mi := &file_skift_v1_skift_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EntryCount.ProtoReflect.Descriptor instead.
+func (*EntryCount) Descriptor() ([]byte, []int) {
+	return file_skift_v1_skift_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *EntryCount) GetNamespace() string {
+	if x != nil {
+		return x.Namespace
+	}
+	return ""
+}
+
+func (x *EntryCount) GetEntries() int64 {
+	if x != nil {
+		return x.Entries
+	}
+	return 0
+}
+
 // CommentRevision is a superseded body of a comment.
 type CommentRevision struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1815,7 +1978,7 @@ type CommentRevision struct {
 
 func (x *CommentRevision) Reset() {
 	*x = CommentRevision{}
-	mi := &file_skift_v1_skift_proto_msgTypes[13]
+	mi := &file_skift_v1_skift_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1827,7 +1990,7 @@ func (x *CommentRevision) String() string {
 func (*CommentRevision) ProtoMessage() {}
 
 func (x *CommentRevision) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_skift_proto_msgTypes[13]
+	mi := &file_skift_v1_skift_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1840,7 +2003,7 @@ func (x *CommentRevision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommentRevision.ProtoReflect.Descriptor instead.
 func (*CommentRevision) Descriptor() ([]byte, []int) {
-	return file_skift_v1_skift_proto_rawDescGZIP(), []int{13}
+	return file_skift_v1_skift_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CommentRevision) GetBody() string {
@@ -1898,7 +2061,7 @@ type Usage struct {
 
 func (x *Usage) Reset() {
 	*x = Usage{}
-	mi := &file_skift_v1_skift_proto_msgTypes[14]
+	mi := &file_skift_v1_skift_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1910,7 +2073,7 @@ func (x *Usage) String() string {
 func (*Usage) ProtoMessage() {}
 
 func (x *Usage) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_skift_proto_msgTypes[14]
+	mi := &file_skift_v1_skift_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1923,7 +2086,7 @@ func (x *Usage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Usage.ProtoReflect.Descriptor instead.
 func (*Usage) Descriptor() ([]byte, []int) {
-	return file_skift_v1_skift_proto_rawDescGZIP(), []int{14}
+	return file_skift_v1_skift_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Usage) GetNodeId() string {
@@ -2028,7 +2191,7 @@ type ModelTotals struct {
 
 func (x *ModelTotals) Reset() {
 	*x = ModelTotals{}
-	mi := &file_skift_v1_skift_proto_msgTypes[15]
+	mi := &file_skift_v1_skift_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2040,7 +2203,7 @@ func (x *ModelTotals) String() string {
 func (*ModelTotals) ProtoMessage() {}
 
 func (x *ModelTotals) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_skift_proto_msgTypes[15]
+	mi := &file_skift_v1_skift_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2053,7 +2216,7 @@ func (x *ModelTotals) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelTotals.ProtoReflect.Descriptor instead.
 func (*ModelTotals) Descriptor() ([]byte, []int) {
-	return file_skift_v1_skift_proto_rawDescGZIP(), []int{15}
+	return file_skift_v1_skift_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ModelTotals) GetModel() string {
@@ -2114,7 +2277,7 @@ type Rollup struct {
 
 func (x *Rollup) Reset() {
 	*x = Rollup{}
-	mi := &file_skift_v1_skift_proto_msgTypes[16]
+	mi := &file_skift_v1_skift_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2126,7 +2289,7 @@ func (x *Rollup) String() string {
 func (*Rollup) ProtoMessage() {}
 
 func (x *Rollup) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_skift_proto_msgTypes[16]
+	mi := &file_skift_v1_skift_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2139,7 +2302,7 @@ func (x *Rollup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Rollup.ProtoReflect.Descriptor instead.
 func (*Rollup) Descriptor() ([]byte, []int) {
-	return file_skift_v1_skift_proto_rawDescGZIP(), []int{16}
+	return file_skift_v1_skift_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Rollup) GetActual() []*ModelTotals {
@@ -2198,7 +2361,7 @@ type Event struct {
 
 func (x *Event) Reset() {
 	*x = Event{}
-	mi := &file_skift_v1_skift_proto_msgTypes[17]
+	mi := &file_skift_v1_skift_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2210,7 +2373,7 @@ func (x *Event) String() string {
 func (*Event) ProtoMessage() {}
 
 func (x *Event) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_skift_proto_msgTypes[17]
+	mi := &file_skift_v1_skift_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2223,7 +2386,7 @@ func (x *Event) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Event.ProtoReflect.Descriptor instead.
 func (*Event) Descriptor() ([]byte, []int) {
-	return file_skift_v1_skift_proto_rawDescGZIP(), []int{17}
+	return file_skift_v1_skift_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Event) GetId() string {
@@ -2347,7 +2510,7 @@ const file_skift_v1_skift_proto_rawDesc = "" +
 	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x0e\n" +
 	"\x02by\x18\x02 \x01(\tR\x02by\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x14\n" +
-	"\x05group\x18\x04 \x01(\tR\x05group\"\xa9\x05\n" +
+	"\x05group\x18\x04 \x01(\tR\x05group\"\xe2\x05\n" +
 	"\x04Node\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\x03R\x06number\x12\x15\n" +
@@ -2374,7 +2537,8 @@ const file_skift_v1_skift_proto_rawDesc = "" +
 	"\rhuman_touched\x18\x13 \x01(\bR\fhumanTouched\x12\x1c\n" +
 	"\treference\x18\x14 \x01(\tR\treference\x12\"\n" +
 	"\x04hold\x18\x15 \x01(\v2\x0e.skift.v1.HoldR\x04hold\x12\x12\n" +
-	"\x04held\x18\x16 \x01(\bR\x04held\"R\n" +
+	"\x04held\x18\x16 \x01(\bR\x04held\x127\n" +
+	"\fentry_counts\x18\x17 \x03(\v2\x14.skift.v1.EntryCountR\ventryCounts\"R\n" +
 	"\x04Edge\x12\x12\n" +
 	"\x04from\x18\x01 \x01(\tR\x04from\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\tR\x02to\x12&\n" +
@@ -2436,7 +2600,20 @@ const file_skift_v1_skift_proto_rawDesc = "" +
 	"resolvedAt\x12\x1f\n" +
 	"\vresolved_by\x18\a \x01(\tR\n" +
 	"resolvedBy\x127\n" +
-	"\trevisions\x18\b \x03(\v2\x19.skift.v1.CommentRevisionR\trevisions\"x\n" +
+	"\trevisions\x18\b \x03(\v2\x19.skift.v1.CommentRevisionR\trevisions\"\xd8\x01\n" +
+	"\x05Entry\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1c\n" +
+	"\tnamespace\x18\x02 \x01(\tR\tnamespace\x12\x10\n" +
+	"\x03key\x18\x03 \x01(\tR\x03key\x12,\n" +
+	"\x05value\x18\x04 \x01(\v2\x16.google.protobuf.ValueR\x05value\x12\x1d\n" +
+	"\n" +
+	"written_by\x18\x05 \x01(\tR\twrittenBy\x129\n" +
+	"\n" +
+	"written_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\twrittenAt\"D\n" +
+	"\n" +
+	"EntryCount\x12\x1c\n" +
+	"\tnamespace\x18\x01 \x01(\tR\tnamespace\x12\x18\n" +
+	"\aentries\x18\x02 \x01(\x03R\aentries\"x\n" +
 	"\x0fCommentRevision\x12\x12\n" +
 	"\x04body\x18\x01 \x01(\tR\x04body\x12\x16\n" +
 	"\x06author\x18\x02 \x01(\tR\x06author\x129\n" +
@@ -2543,7 +2720,7 @@ func file_skift_v1_skift_proto_rawDescGZIP() []byte {
 }
 
 var file_skift_v1_skift_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_skift_v1_skift_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_skift_v1_skift_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_skift_v1_skift_proto_goTypes = []any{
 	(Status)(0),                   // 0: skift.v1.Status
 	(Priority)(0),                 // 1: skift.v1.Priority
@@ -2566,51 +2743,57 @@ var file_skift_v1_skift_proto_goTypes = []any{
 	(*BlobPart)(nil),              // 18: skift.v1.BlobPart
 	(*ReferencePart)(nil),         // 19: skift.v1.ReferencePart
 	(*Comment)(nil),               // 20: skift.v1.Comment
-	(*CommentRevision)(nil),       // 21: skift.v1.CommentRevision
-	(*Usage)(nil),                 // 22: skift.v1.Usage
-	(*ModelTotals)(nil),           // 23: skift.v1.ModelTotals
-	(*Rollup)(nil),                // 24: skift.v1.Rollup
-	(*Event)(nil),                 // 25: skift.v1.Event
-	(*timestamppb.Timestamp)(nil), // 26: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),       // 27: google.protobuf.Struct
+	(*Entry)(nil),                 // 21: skift.v1.Entry
+	(*EntryCount)(nil),            // 22: skift.v1.EntryCount
+	(*CommentRevision)(nil),       // 23: skift.v1.CommentRevision
+	(*Usage)(nil),                 // 24: skift.v1.Usage
+	(*ModelTotals)(nil),           // 25: skift.v1.ModelTotals
+	(*Rollup)(nil),                // 26: skift.v1.Rollup
+	(*Event)(nil),                 // 27: skift.v1.Event
+	(*timestamppb.Timestamp)(nil), // 28: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),       // 29: google.protobuf.Struct
+	(*structpb.Value)(nil),        // 30: google.protobuf.Value
 }
 var file_skift_v1_skift_proto_depIdxs = []int32{
 	1,  // 0: skift.v1.Project.priority:type_name -> skift.v1.Priority
-	26, // 1: skift.v1.Project.archived_at:type_name -> google.protobuf.Timestamp
-	26, // 2: skift.v1.Project.created_at:type_name -> google.protobuf.Timestamp
+	28, // 1: skift.v1.Project.archived_at:type_name -> google.protobuf.Timestamp
+	28, // 2: skift.v1.Project.created_at:type_name -> google.protobuf.Timestamp
 	9,  // 3: skift.v1.Project.hold:type_name -> skift.v1.Hold
-	26, // 4: skift.v1.Hold.at:type_name -> google.protobuf.Timestamp
+	28, // 4: skift.v1.Hold.at:type_name -> google.protobuf.Timestamp
 	0,  // 5: skift.v1.Node.status:type_name -> skift.v1.Status
 	1,  // 6: skift.v1.Node.priority:type_name -> skift.v1.Priority
 	2,  // 7: skift.v1.Node.assignee_kind:type_name -> skift.v1.AssigneeKind
-	26, // 8: skift.v1.Node.created_at:type_name -> google.protobuf.Timestamp
+	28, // 8: skift.v1.Node.created_at:type_name -> google.protobuf.Timestamp
 	9,  // 9: skift.v1.Node.hold:type_name -> skift.v1.Hold
-	4,  // 10: skift.v1.Edge.kind:type_name -> skift.v1.EdgeKind
-	26, // 11: skift.v1.Lease.expires_at:type_name -> google.protobuf.Timestamp
-	5,  // 12: skift.v1.Lease.release_reason:type_name -> skift.v1.ReleaseReason
-	3,  // 13: skift.v1.Principal.kind:type_name -> skift.v1.PrincipalKind
-	15, // 14: skift.v1.Result.artifacts:type_name -> skift.v1.Artifact
-	16, // 15: skift.v1.Artifact.parts:type_name -> skift.v1.Part
-	27, // 16: skift.v1.Artifact.metadata:type_name -> google.protobuf.Struct
-	17, // 17: skift.v1.Part.text:type_name -> skift.v1.TextPart
-	18, // 18: skift.v1.Part.blob:type_name -> skift.v1.BlobPart
-	19, // 19: skift.v1.Part.reference:type_name -> skift.v1.ReferencePart
-	26, // 20: skift.v1.Comment.resolved_at:type_name -> google.protobuf.Timestamp
-	21, // 21: skift.v1.Comment.revisions:type_name -> skift.v1.CommentRevision
-	26, // 22: skift.v1.CommentRevision.created_at:type_name -> google.protobuf.Timestamp
-	7,  // 23: skift.v1.Usage.kind:type_name -> skift.v1.UsageKind
-	26, // 24: skift.v1.Usage.created_at:type_name -> google.protobuf.Timestamp
-	23, // 25: skift.v1.Rollup.actual:type_name -> skift.v1.ModelTotals
-	23, // 26: skift.v1.Rollup.estimate:type_name -> skift.v1.ModelTotals
-	3,  // 27: skift.v1.Event.principal_kind:type_name -> skift.v1.PrincipalKind
-	27, // 28: skift.v1.Event.before:type_name -> google.protobuf.Struct
-	27, // 29: skift.v1.Event.after:type_name -> google.protobuf.Struct
-	26, // 30: skift.v1.Event.occurred_at:type_name -> google.protobuf.Timestamp
-	31, // [31:31] is the sub-list for method output_type
-	31, // [31:31] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	22, // 10: skift.v1.Node.entry_counts:type_name -> skift.v1.EntryCount
+	4,  // 11: skift.v1.Edge.kind:type_name -> skift.v1.EdgeKind
+	28, // 12: skift.v1.Lease.expires_at:type_name -> google.protobuf.Timestamp
+	5,  // 13: skift.v1.Lease.release_reason:type_name -> skift.v1.ReleaseReason
+	3,  // 14: skift.v1.Principal.kind:type_name -> skift.v1.PrincipalKind
+	15, // 15: skift.v1.Result.artifacts:type_name -> skift.v1.Artifact
+	16, // 16: skift.v1.Artifact.parts:type_name -> skift.v1.Part
+	29, // 17: skift.v1.Artifact.metadata:type_name -> google.protobuf.Struct
+	17, // 18: skift.v1.Part.text:type_name -> skift.v1.TextPart
+	18, // 19: skift.v1.Part.blob:type_name -> skift.v1.BlobPart
+	19, // 20: skift.v1.Part.reference:type_name -> skift.v1.ReferencePart
+	28, // 21: skift.v1.Comment.resolved_at:type_name -> google.protobuf.Timestamp
+	23, // 22: skift.v1.Comment.revisions:type_name -> skift.v1.CommentRevision
+	30, // 23: skift.v1.Entry.value:type_name -> google.protobuf.Value
+	28, // 24: skift.v1.Entry.written_at:type_name -> google.protobuf.Timestamp
+	28, // 25: skift.v1.CommentRevision.created_at:type_name -> google.protobuf.Timestamp
+	7,  // 26: skift.v1.Usage.kind:type_name -> skift.v1.UsageKind
+	28, // 27: skift.v1.Usage.created_at:type_name -> google.protobuf.Timestamp
+	25, // 28: skift.v1.Rollup.actual:type_name -> skift.v1.ModelTotals
+	25, // 29: skift.v1.Rollup.estimate:type_name -> skift.v1.ModelTotals
+	3,  // 30: skift.v1.Event.principal_kind:type_name -> skift.v1.PrincipalKind
+	29, // 31: skift.v1.Event.before:type_name -> google.protobuf.Struct
+	29, // 32: skift.v1.Event.after:type_name -> google.protobuf.Struct
+	28, // 33: skift.v1.Event.occurred_at:type_name -> google.protobuf.Timestamp
+	34, // [34:34] is the sub-list for method output_type
+	34, // [34:34] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_skift_v1_skift_proto_init() }
@@ -2629,7 +2812,7 @@ func file_skift_v1_skift_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_skift_v1_skift_proto_rawDesc), len(file_skift_v1_skift_proto_rawDesc)),
 			NumEnums:      8,
-			NumMessages:   18,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

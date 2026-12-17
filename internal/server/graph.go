@@ -166,6 +166,31 @@ func (g *GraphService) ListNodes(ctx context.Context, req *skiftv1.ListNodesRequ
 	}, nil
 }
 
+// ListEntries implements skiftv1connect.GraphServiceHandler.
+func (g *GraphService) ListEntries(ctx context.Context, req *skiftv1.ListEntriesRequest) (*skiftv1.ListEntriesResponse, error) {
+	orgID, _, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	after, err := decodeEntryPageToken(req.GetPageToken())
+	if err != nil {
+		return nil, err
+	}
+	page, err := g.svc.ListEntries(ctx, orgID, req.GetProject(), req.GetNode(), req.GetNamespace(), after, pageSize(req.GetPageSize()))
+	if err != nil {
+		return nil, connectError(err)
+	}
+	res := &skiftv1.ListEntriesResponse{Entries: make([]*skiftv1.Entry, 0, len(page.Entries)), NextPageToken: encodeEntryPageToken(page.Next)}
+	for _, e := range page.Entries {
+		entry, err := toEntry(e)
+		if err != nil {
+			return nil, connectError(err)
+		}
+		res.Entries = append(res.Entries, entry)
+	}
+	return res, nil
+}
+
 // Explain implements skiftv1connect.GraphServiceHandler.
 func (g *GraphService) Explain(ctx context.Context, req *skiftv1.ExplainRequest) (*skiftv1.ExplainResponse, error) {
 	orgID, _, err := caller(ctx)

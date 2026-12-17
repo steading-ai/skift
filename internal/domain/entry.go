@@ -212,8 +212,8 @@ func (a *applier) removeEntry(ctx context.Context, op *RemoveEntry) error {
 // and the position the next page starts after. Next is nil on the last
 // page.
 type EntryPage struct {
-	Entries []store.Entry `json:"entries"`
-	Next    *EntryCursor  `json:"next,omitempty"`
+	Entries []Entry      `json:"entries"`
+	Next    *EntryCursor `json:"next,omitempty"`
 }
 
 // EntryCursor is where a page of entries ended: the namespace and key of
@@ -221,6 +221,23 @@ type EntryPage struct {
 type EntryCursor struct {
 	Namespace string `json:"namespace"`
 	Key       string `json:"key"`
+}
+
+// ListEntries returns a page of the entries on the node ref names, of one
+// namespace when namespace is not empty, after the cursor when one is
+// given. project is what a bare `#7` resolves in, and may be empty when
+// ref carries its own.
+func (g *Service) ListEntries(ctx context.Context, orgID, project, ref, namespace string, after *EntryCursor, pageSize int) (*EntryPage, error) {
+	var out *EntryPage
+	err := g.s.WithTx(ctx, func(ctx context.Context, tx store.Tx) error {
+		resolved, err := resolveNode(ctx, tx, orgID, project, ref)
+		if err != nil {
+			return err
+		}
+		out, err = ListEntries(ctx, tx, orgID, resolved.ID, namespace, after, pageSize)
+		return err
+	})
+	return out, err
 }
 
 // ListEntries returns a page of a node's entries, of one namespace when

@@ -106,6 +106,7 @@ Output is JSON whenever stdout is not a terminal, and on request with
 		a.estimateCommand(),
 		a.usageCommand(),
 		a.commentCommand(),
+		a.entryCommand(),
 		a.searchCommand(),
 		a.eventsCommand(),
 		a.hookCommand(),

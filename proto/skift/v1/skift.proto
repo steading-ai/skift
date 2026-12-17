@@ -244,6 +244,10 @@ message Node {
   // Output only. Derived: this node, a node containing it, or its project
   // carries a hold. Explain says which.
   bool held = 22;
+  // Output only. Derived: how many entries the node holds in each
+  // namespace that holds any, in namespace order. The entries themselves
+  // are ListEntries's to page.
+  repeated EntryCount entry_counts = 23;
 }
 
 // Edge is a directed relation between two nodes in the same organization.
@@ -399,6 +403,36 @@ message Comment {
   // Output only. Prior bodies, oldest first. Retained because nothing is
   // deleted.
   repeated CommentRevision revisions = 8;
+}
+
+// Entry is structured data a consumer keeps on a node: one JSON value
+// under a namespace and a key. Skift stores and attributes it and never
+// interprets it. See docs/adrs/019-entries-and-traits.md.
+message Entry {
+  // Output only. The node the entry is on.
+  string node_id = 1;
+  // The namespace, <prefix>/<name> after Kubernetes annotation keys, such
+  // as stead.ing/votes. The prefix skift.stead.ing is reserved.
+  string namespace = 2;
+  // The key within the namespace: 1 to 256 bytes of UTF-8 without control
+  // characters. Its meaning is the namespace's.
+  string key = 3;
+  // Any JSON value but null, under the configured size cap.
+  google.protobuf.Value value = 4;
+  // Output only. Id of the principal that last wrote the value, resolved
+  // from the transport.
+  string written_by = 5;
+  // Output only. When the value was last written.
+  google.protobuf.Timestamp written_at = 6;
+}
+
+// EntryCount is how many entries a node holds in one namespace. A vote is
+// a key in a set, so a namespace of votes counts its voters.
+message EntryCount {
+  // The namespace.
+  string namespace = 1;
+  // How many keys the node holds in it.
+  int64 entries = 2;
 }
 
 // CommentRevision is a superseded body of a comment.

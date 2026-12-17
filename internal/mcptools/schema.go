@@ -102,7 +102,11 @@ func valueSchema(fd protoreflect.FieldDescriptor, depth int) map[string]any {
 	case protoreflect.EnumKind:
 		return map[string]any{"type": "string", "enum": codec.EnumNames(fd.Enum())}
 	case protoreflect.MessageKind, protoreflect.GroupKind:
-		if strings.HasPrefix(string(fd.Message().FullName()), "google.protobuf.") {
+		switch name := fd.Message().FullName(); {
+		case name == "google.protobuf.Value":
+			// Any JSON value, which an empty schema accepts.
+			return map[string]any{}
+		case strings.HasPrefix(string(name), "google.protobuf."):
 			return map[string]any{"type": "object"}
 		}
 		return messageSchema(fd.Message(), depth+1)

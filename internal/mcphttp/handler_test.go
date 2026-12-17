@@ -102,7 +102,7 @@ var _ = Describe("Native MCP SDK framing", Label("unit"), func() {
 			if r.Header.Get("Mcp-Method") == "tools/call" {
 				Expect(result).To(HaveKey("structuredContent"))
 			} else {
-				Expect(result["tools"]).To(HaveLen(17))
+				Expect(result["tools"]).To(HaveLen(20))
 			}
 			Expect(r.Header.Get("Mcp-Session-Id")).To(Equal("not-a-session"))
 			Expect(r.Header.Get("Last-Event-ID")).To(Equal("ignored"))
@@ -121,7 +121,7 @@ var _ = Describe("Native MCP SDK framing", Label("unit"), func() {
 		Expect(err).NotTo(HaveOccurred())
 		tools, err := session.ListTools(ctx, &mcp.ListToolsParams{})
 		Expect(err).NotTo(HaveOccurred())
-		Expect(tools.Tools).To(HaveLen(17))
+		Expect(tools.Tools).To(HaveLen(20))
 		result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "project_list", Arguments: map[string]any{}})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(result.IsError).To(BeFalse())

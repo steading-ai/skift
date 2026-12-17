@@ -79,7 +79,7 @@ func New(execution Execution) []*Tool {
 	tools := execution.toolset()
 	for _, t := range tools {
 		switch t.Name {
-		case "search", "show_node", "node_list", "explain", "inputs", "ready", "project_list", "project_show":
+		case "search", "show_node", "node_list", "explain", "inputs", "entry_list", "ready", "project_list", "project_show":
 			t.Annotations = Annotations{ReadOnlyHint: true, IdempotentHint: true}
 		default:
 			t.Annotations = Annotations{DestructiveHint: true}
