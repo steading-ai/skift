@@ -156,6 +156,9 @@ func (a *applier) setEntry(ctx context.Context, op *SetEntry) error {
 	if err != nil {
 		return err
 	}
+	if err := a.checkEntry(ctx, node.ProjectID, op); err != nil {
+		return err
+	}
 	at := store.GetEntryForUpdateParams{OrgID: a.orgID, NodeID: node.ID, Namespace: op.Namespace, Key: op.Key}
 	added, err := a.tx.InsertEntry(ctx, store.InsertEntryParams{
 		OrgID: a.orgID, NodeID: node.ID, Namespace: op.Namespace, Key: op.Key,

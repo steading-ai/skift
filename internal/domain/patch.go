@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/jsonschema-go/jsonschema"
+
 	"github.com/steading-ai/skift/internal/policy"
 	"github.com/steading-ai/skift/internal/store"
 )
@@ -673,6 +675,9 @@ type applier struct {
 	commentAliases map[string]string
 	// usage are the usage records the patch wrote.
 	usage []store.Usage
+	// schemas are the trait schemas set_entry has checked against, by
+	// project and namespace; nil where none is declared.
+	schemas map[string]*jsonschema.Resolved
 	// dropped are the references of the nodes the patch dropped, in the
 	// order they were dropped, and slugs the project slugs they were
 	// built from.

@@ -161,6 +161,25 @@ message Project {
   // Skift stores it for the orchestrators that work the project and never
   // reads it itself: an absolute URL or nothing is all it checks.
   string vcs_url = 10;
+  // What the project's namespaces of entries mean, and the shape each must
+  // take. Set by UpdateProject. GetProject and UpdateProject carry each
+  // trait whole; every other response carries its namespace and summary.
+  repeated Trait traits = 11;
+}
+
+// Trait is a project's declaration of one namespace of entries. See the
+// Traits section of docs/domain-model.md.
+message Trait {
+  // The namespace it describes, unique within the project.
+  string namespace = 1;
+  // One line: what the namespace is for and when to use it. Required.
+  string summary = 2;
+  // Markdown: how to use the namespace. Optional.
+  string guide = 3;
+  // A JSON Schema, draft 2020-12 unless it says otherwise, that every
+  // set_entry in the namespace must match as the document
+  // {"key": <key>, "value": <value>}. Unset admits any value.
+  google.protobuf.Value schema = 4;
 }
 
 // Hold is the stored decision to park work: which principal applied it,

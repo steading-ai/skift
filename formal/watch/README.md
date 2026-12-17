@@ -4,7 +4,7 @@ A TLA+ model of the change stream's cursor: every order in which up to three con
 
 Run it with `formal/check.sh watch`, or `formal/check.sh --drift watch` for the digest alone. [The guide to the formal models](../README.md) has the layout, and what to do when the covered code changes.
 
-Last in sync: the change that added this model (#232), files `7069cf365200228843168914386d13fb1d01e967`
+Last in sync: the change that lets `UpdateProject` set traits, which still writes one event through `projectEvent`, files `8cde46f9611c0d5554d002e7d675248d4307f9ab`
 
 ## What it checks
 

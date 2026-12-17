@@ -612,6 +612,72 @@ var _ = Describe("End to end", Label(testsupport.DBLabel), func() {
 		})
 	})
 
+	Describe("Scenario: A schema types a vote", func() {
+		It("A schema types a vote", func(ctx SpecContext) {
+			d := deploy(ctx)
+
+			By(`given project "friction" declares "stead.ing/votes" with a schema allowing only true`)
+			d.laptop.createProject("Friction")
+			d.laptop.callWithInput(&skiftv1.UpdateProjectResponse{}, `
+- namespace: stead.ing/votes
+  summary: One vote per voter, keyed by session.
+  schema:
+    properties:
+      value: {const: true}
+`, "project", "update", "friction", "--traits", "-")
+			d.laptop.patch(request("friction", createOp("report", "Errors name no flag")))
+
+			By(`when an agent sets "stead.ing/votes" key "s1" to 3`)
+			refused := d.host.fail("", "entry", "set", "friction#1", "stead.ing/votes", "s1", "3")
+
+			By(`then the patch is refused naming "stead.ing/votes"`)
+			Expect(refused.Code).To(Equal("invalid_argument"))
+			Expect(refused.Message).To(SatisfyAll(ContainSubstring("stead.ing/votes"), ContainSubstring(`"s1"`)))
+			shown := &skiftv1.GetNodeResponse{}
+			d.host.call(shown, "node", "show", "friction#1")
+			Expect(shown.GetNode().GetEntryCounts()).To(BeEmpty())
+		})
+	})
+
+	Describe("Scenario: An undeclared namespace is open", func() {
+		It("An undeclared namespace is open", func(ctx SpecContext) {
+			d := deploy(ctx)
+
+			By(`given project "friction" declares no trait for "example.com/notes"`)
+			d.laptop.createProject("Friction")
+			d.laptop.callWithInput(&skiftv1.UpdateProjectResponse{}, `[{"namespace": "stead.ing/votes", "summary": "Votes.", "schema": {"properties": {"value": {"const": true}}}}]`,
+				"project", "update", "friction", "--traits", "-")
+			d.laptop.patch(request("friction", createOp("report", "Errors name no flag")))
+
+			By(`when an agent sets "example.com/notes" key "k" to "anything"`)
+			d.host.call(&skiftv1.ApplyPatchResponse{}, "entry", "set", "friction#1", "example.com/notes", "k", `"anything"`)
+
+			By("then the entry is stored")
+			listed := &skiftv1.ListEntriesResponse{}
+			d.host.call(listed, "entry", "list", "friction#1")
+			Expect(listed.GetEntries()).To(HaveLen(1))
+			Expect(listed.GetEntries()[0].GetValue().GetStringValue()).To(Equal("anything"))
+		})
+	})
+
+	Describe("Scenario: The MCP server tells a session its project's traits", func() {
+		It("The MCP server tells a session its project's traits", func(ctx SpecContext) {
+			d := deploy(ctx)
+
+			By(`given the current project declares "stead.ing/votes"`)
+			d.laptop.createProject("Platform")
+			d.laptop.callWithInput(&skiftv1.UpdateProjectResponse{}, `[{"namespace": "stead.ing/votes", "summary": "One vote per voter, keyed by session."}]`,
+				"project", "update", platform, "--traits", "-")
+
+			By("when an MCP session starts")
+			session := d.host.mcp()
+			defer session.close()
+
+			By(`then its instructions name "stead.ing/votes" and its summary`)
+			Expect(session.instructions).To(ContainSubstring("stead.ing/votes: One vote per voter, keyed by session."))
+		})
+	})
+
 	Describe("Scenario: Search finds work across projects", func() {
 		It("Search finds work across projects", func(ctx SpecContext) {
 			d := deploy(ctx)
