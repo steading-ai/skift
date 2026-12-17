@@ -1,0 +1,8 @@
+internal/domain/lease.go
+internal/domain/claim_node.go
+internal/domain/patch.go
+internal/store/store.go
+internal/store/ready.go
+internal/store/queries/leases.sql
+internal/store/queries/nodes.sql
+internal/store/migrations/00006_leases.sql

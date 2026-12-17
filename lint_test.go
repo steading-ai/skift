@@ -64,6 +64,20 @@ var _ = Describe("Lint and package boundaries", Label("unit", "slow"), func() {
 		Expect(makeLint(checkout())).To(gexec.Exit(0))
 	})
 
+	It("A change to code the lease model covers fails lint until the model is confirmed", func() {
+		By("given a copy of the tree, where the lease-fencing step passes")
+		dir := checkout()
+		Expect(hkStep(dir, "lease-fencing")).To(gexec.Exit(0))
+
+		By("when a comment is appended to internal/domain/patch.go")
+		appendToFile(dir, "internal/domain/patch.go", "\n// A change the lease model has not been checked against.\n")
+		session := hkStep(dir, "lease-fencing")
+
+		By("then the step fails, sending the reader to the skill")
+		Expect(session).NotTo(gexec.Exit(0))
+		Expect(string(session.Out.Contents()) + string(session.Err.Contents())).To(ContainSubstring("Use the lease-fencing skill (.claude/skills/lease-fencing/SKILL.md)"))
+	})
+
 	It("A template injection in a workflow fails lint", func() {
 		By("given a workflow whose run step interpolates the pull request's title")
 		dir := checkout()

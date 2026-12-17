@@ -3,20 +3,41 @@
 # guard removed, each of which must be caught. Exits 0 only when every
 # result is the expected one and the covered code still matches the
 # digest SKILL.md records. KEEP_DIR, when set, keeps TLC's output there.
+#
+# check.sh --drift does only the digest comparison, which needs no Java and
+# no TLC. hk and CI run it so a change to covered code cannot go unnoticed.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-covered=(
-  internal/domain/lease.go
-  internal/domain/claim_node.go
-  internal/domain/patch.go
-  internal/store/store.go
-  internal/store/ready.go
-  internal/store/queries/leases.sql
-  internal/store/queries/nodes.sql
-  internal/store/migrations/00006_leases.sql
-)
+drift_only=0
+case "${1:-}" in
+  "") ;;
+  --drift) drift_only=1 ;;
+  *)
+    echo "usage: check.sh [--drift]" >&2
+    exit 2
+    ;;
+esac
+if [ "$#" -gt 1 ]; then
+  echo "usage: check.sh [--drift]" >&2
+  exit 2
+fi
 failed=0
+
+# The covered files, one path per line, in a file hk reads as well. Read
+# with a loop, as macOS's bash 3.2 has no mapfile.
+if [ ! -r "$here/covered" ]; then
+  echo "FAIL  $here/covered is missing, so the covered code cannot be checked." >&2
+  exit 1
+fi
+covered=()
+while IFS= read -r path || [ -n "$path" ]; do
+  [ -n "$path" ] && covered+=("$path")
+done <"$here/covered"
+if [ "${#covered[@]}" -eq 0 ]; then
+  echo "FAIL  $here/covered lists no files, so the covered code cannot be checked." >&2
+  exit 1
+fi
 
 root=$(git -C "$here" rev-parse --show-toplevel)
 # A digest of the files rather than a commit, which a squash merge discards.
@@ -24,9 +45,13 @@ digest=$(cd "$root" && cat "${covered[@]}" | git hash-object --stdin)
 if grep -q "^Last in sync: .*\`$digest\`" "$here/SKILL.md"; then
   echo "ok    in sync"
 else
-  echo "DRIFT covered code has changed, so the results below may not describe it."
-  echo "      Its digest is now $digest. SKILL.md says what to do."
+  echo "DRIFT covered code changed since the lease model was last checked against it."
+  echo "      Use the lease-fencing skill (.claude/skills/lease-fencing/SKILL.md), \"When you change the code\"."
+  echo "      Do not just paste in the new digest, $digest: that is its step 5, after the model matches the code."
   failed=1
+fi
+if [ "$drift_only" = 1 ]; then
+  exit "$failed"
 fi
 
 java_tool="java@temurin-25"

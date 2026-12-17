@@ -207,6 +207,8 @@ Without this, checking only the holder principal is not enough: an orchestrator 
 
 The server judges a lease by the time the transaction began, so a holder's write that began before the expiry still passes while the lease is unreleased. Whoever acts on the expiry therefore releases the lease: a claim, the reaper, or a patch without that lease, which releases it as `expired` in the same transaction. A released lease never passes again.
 
+A TLA+ model of this locking checks every order in which three concurrent transactions can claim, write, expire and crash around one node, and `make lint` fails when the code it covers changes without the model being confirmed. [The lease-fencing skill](../.claude/skills/lease-fencing/SKILL.md) says how to run it.
+
 TTL is requested by the client and bounded by the server, because an unbounded TTL defeats expiry entirely.
 
 Any write to the node by the holder renews the lease. `Heartbeat` renews explicitly. A systemd timer expires stale leases; expiry is an event and the node returns to the ready set. A node accumulates many leases over its life, one per attempt. Every attempt shares the node's context id, so a retry or a re-dispatch after review feedback resumes the prior session rather than starting over. A fresh slate is a new node.

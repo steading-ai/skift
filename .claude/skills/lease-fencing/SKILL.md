@@ -15,6 +15,12 @@ Specs check the crossings someone thought of. This checks every order in which u
 
 It takes under a minute on a laptop, needs `mise`, and downloads a pinned TLC and Java on its first run. Neither is added to `mise.toml`. No database is needed.
 
+```bash
+.claude/skills/lease-fencing/check.sh --drift
+```
+
+`--drift` does only the digest comparison, described under "What it covers", and exits. It needs no Java and no TLC, so it takes a moment. `make lint` runs it as hk's `lease-fencing` step on any covered file, and CI's `model` job runs the full script.
+
 ## What it checks
 
 | Rule | In plain words | If it breaks | Today |
@@ -37,7 +43,7 @@ A write without the lease now releases it as expired, and a released lease is ne
 
 Last in sync: the commit that made a patch release the expired lease it writes past, files `1e22accfed944e15590868493f7ba7177c584d90`
 
-The second value is a digest of the files that `check.sh` lists as covered. The script compares it, because a squash merge discards a branch's commits.
+The second value is a digest of the files that the `covered` file beside `check.sh` lists, one path per line. `check.sh` and `hk.pkl` both read it. The script compares it, because a squash merge discards a branch's commits.
 
 | Action in `Leases.tla` | Code |
 |---|---|
