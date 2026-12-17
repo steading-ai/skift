@@ -396,6 +396,32 @@ SELECT count(*) FROM nodes WHERE org_id = $1;
 			"internal/store/migrations/00099_raise_floor.sql:2: raises the floor to migration 99, which no release carries yet"))
 	})
 
+	It("A reworded proto comment with no explanation fails the model-change step", func() {
+		By("given a copy of the tree committed, with origin/main at that commit")
+		dir := checkout()
+		git(dir, "init", "--quiet")
+		git(dir, "add", "--all")
+		git(dir, "commit", "--quiet", "--message", "the base")
+		git(dir, "remote", "add", "origin", "https://example.invalid/skift.git")
+		git(dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+		By("and a proto comment reworded since, uncommitted")
+		path := filepath.Join(dir, "proto/skift/v1/skift.proto")
+		proto, err := os.ReadFile(path)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(proto)).To(ContainSubstring("PRINCIPAL_KIND_USER is a human."))
+		Expect(os.WriteFile(path, []byte(strings.Replace(string(proto),
+			"PRINCIPAL_KIND_USER is a human.", "PRINCIPAL_KIND_USER is a person.", 1)), 0o644)).To(Succeed())
+
+		By("when the model-change step runs")
+		session := hkStep(dir, "model-change")
+
+		By("then it fails naming the proto and the line")
+		Expect(session).NotTo(gexec.Exit(0))
+		Expect(string(session.Out.Contents()) + string(session.Err.Contents())).To(ContainSubstring(
+			"proto/skift/v1/skift.proto:66: // PRINCIPAL_KIND_USER is a human."))
+	})
+
 	It("Specs stay in Ginkgo", func() {
 		By(`given a test file that is not a suite bootstrap importing "testing"`)
 		dir := checkout()

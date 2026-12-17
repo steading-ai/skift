@@ -31,6 +31,7 @@ proto/, gen/     the wire contract and its generated Go. The proto is the domain
 policy/          the default authorization bundle, in Rego, with its own spec suite
 docs/            the design, which is authoritative, and the guides
   adrs/          decisions and their rationale
+model-changes/   one file per change that removes, rewords or extends a line of the contract, saying why; the `model-change` step in `make lint` requires it
 plugin/          the skift Claude Code plugin: the skills agents read, and the MCP server
 .claude-plugin/  the marketplace manifest that offers the plugin from the repository root
 packaging/       the rpm and the image: nfpm configuration, scriptlets, and the Containerfile
@@ -57,7 +58,7 @@ make fuzz               # the fuzz targets in *_fuzz_test.go, FUZZ_TIME each
 make mutate             # mutation testing over PKG (internal/domain by default); slow, read the survivors. DIFF=main for changed lines only
 make mutate-store       # the same over internal/store, each mutant judged by every suite but the root specs and the acceptance scenarios
 make mutate-sql         # breaks each rule of the store's SQL in turn (internal/tools/mutatesql/mutants.go); every mutant must be killed
-make lint               # hk check --all: each step in hk.pkl in parallel (golangci-lint, go vet, buf, jactionlint, rumdl over Markdown, squawk and the floor policy over new migrations, opa, goreleaser, generated code, the lease-fencing model digest); hk fix applies their fixes
+make lint               # hk check --all: each step in hk.pkl in parallel (golangci-lint, go vet, buf, jactionlint, rumdl over Markdown, squawk and the floor policy over new migrations, the model-change check over the contract, opa, goreleaser, generated code, the lease-fencing model digest); hk fix applies their fixes
 make release            # what a release uploads: archives, SBOMs and checksums, in dist/release/
 make generate           # buf and sqlc codegen; commit the output
 make db-up              # local PostgreSQL for interactive work
@@ -81,8 +82,19 @@ Specs are Ginkgo and Gomega. Two lint rules carry design decisions rather than s
 - No repo-wide reformatting, and no dependency the work order did not name.
 - Never commit a secret. `.env` is ignored; `.env.example` is the template.
 - Changing how a lease is claimed, renewed, released, expired or fenced means using the lease-fencing skill, `.claude/skills/lease-fencing/SKILL.md`, in the same change. `make lint` fails until the model is confirmed against the new code.
+- A change that removes, rewords or extends a line of the contract (the proto, `docs/domain-model.md`, `docs/core-principles.md`, `docs/adrs/`, `policy/*.rego`, the migrations and the queries) cannot pass `make lint` until a `model-changes/<slug>.md` in the same change quotes each such line and says why, and which ADR decides it. `docs/developing.md` has the steps.
 - Generated code is committed. Run `make generate` and include the result.
 - A migration never introduces a required stop. It applies in one run from every released schema; work that cannot becomes a migration that can, or a background job the new binary carries. A migration that removes or changes something raises the schema's compatibility floor, and only to a release that has been on `stable` for seven days, which the `floor-policy` step in `make lint` checks. The floor is the lowest migration version a binary must carry to serve the schema; the migration raises it with one statement, `UPDATE schema_floor SET version = N;`, where N is the newest migration that release carries, and its down sets back the floor it found. A migration that only adds leaves the floor alone, and never adds a `NOT NULL` column without a default, which would fail an older release's inserts. The downgrade spec runs every release at or above the floor against the current schema, so a migration that leaves the floor alone but breaks one of them fails `make test`. `docs/adrs/015-upgrades-and-migrations.md` and `docs/adrs/018-unattended-upgrades.md` have the rules and what enforces them.
+
+## Before you merge
+
+What a pull request needs depends on what it touches.
+
+- It touches no contract surface: a review and green CI.
+- It only adds to the contract: also name the one fact that makes it safe, and prove it by running code.
+- It removes, rewords or extends a contract line, or has a migration: also a review by someone or something that did not write it and that reads the diff against `docs/` rather than against the PR's own account, and tell the other maintainer before merging. That is a heads-up, not a wait for approval.
+
+The `model-change` check sees text, not meaning. A change made only in Go that alters what a lease, readiness, a hold or a permission means takes the last rule too, though the check stays quiet.
 
 ## Where to look first
 

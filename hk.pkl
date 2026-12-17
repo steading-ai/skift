@@ -101,6 +101,20 @@ local linters = new Mapping<String, Step> {
             effect = "read"
         }
     }
+    // A change may not remove, reword or extend a line of the data model's contract
+    // (the proto, the domain model and core principles, the ADRs, the policy,
+    // the migrations and queries) until a model-changes/<slug>.md in the
+    // same change quotes the line and says why. It compares the working tree
+    // with the merge base of HEAD and origin/main, so it fails, not skips,
+    // where that base is missing; internal/tools/modelchange lists the
+    // surface this glob repeats.
+    ["model-change"] {
+        glob = List("proto/**/*.proto", "docs/domain-model.md", "docs/core-principles.md", "docs/adrs/*.md", "policy/*.rego", "internal/store/migrations/*.sql", "internal/store/queries/*.sql", "model-changes/**")
+        check = new CommandSpec {
+            command = "go run ./internal/tools/modelchange"
+            effect = "read"
+        }
+    }
     // Generated code is committed, so the proto, the queries, the migrations
     // sqlc reads, and the generator configuration are each a reason to check
     // that the generated tree is current.

@@ -159,6 +159,113 @@ var _ = Describe("Bootstrap", Label(testsupport.DBLabel), func() {
 		})
 	})
 
+	Describe("with a kind", func() {
+		const node = "nAgentNode11CNTRL"
+		agent := admin.BootstrapParams{OrgName: "acme", UID: 65533, Kind: admin.KindAgent}
+
+		It("creates an agent principal in an existing organization", func(ctx SpecContext) {
+			db := pg.Database(ctx)
+			first, err := admin.Bootstrap(ctx, store.FromPool(db), params)
+			Expect(err).NotTo(HaveOccurred())
+
+			out, err := admin.Bootstrap(ctx, store.FromPool(db), agent)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(out.Organization.ID).To(Equal(first.Organization.ID))
+			Expect(out.Organization.Created).To(BeFalse())
+			Expect(out.Principal.Kind).To(Equal("agent"))
+			Expect(out.Principal.Created).To(BeTrue())
+			Expect(out.Principal.ID).NotTo(Equal(first.Principal.ID))
+			Expect(countRows(ctx, db)).To(Equal(counts{1, 2, 2}))
+		})
+
+		It("is safe to repeat", func(ctx SpecContext) {
+			db := pg.Database(ctx)
+			_, err := admin.Bootstrap(ctx, store.FromPool(db), params)
+			Expect(err).NotTo(HaveOccurred())
+			first, err := admin.Bootstrap(ctx, store.FromPool(db), agent)
+			Expect(err).NotTo(HaveOccurred())
+			before := countRows(ctx, db)
+
+			second, err := admin.Bootstrap(ctx, store.FromPool(db), agent)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(second.Principal.ID).To(Equal(first.Principal.ID))
+			Expect(second.Principal.Kind).To(Equal("agent"))
+			Expect(second.Principal.Created).To(BeFalse())
+			Expect(countRows(ctx, db)).To(Equal(before))
+		})
+
+		It("refuses an agent when the organization does not exist, and creates nothing", func(ctx SpecContext) {
+			db := pg.Database(ctx)
+			_, err := admin.Bootstrap(ctx, store.FromPool(db), agent)
+			Expect(err).To(MatchError(admin.ErrOrganizationRequired))
+			Expect(countRows(ctx, db)).To(Equal(counts{}))
+		})
+
+		It("refuses a kind that is neither user nor agent", func(ctx SpecContext) {
+			db := pg.Database(ctx)
+			_, err := admin.Bootstrap(ctx, store.FromPool(db), admin.BootstrapParams{OrgName: "acme", UID: uid, Kind: "service"})
+			Expect(err).To(MatchError(admin.ErrUnsupportedKind))
+			Expect(countRows(ctx, db)).To(Equal(counts{}))
+		})
+
+		It("refuses an agent for a uid that already belongs to a user, and changes nothing", func(ctx SpecContext) {
+			db := pg.Database(ctx)
+			_, err := admin.Bootstrap(ctx, store.FromPool(db), params)
+			Expect(err).NotTo(HaveOccurred())
+			before := countRows(ctx, db)
+
+			_, err = admin.Bootstrap(ctx, store.FromPool(db), admin.BootstrapParams{OrgName: "acme", UID: uid, Kind: admin.KindAgent})
+			Expect(err).To(MatchError(admin.ErrKindMismatch))
+			Expect(countRows(ctx, db)).To(Equal(before))
+		})
+
+		It("refuses a rerun without a kind against an existing agent, and does not promote it", func(ctx SpecContext) {
+			db := pg.Database(ctx)
+			_, err := admin.Bootstrap(ctx, store.FromPool(db), params)
+			Expect(err).NotTo(HaveOccurred())
+			made, err := admin.Bootstrap(ctx, store.FromPool(db), agent)
+			Expect(err).NotTo(HaveOccurred())
+			before := countRows(ctx, db)
+
+			_, err = admin.Bootstrap(ctx, store.FromPool(db), admin.BootstrapParams{OrgName: "acme", UID: agent.UID})
+			Expect(err).To(MatchError(admin.ErrKindMismatch))
+			Expect(countRows(ctx, db)).To(Equal(before))
+			var kind string
+			Expect(db.QueryRow(ctx, `SELECT kind FROM principals WHERE id = $1`, made.Principal.ID).Scan(&kind)).To(Succeed())
+			Expect(kind).To(Equal("agent"))
+		})
+
+		It("Scenario: An agent's tailnet node is bound to the agent, not to the person", func(ctx SpecContext) {
+			db := pg.Database(ctx)
+			By("given a person bootstrapped with uid 1000")
+			person, err := admin.Bootstrap(ctx, store.FromPool(db), params)
+			Expect(err).NotTo(HaveOccurred())
+
+			By("when an agent is bootstrapped with its own uid and a tailnet node")
+			out, err := admin.Bootstrap(ctx, store.FromPool(db), admin.BootstrapParams{OrgName: "acme", UID: agent.UID, Kind: admin.KindAgent, TailscaleNode: node})
+			Expect(err).NotTo(HaveOccurred())
+
+			By("then the node resolves to the agent")
+			svc := domain.NewService(store.FromPool(db), pol)
+			p, err := svc.PrincipalByIdentity(ctx, "tailscale", node)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(p.ID).To(Equal(out.Principal.ID))
+			Expect(p.ID).NotTo(Equal(person.Principal.ID))
+			Expect(p.Kind).To(Equal("agent"))
+		})
+
+		It("refuses to bind an agent's node through the person's uid, and binds nothing", func(ctx SpecContext) {
+			db := pg.Database(ctx)
+			_, err := admin.Bootstrap(ctx, store.FromPool(db), params)
+			Expect(err).NotTo(HaveOccurred())
+			before := countRows(ctx, db)
+
+			_, err = admin.Bootstrap(ctx, store.FromPool(db), admin.BootstrapParams{OrgName: "acme", UID: uid, Kind: admin.KindAgent, TailscaleNode: node})
+			Expect(err).To(MatchError(admin.ErrKindMismatch))
+			Expect(countRows(ctx, db)).To(Equal(before))
+		})
+	})
+
 	It("converges when several bootstraps race", func(ctx SpecContext) {
 		db := pg.Database(ctx)
 		const runs = 8

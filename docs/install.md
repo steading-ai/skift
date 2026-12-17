@@ -68,6 +68,15 @@ docker compose --env-file skift.env run --rm skift \
 
 `65532` is the uid the service runs as in the image. Run the command again with another stable id for each further workstation; it adopts what exists and binds the new node to the same principal.
 
+For a worker that must not hold a person's authority, bootstrap an agent instead, with a uid no person uses on the server and the worker's own node:
+
+```sh
+docker compose --env-file skift.env run --rm skift \
+  skift admin bootstrap --kind agent 65533 <organization> --tailscale-node <stable id>
+```
+
+The organization must already exist, so bootstrap its first user first. Give each worker its own uid: two workers that share one share a principal. [Bind each calling node](deploying.md#serve-callers-on-other-machines) has the details.
+
 [Identity by transport](architecture.md#identity-by-transport) describes how a caller becomes a principal, and [Principal](domain-model.md#principal) what one is.
 
 ## Run the server on a Mac
