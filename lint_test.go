@@ -228,12 +228,12 @@ message Stale {
 SELECT count(*) FROM nodes WHERE org_id = $1;
 `)
 
-		By(`when I run "make lint"`)
-		session := makeLint(dir)
+		By("when I run the generated step alone, since the lease-fencing step rejects the same edit")
+		session := hkStep(dir, "generated")
 
-		By("then the build fails saying generated code is stale")
+		By("then the step fails saying generated code is stale")
 		Expect(session).NotTo(gexec.Exit(0))
-		Expect(string(session.Out.Contents())).To(ContainSubstring("generated code is stale relative to internal/store/queries/"))
+		Expect(string(session.Out.Contents()) + string(session.Err.Contents())).To(ContainSubstring("generated code is stale relative to internal/store/queries/"))
 	})
 
 	It("A hard-wrapped paragraph fails lint", func() {
