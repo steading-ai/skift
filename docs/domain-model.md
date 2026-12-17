@@ -62,7 +62,7 @@ A node whose children have all closed becomes ready and is claimable. That is de
 
 ## Project
 
-Cheap to create and expected to be numerous and often short-lived. A project is exactly four things: an authorization scope, a namespace for node numbers, a rollup unit for cost, and a lifecycle unit. Keeping it to those four is what keeps it free. It also carries one annotation that is none of the four: the URL of the repository the project delivers to, stored for the orchestrators that work the graph so that two of them and a person agree on where the code lives. Skift never reads it — it neither clones nor checks that the host answers — and validates nothing beyond "an absolute URL, or empty".
+Cheap to create and expected to be numerous and often short-lived. A project is exactly four things: an authorization scope, a namespace for node numbers, a rollup unit for cost, and a lifecycle unit. Keeping it to those four is what keeps it free. It also carries two annotations that are none of the four. One is the [traits](#traits) that say what its namespaces of entries mean. The other is the URL of the repository the project delivers to, stored for the orchestrators that work the graph so that two of them and a person agree on where the code lives. Skift never reads it — it neither clones nor checks that the host answers — and validates nothing beyond "an absolute URL, or empty".
 
 A project is an authorization *scope*, not a unit that requires a grant. It inherits its policy from the organization, and diverges only when someone deliberately restricts it. If admission were required per project, the ritual removed from creation would reappear at the door.
 
@@ -77,6 +77,7 @@ A project is an authorization *scope*, not a unit that requires a grant. It inhe
 | `held_at`, `held_by`, `held_reason`, `hold_group` | Set while the project is parked. See [Hold](#hold) |
 | `priority` | Advisory. Skift never sorts by it |
 | `vcs_url` | Clone URL of the repository the project delivers to, or empty. An annotation for orchestrators; the service never reads it. The CLI's session-start hook matches it against a checkout's remotes to find the session's project Set at creation or by `UpdateProject` |
+| `traits` | What the project's namespaces of [entries](#entries) mean, and the shape each must take. See [Traits](#traits). Set by `UpdateProject`, a user's act |
 
 Creating a project requires no provisioning, no DDL, and no name adjudication.
 
@@ -421,6 +422,45 @@ A comment is content. An event is the record of a change to content, including t
 
 A reply is its own comment and is resolved on its own: resolving the comment it answers leaves it unresolved. A response that hands a node to whoever will work it carries a comments hint beside the inputs hint — how many of the node's comments are unresolved and when the newest of them was written — so the worker learns someone left a note without being handed every body.
 
+## Entries
+
+Structured data a consumer keeps on a node: a map from a namespace and a key to a JSON value. Votes on a report, a deadline on an initiative, and the record a system filed a node from are each entries in a namespace of their own. Skift stores and attributes them and never interprets them. See [ADR-019](adrs/019-entries-and-traits.md).
+
+| Field | Notes |
+|---|---|
+| `node_id` | The node it is on |
+| `namespace` | `<prefix>/<name>`, after Kubernetes annotation keys: a DNS subdomain, then a name of at most 63 characters. `stead.ing/votes` is Steading's. `skift.stead.ing` is reserved |
+| `key` | One to 256 bytes of UTF-8, no control characters. Its meaning is the namespace's |
+| `value` | Any JSON value but null, under a size cap |
+| `written_by`, `written_at` | The principal the transport resolved, and when |
+
+`set_entry` inserts an entry or replaces its value, and its actor becomes the writer. Setting the value already stored changes nothing and writes no event. `remove_entry` removes one, and the removal is an event, as an edge's is.
+
+**A vote is a key in a set, not a number.** Each voter sets its own key, so two voters never conflict, a voter voting twice writes nothing the second time, and the count is the number of keys, derived on every read. A node's summary and full views carry the count of entries per namespace; the entries themselves are paged by their own read.
+
+**An entry changes neither its node nor its readiness.** Writing one is not fenced and needs no lease, as an estimate needs none, and a held node takes them as it takes comments. `Ready` neither filters nor sorts by entries, search does not index them, and nothing rolls them up across nodes: a consumer that sums votes over duplicates or sorts by a deadline computes it.
+
+What an entry holds is its writer's obligation. Entries and their events are kept forever, so a voter key is opaque and never an email address.
+
+Who may write is policy: a user any entry; an agent a key that does not exist yet, on any node, and only the entries it wrote after that. See [Default policy](#default-policy).
+
+## Traits
+
+A project's declaration of what a namespace of entries means. A trait is optional, and an undeclared namespace accepts any value.
+
+| Field | Notes |
+|---|---|
+| `namespace` | Unique within the project |
+| `summary` | One line: what the namespace is for and when to use it |
+| `guide` | Markdown: how to use it. Optional |
+| `schema` | JSON Schema, draft 2020-12 unless it says otherwise. Optional |
+
+A trait with a schema checks every `set_entry` in its namespace on the project's nodes. The schema is applied to `{"key": <key>, "value": <value>}`, so one schema can constrain the keys a namespace allows and type each of them. A value that does not match is refused, naming the trait, the key and what failed. A schema that does not compile is refused when it is declared, and changing a trait never rechecks the entries already stored.
+
+Only a user sets traits, through `UpdateProject`, because a guide reaches agents as instructions. `skift project show` lists a project's traits, and the MCP server names each trait of the session's current project in its instructions.
+
+Traits are not a workflow. Flow control is holds, gates, and edges; a namespace holding a stage is a consumer's convention that skift neither sees nor enforces.
+
 ## Change stream
 
 Consumers of skift react to change: the notifier watches for gates, the retrieval service indexes new content, moderation inspects what enters the backlog, an auditor archives. They all want the same thing, so there is one stream.
@@ -457,6 +497,7 @@ The default Rego policy for an agent:
 - May not add edges out of its node without link permission on the target
 - Cross-project edges require write on the source and link permission on the target
 - May not dispose of a gate it filed. See [Gates](#gates)
+- May add an [entry](#entries) under a key that does not exist yet, on any node, with no lease; and may replace or remove only the entries it wrote
 - May not hold or release anything. Parking work is a user's call; an agent that thinks work should be parked says so in a comment. See [Hold](#hold)
 - Anything else is rejected; the agent files a gate node to ask
 
@@ -476,6 +517,7 @@ Fixed structural ceilings, distinct from adaptive rate limiting. These need no p
 | Lease TTL ceiling | An unbounded TTL defeats expiry |
 | Page size | Unbounded reads are a denial of service with extra steps |
 | Keep-set size in a focus sweep | One call should not rewrite an organization unboundedly |
+| Entry value size; trait count, guide and schema size per project | Storage, and an entry is not a blob store |
 
 Per-principal rate limiting is **not** here. Realistic limits cannot be chosen before observing real workloads, and the interceptor is the seam for adding them when they can.
 
