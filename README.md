@@ -46,6 +46,7 @@ To look something up:
 
 - [Domain model](docs/domain-model.md): nodes, edges, readiness, holds, leases, patches, events
 - [Agent skills and the MCP server](docs/agent-skills.md): installing the skills into an agent harness and registering the server
+- [Entries and traits](docs/traits.md): the data people and systems keep on a node, and what a project declares about it, with [examples](docs/traits-examples.md)
 - [CI](docs/ci.md): the workflows, the image, and dependency updates
 
 To understand why:
