@@ -187,23 +187,7 @@ func run(cfg config, w io.Writer) int {
 		say("model-change: %v", err)
 		return 1
 	}
-	baseCount := map[string]int{}
-	for _, u := range baseUnits {
-		baseCount[u.key]++
-	}
-	// A unit changed when its key occurs fewer times than at the base and it
-	// sits on a line the diff removed. Each one reported uses up one of the
-	// missing occurrences.
-	var changed []unit
-	for _, u := range baseUnits {
-		if !touches(removed[u.file], u) {
-			continue
-		}
-		if baseCount[u.key]-nowCount[u.key] > 0 {
-			baseCount[u.key]--
-			changed = append(changed, u)
-		}
-	}
+	changed := changedUnits(baseUnits, nowCount, removed)
 	if len(changed) == 0 {
 		return 0
 	}
@@ -276,6 +260,48 @@ func run(cfg config, w io.Writer) int {
 		say("TODO: say what this meant, why it changes, and which ADR decides it")
 	}
 	return 1
+}
+
+// changedUnits picks the units of the base that are removed or reworded. A
+// key is lost as many times as it occurs fewer times in the contract than at
+// the base; each loss is charged to a unit of that key on a line the diff
+// removed. A file that now holds the key fewer times is charged first, so
+// that a line of another file which kept it, but was edited for another
+// reason, does not take the blame.
+func changedUnits(baseUnits []unit, now counts, removed map[string]map[int]bool) []unit {
+	baseTotal := map[string]int{}
+	baseFile := map[string]int{}
+	for _, u := range baseUnits {
+		baseTotal[u.key]++
+		baseFile[u.file+"\x00"+u.key]++
+	}
+	lost := map[string]int{}
+	for k, n := range baseTotal {
+		lost[k] = n - now.total[k]
+	}
+	fileLost := map[string]int{}
+	for k, n := range baseFile {
+		fileLost[k] = n - now.byFile[k]
+	}
+	taken := make([]bool, len(baseUnits))
+	for pass := 0; pass < 2; pass++ {
+		for i, u := range baseUnits {
+			id := u.file + "\x00" + u.key
+			if taken[i] || lost[u.key] <= 0 || !touches(removed[u.file], u) || (pass == 0 && fileLost[id] <= 0) {
+				continue
+			}
+			taken[i] = true
+			lost[u.key]--
+			fileLost[id]--
+		}
+	}
+	var changed []unit
+	for i, u := range baseUnits {
+		if taken[i] {
+			changed = append(changed, u)
+		}
+	}
+	return changed
 }
 
 // touches reports whether any line of u is in lines.
@@ -387,14 +413,21 @@ func unitsAtBase(g gitRepo, base string) ([]unit, error) {
 	return units, nil
 }
 
+// counts is how often each key occurs in the contract, in all of it and in
+// each file (keyed by file, a NUL, and the key).
+type counts struct {
+	total  map[string]int
+	byFile map[string]int
+}
+
 // countNow counts each key across the units of the contract in the working
 // tree.
-func countNow(g gitRepo) (map[string]int, error) {
+func countNow(g gitRepo) (counts, error) {
 	out, err := g.git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate")
 	if err != nil {
-		return nil, err
+		return counts{}, err
 	}
-	counts := map[string]int{}
+	c := counts{map[string]int{}, map[string]int{}}
 	for _, f := range names(out) {
 		if !inSurface(f) {
 			continue
@@ -404,10 +437,11 @@ func countNow(g gitRepo) (map[string]int, error) {
 			continue // deleted in the working tree
 		}
 		for _, u := range parseUnits(f, string(content)) {
-			counts[u.key]++
+			c.total[u.key]++
+			c.byFile[f+"\x00"+u.key]++
 		}
 	}
-	return counts, nil
+	return c, nil
 }
 
 // normalise strips the comment marker a line starts with (//, --, #) and

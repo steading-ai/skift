@@ -106,6 +106,26 @@ var _ = Describe("An edit that the check once reported but only adds, moves or r
 	)
 })
 
+var _ = Describe("Two files that hold the same text", Label("unit"), func() {
+	It("names the file that lost the text, not one that kept it and was edited for another reason", func() {
+		s := sandbox{GinkgoT().TempDir()}.mustNew(map[string]string{
+			"docs/adrs/001-a.md": "| Focus | Sweeps the complement. |\n",
+			"docs/adrs/002-b.md": "### Focus\n",
+		})
+		s.mustWrite(map[string]string{
+			"docs/adrs/001-a.md": "| Focus | Sweeps what is outside the keep-set. |\n",
+			"docs/adrs/002-b.md": "### Holds\n",
+		})
+
+		code, out := s.check()
+
+		Expect(code).To(Equal(1))
+		Expect(out).To(ContainSubstring("docs/adrs/002-b.md:1: Focus"))
+		Expect(out).NotTo(ContainSubstring("001-a.md:1: Focus"))
+		Expect(out).To(ContainSubstring("001-a.md:1: Sweeps the complement."))
+	})
+})
+
 func sliceEntries(rows []escape) []TableEntry {
 	entries := make([]TableEntry, len(rows))
 	for i, r := range rows {
