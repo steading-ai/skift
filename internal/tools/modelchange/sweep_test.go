@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path"
@@ -295,6 +296,7 @@ var mustNot = []struct {
 	{"re-indent every line", reindent},
 	{"add new lines between existing ones", addLines},
 	{"add new sentences to existing lines", addSentences},
+	{"add a column to every table", addColumn},
 	{"move each file's content to another file of its kind", moveContent},
 	{"re-wrap comments at 30 columns", func(c contract) map[string]string { return rewrap(c, 30) }},
 	{"re-wrap comments at 200 columns", func(c contract) map[string]string { return rewrap(c, 200) }},
@@ -325,7 +327,7 @@ func singleLines(base contract) []job {
 	return jobs
 }
 
-var _ = Describe("The model change check swept over this tree's contract", Label("unit"), Ordered, func() {
+var _ = Describe("The model change check swept over this tree's contract", Label("unit"), Ordered, ContinueOnFailure, func() {
 	var (
 		base    contract
 		results map[string]outcome
@@ -350,6 +352,54 @@ var _ = Describe("The model change check swept over this tree's contract", Label
 			Expect(r.err).NotTo(HaveOccurred(), r.job.name)
 			results[r.job.name] = r
 		}
+	})
+
+	// The sweep only covers what the surface names, so a pattern dropped from
+	// the surface would shrink the sweep and pass it. These two say what the
+	// surface must hold without asking the surface.
+	Describe("the surface", func() {
+		It("holds every file the contract's documents and directories hold", func() {
+			root := repoRoot()
+			contractDirs := map[string]string{
+				"proto": ".proto", "docs/adrs": ".md", "policy": ".rego",
+				"internal/store/migrations": ".sql", "internal/store/queries": ".sql",
+			}
+			want := []string{"docs/domain-model.md", "docs/core-principles.md"}
+			for dir, ext := range contractDirs {
+				found := 0
+				Expect(filepath.WalkDir(filepath.Join(root, dir), func(p string, d fs.DirEntry, err error) error {
+					if err == nil && !d.IsDir() && strings.HasSuffix(p, ext) && !strings.HasSuffix(p, "_test.rego") {
+						rel, _ := filepath.Rel(root, p)
+						want = append(want, filepath.ToSlash(rel))
+						found++
+					}
+					return err
+				})).To(Succeed())
+				Expect(found).To(BeNumerically(">", 0), dir)
+			}
+			var outside []string
+			for _, p := range want {
+				if !inSurface(p) {
+					outside = append(outside, p)
+				}
+			}
+			Expect(outside).To(BeEmpty(), "contract files the surface leaves out")
+			Expect(inSurface("policy/skift_test.rego")).To(BeFalse(), "the policy's specs are not the contract")
+		})
+
+		It("is what hk.pkl's model-change step watches", func() {
+			b, err := os.ReadFile(filepath.Join(repoRoot(), "hk.pkl"))
+			Expect(err).NotTo(HaveOccurred())
+			step := regexp.MustCompile(`(?s)\["model-change"\]\s*\{\s*glob = List\(([^)]*)\)`).FindSubmatch(b)
+			Expect(step).NotTo(BeNil(), "no model-change step with a glob in hk.pkl")
+			var globs []string
+			for _, g := range regexp.MustCompile(`"([^"]+)"`).FindAllSubmatch(step[1], -1) {
+				if string(g[1]) != explanationDir+"/**" {
+					globs = append(globs, string(g[1]))
+				}
+			}
+			Expect(globs).To(ConsistOf(surface))
+		})
 	})
 
 	Describe("an edit to every eligible line at once", func() {
@@ -401,6 +451,20 @@ var _ = Describe("The model change check swept over this tree's contract", Label
 		Expect(wrong).To(BeEmpty(), "single-line edits not reported:\n%s", show(wrong))
 	})
 })
+
+// addColumn puts a new cell at the end of every table row, and a table's
+// cells are what the check compares, not its rows.
+func addColumn(c contract) map[string]string {
+	return c.edit(func(_, s string) string {
+		lines := strings.Split(s, "\n")
+		for i, l := range lines {
+			if t := strings.TrimRight(l, " \t"); strings.HasPrefix(strings.TrimSpace(t), "|") && strings.HasSuffix(t, "|") {
+				lines[i] = t + " Added |"
+			}
+		}
+		return strings.Join(lines, "\n")
+	})
+}
 
 func reindent(c contract) map[string]string {
 	return c.edit(func(_, s string) string {
