@@ -130,7 +130,8 @@ SELECT n.id, n.number, pr.slug, n.status,
        EXISTS (` + heldAncestors + `) AS held,
        EXISTS (` + heldProject + `) AS project_held,
        EXISTS (SELECT 1 FROM events ev
-               WHERE ev.org_id = $1 AND ev.node_id = n.id AND ev.principal_kind = 'user') AS human_touched
+               WHERE ev.org_id = $1 AND ev.node_id = n.id AND ev.principal_kind = 'user'
+                 AND ev.op <> 'expire_lease') AS human_touched
 FROM nodes n
 JOIN projects pr ON pr.org_id = $1 AND pr.id = n.project_id
 WHERE n.org_id = $1 AND n.id = ANY($2::text[])`

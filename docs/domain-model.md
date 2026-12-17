@@ -402,7 +402,7 @@ Immutable, append-only, time-partitioned. Every mutation writes one.
 | `before`, `after` | The change |
 | `occurred_at` | |
 
-Serves audit, agent context recovery, and the change notification stream. Whether a human principal has ever written to a node is derived from its events and exposed on the node.
+Serves audit, agent context recovery, and the change notification stream. Whether a human principal has ever written to a node is derived from its events and exposed on the node. An `expire_lease` event does not count: it names whoever's write released the lease, and filing a child under a node releases an expired lease on it without writing to it.
 
 ## Comment
 

@@ -41,7 +41,7 @@ A write without the lease now releases it as expired, and a released lease is ne
 
 ## What it covers
 
-Last in sync: the commit that made a patch release the expired lease it writes past, files `1e22accfed944e15590868493f7ba7177c584d90`
+Last in sync: the commit that stopped an expired lease counting toward `human_touched`, files `93f666867fd3ca79df690cc6a336396431ef5760`
 
 The second value is a digest of the files that the `covered` file beside `check.sh` lists, one path per line. `check.sh` and `hk.pkl` both read it. The script compares it, because a squash merge discards a branch's commits.
 
