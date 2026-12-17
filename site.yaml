@@ -212,6 +212,8 @@ docs:
       pages:
         - install: Install
         - agent-skills: Agent skills and MCP
+        - traits: Entries and traits
+        - traits-examples: Trait examples
         - deploying: Deploy from the rpm
         - verifying-a-release: Verify a release
     - title: Understanding skift

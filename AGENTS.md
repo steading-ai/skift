@@ -102,6 +102,7 @@ The `model-change` check sees text, not meaning. A change made only in Go that a
 - **What skift is and is not** — `docs/vision.md`, then `docs/core-principles.md`. The principles have teeth; violating one should feel wrong.
 - **The model you are implementing** — `docs/domain-model.md`. Nodes, edges, readiness, holds, leases, patches, events. This is the single most useful file in the repo.
 - **How the pieces fit** — `docs/architecture.md` for the request path, transports, and trust boundaries.
+- **Data people and systems keep on nodes** — `docs/traits.md` for entries and traits, `docs/traits-examples.md` for them in use.
 - **Why something is the way it is** — `docs/adrs/`. Check here before changing a decision.
 - **What is planned and deliberately deferred** — `docs/roadmap.md`.
 - **How to build it, run a development database and run the specs** — `docs/developing.md`.
