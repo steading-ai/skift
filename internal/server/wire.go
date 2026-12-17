@@ -464,7 +464,64 @@ func toProject(p domain.Project) *skiftv1.Project {
 		out.ArchivedAt = timestamppb.New(*p.ArchivedAt)
 	}
 	out.Hold = toHold(p.HeldAt, p.HeldBy, p.HeldReason, p.HoldGroup)
+	out.Traits, _ = toTraits(p, false)
 	return out
+}
+
+// toWholeProject is [toProject] with each trait's guide and schema, for
+// the reads that answer what a project declares.
+func toWholeProject(p domain.Project) (*skiftv1.Project, error) {
+	out := toProject(p)
+	var err error
+	out.Traits, err = toTraits(p, true)
+	return out, err
+}
+
+// toTraits renders a project's traits, whole or as namespace and summary.
+// A project row holds only traits the domain validated, so the summary
+// form, which every project response carries, drops what it cannot read
+// rather than failing the response it rides on.
+func toTraits(p domain.Project, whole bool) ([]*skiftv1.Trait, error) {
+	traits, err := domain.ProjectTraits(&p)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*skiftv1.Trait, 0, len(traits))
+	for _, t := range traits {
+		trait := &skiftv1.Trait{Namespace: t.Namespace, Summary: t.Summary}
+		if whole {
+			trait.Guide = t.Guide
+			if len(t.Schema) > 0 {
+				trait.Schema = &structpb.Value{}
+				if err := trait.Schema.UnmarshalJSON(t.Schema); err != nil {
+					return nil, fmt.Errorf("trait %s schema: %w", t.Namespace, err)
+				}
+			}
+		}
+		out = append(out, trait)
+	}
+	return out, nil
+}
+
+// fromTraits is the traits an update declares, or nil when it leaves them
+// alone.
+func fromTraits(in *skiftv1.Traits) (*[]domain.Trait, error) {
+	if in == nil {
+		return nil, nil
+	}
+	out := make([]domain.Trait, 0, len(in.GetTraits()))
+	for _, t := range in.GetTraits() {
+		trait := domain.Trait{Namespace: t.GetNamespace(), Summary: t.GetSummary(), Guide: t.GetGuide()}
+		if t.GetSchema() != nil {
+			schema, err := t.GetSchema().MarshalJSON()
+			if err != nil {
+				return nil, fmt.Errorf("%w: %s schema: %w", domain.ErrTraitInvalid, t.GetNamespace(), err)
+			}
+			trait.Schema = schema
+		}
+		out = append(out, trait)
+	}
+	return &out, nil
 }
 
 // toHold renders the hold a node or project carries, or nil when it

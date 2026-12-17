@@ -67,6 +67,12 @@ Reach for the `skift` CLI for shell pipelines, hooks, and a scripted `skift clai
 
 Three reads are easy to confuse. `ready` is what could be worked and claims nothing. `node_list` is everything else — what is open, what is done, what a label or a parent covers — and it never tells you what is ready, so triage and reporting go through it. `project_list` finds a slug when no current project is configured, or when you need to write a cross-project `slug#7`, and lists no work at all.
 
+## Entries and traits
+
+An entry is a JSON value on a node under a namespace and a key, such as a vote: `entry_set` with namespace `stead.ing/votes`, your session id as the key, and `true`. It needs no lease and changes nothing about readiness; skift stores it, attributes it, and never reads it. `show_node` carries a count per namespace, and `entry_list` the entries.
+
+A project may declare a **trait** for a namespace: what it is for, a guide, and a schema every entry must match. The instructions name the current project's traits; read the guide with `project_show` before writing in a namespace it declares. Vote on an existing node rather than filing a duplicate, and never put a person's email or name in a key.
+
 ## Traps
 
 - **When skift cannot be reached, diagnose it; don't hand it back.** A missing binary, a server that does not answer, or a tool error naming `skift doctor` all go the same way: run `skift doctor --output json`, tell the person what failed and its fix, and with their go-ahead apply the fix yourself. [references/commands.md](references/commands.md#when-skift-cannot-be-reached) has the details.

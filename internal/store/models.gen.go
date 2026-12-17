@@ -240,19 +240,20 @@ type PrincipalIdentity struct {
 }
 
 type Project struct {
-	ID          string     `db:"id"`
-	OrgID       string     `db:"org_id"`
-	Slug        string     `db:"slug"`
-	Title       string     `db:"title"`
-	Priority    string     `db:"priority"`
-	NodeCounter int64      `db:"node_counter"`
-	ArchivedAt  *time.Time `db:"archived_at"`
-	CreatedAt   time.Time  `db:"created_at"`
-	HeldAt      *time.Time `db:"held_at"`
-	HeldBy      *string    `db:"held_by"`
-	HeldReason  *string    `db:"held_reason"`
-	HoldGroup   *string    `db:"hold_group"`
-	VcsUrl      string     `db:"vcs_url"`
+	ID          string          `db:"id"`
+	OrgID       string          `db:"org_id"`
+	Slug        string          `db:"slug"`
+	Title       string          `db:"title"`
+	Priority    string          `db:"priority"`
+	NodeCounter int64           `db:"node_counter"`
+	ArchivedAt  *time.Time      `db:"archived_at"`
+	CreatedAt   time.Time       `db:"created_at"`
+	HeldAt      *time.Time      `db:"held_at"`
+	HeldBy      *string         `db:"held_by"`
+	HeldReason  *string         `db:"held_reason"`
+	HoldGroup   *string         `db:"hold_group"`
+	VcsUrl      string          `db:"vcs_url"`
+	Traits      json.RawMessage `db:"traits"`
 }
 
 type ProjectSlug struct {

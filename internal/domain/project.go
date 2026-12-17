@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -65,6 +66,9 @@ type UpdateProject struct {
 	Project string `json:"project"`
 	// VCSURL is the new clone URL, or empty to clear it.
 	VCSURL *string `json:"vcs_url,omitempty"`
+	// Traits replaces the project's traits whole; an empty list clears
+	// them.
+	Traits *[]Trait `json:"traits,omitempty"`
 }
 
 // ProjectListQuery is one page of an organization's projects.
@@ -163,6 +167,13 @@ func (g *Service) UpdateProject(ctx context.Context, orgID string, actor Actor, 
 			return nil, err
 		}
 	}
+	var traits json.RawMessage
+	if in.Traits != nil {
+		var err error
+		if traits, err = encodeTraits(ActiveLimits(), *in.Traits); err != nil {
+			return nil, err
+		}
+	}
 	hash, err := requestHash(struct {
 		Op string `json:"op"`
 		UpdateProject
@@ -176,12 +187,25 @@ func (g *Service) UpdateProject(ctx context.Context, orgID string, actor Actor, 
 		if err != nil {
 			return nil, err
 		}
-		if in.VCSURL == nil || *in.VCSURL == before.VcsUrl {
-			return before, nil
+		after, changed := *before, false
+		if in.VCSURL != nil && *in.VCSURL != before.VcsUrl {
+			if after, err = tx.SetProjectVCSURL(ctx, store.SetProjectVCSURLParams{OrgID: orgID, ID: before.ID, VcsUrl: *in.VCSURL}); err != nil {
+				return nil, fmt.Errorf("update project %s: %w", before.Slug, err)
+			}
+			changed = true
 		}
-		after, err := tx.SetProjectVCSURL(ctx, store.SetProjectVCSURLParams{OrgID: orgID, ID: before.ID, VcsUrl: *in.VCSURL})
-		if err != nil {
-			return nil, fmt.Errorf("update project %s: %w", before.Slug, err)
+		if traits != nil {
+			// No row means the project already declares these traits.
+			declared, err := tx.SetProjectTraits(ctx, store.SetProjectTraitsParams{OrgID: orgID, ID: before.ID, Traits: traits})
+			switch {
+			case err == nil:
+				after, changed = declared, true
+			case !errors.Is(err, store.ErrNoRows):
+				return nil, fmt.Errorf("update project %s: %w", before.Slug, err)
+			}
+		}
+		if !changed {
+			return before, nil
 		}
 		if err := projectEvent(ctx, tx, g.pol, orgID, actor, &in.RequestID, OpUpdateProject, nil, before, after); err != nil {
 			return nil, err

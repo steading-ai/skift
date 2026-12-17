@@ -49,6 +49,8 @@ var _ = Describe("Connect codes for domain errors", Label("unit"), func() {
 		Entry("a reserved namespace", domain.ErrEntryNamespaceReserved, connect.CodeInvalidArgument),
 		Entry("a malformed entry key", domain.ErrEntryKey, connect.CodeInvalidArgument),
 		Entry("an entry with no value", domain.ErrEntryValueRequired, connect.CodeInvalidArgument),
+		Entry("an entry its trait refuses", &domain.EntrySchemaError{Namespace: "stead.ing/votes", Key: "s1", Err: errors.New("const")}, connect.CodeInvalidArgument),
+		Entry("a trait declaration refused", domain.ErrTraitInvalid, connect.CodeInvalidArgument),
 		Entry("a missing actor", domain.ErrNoActor, connect.CodeUnauthenticated),
 		Entry("a cancelled request", context.Canceled, connect.CodeCanceled),
 		Entry("anything untyped", errors.New("disk on fire"), connect.CodeInternal),

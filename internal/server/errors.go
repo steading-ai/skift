@@ -53,6 +53,7 @@ func codeOf(err error) connect.Code {
 		parse    *domain.ParseError
 		cascade  *domain.CascadeTooLargeError
 		unready  *domain.NotClaimableError
+		schema   *domain.EntrySchemaError
 	)
 	switch {
 	case errors.Is(err, context.Canceled):
@@ -116,6 +117,8 @@ func codeOf(err error) connect.Code {
 
 	// The request itself is malformed.
 	case errors.As(err, &parse),
+		errors.As(err, &schema),
+		errors.Is(err, domain.ErrTraitInvalid),
 		errors.Is(err, domain.ErrCursorInvalid),
 		errors.Is(err, domain.ErrNoRequestID),
 		errors.Is(err, domain.ErrNoOperations),

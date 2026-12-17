@@ -905,6 +905,30 @@ var _ = Describe("skift mcp", Label("unit"), func() {
 			Expect(instructions).To(ContainSubstring("project_list"))
 			Expect(m.closeStdin()).To(Equal(0))
 		})
+
+		It("Scenario: The MCP server tells a session its project's traits", func() {
+			By(`given the current project declares "stead.ing/votes"`)
+			s.newProject("platform", "Platform").Traits = []*skiftv1.Trait{
+				{Namespace: "stead.ing/votes", Summary: "One vote per voter.", Guide: "A guide the instructions leave out."},
+			}
+
+			By("when an MCP session starts")
+			m := startMCP("--socket", socket, "--project", "platform")
+			instructions := m.initialize()["instructions"].(string)
+
+			By(`then its instructions name "stead.ing/votes" and its summary, and point at project_show for the rest`)
+			Expect(instructions).To(ContainSubstring("- stead.ing/votes: One vote per voter."))
+			Expect(instructions).To(ContainSubstring("project_show"))
+			Expect(instructions).NotTo(ContainSubstring("A guide the instructions leave out."))
+			Expect(m.closeStdin()).To(Equal(0))
+		})
+
+		It("leaves traits out of the instructions when the project declares none or cannot be read", func() {
+			s.newProject("platform", "Platform")
+			m := startMCP("--socket", socket, "--project", "platform", "--project", "missing")
+			Expect(m.initialize()["instructions"]).NotTo(ContainSubstring("Traits"))
+			Expect(m.closeStdin()).To(Equal(0))
+		})
 	})
 
 	Describe("the server starts, advertises its tools, and shuts down on EOF", func() {

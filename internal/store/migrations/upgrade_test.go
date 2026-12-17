@@ -233,6 +233,7 @@ func seedFor(v int64) func(context.Context, *pgxpool.Pool) {
 		20: seedSchema20,
 		28: seedSchema28,
 		30: seedSchema30,
+		31: seedSchema31,
 	}
 	var best int64
 	for at := range fixtures {
@@ -341,6 +342,20 @@ func seedSchema30(ctx context.Context, db *pgxpool.Pool) {
 		SELECT n.org_id, n.id, 'stead.ing/votes', 'voter', 'true', p.id
 		  FROM nodes n JOIN principals p ON p.org_id = n.org_id AND p.kind = 'agent'
 		 LIMIT 1`)
+	Expect(err).NotTo(HaveOccurred())
+}
+
+// seedSchema31 writes a row into every table of schema 31: schema 30's
+// rows, with a project that declares a trait.
+func seedSchema31(ctx context.Context, db *pgxpool.Pool) {
+	GinkgoHelper()
+	seedSchema30(ctx, db)
+
+	By("a project declaring a trait with a schema")
+	_, err := db.Exec(ctx, `
+		UPDATE projects
+		   SET traits = '[{"namespace": "stead.ing/votes", "summary": "One vote per voter.", "schema": {"properties": {"value": {"const": true}}}}]'
+		 WHERE id = (SELECT id FROM projects LIMIT 1)`)
 	Expect(err).NotTo(HaveOccurred())
 }
 

@@ -1,10 +1,18 @@
 package cli
 
 import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+
 	"github.com/spf13/cobra"
+	"go.yaml.in/yaml/v4"
 
 	skiftv1 "github.com/steading-ai/skift/gen/skift/v1"
 	"github.com/steading-ai/skift/internal/client"
+	"github.com/steading-ai/skift/internal/codec"
 )
 
 func (a *app) projectCommand() *cobra.Command {
@@ -48,7 +56,7 @@ func (a *app) projectCreate() *cobra.Command {
 }
 
 func (a *app) projectUpdate() *cobra.Command {
-	var vcsURL, requestID string
+	var vcsURL, traits, requestID string
 	cmd := &cobra.Command{
 		Use:   "update [project]",
 		Short: "Change what a project carries about itself (default: the current project)",
@@ -65,6 +73,11 @@ func (a *app) projectUpdate() *cobra.Command {
 			if cmd.Flags().Changed("vcs-url") {
 				req.VcsUrl = &vcsURL
 			}
+			if cmd.Flags().Changed("traits") {
+				if req.Traits, err = readTraits(cmd, traits); err != nil {
+					return err
+				}
+			}
 			c, err := a.connect()
 			if err != nil {
 				return err
@@ -76,8 +89,45 @@ func (a *app) projectUpdate() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&vcsURL, "vcs-url", "", "clone URL of the repository the project delivers to; empty clears it")
+	cmd.Flags().StringVar(&traits, "traits", "", "file of the project's traits, a JSON or YAML list, - for stdin; empty clears them")
 	requestIDFlag(cmd, &requestID)
 	return cmd
+}
+
+// readTraits reads a list of traits, as JSON or YAML, from the file at
+// path or from stdin for "-". An empty path is the empty list, which is
+// the one way to clear them: an empty file is refused, so a failed step
+// piping traits in cannot clear a project's by accident.
+func readTraits(cmd *cobra.Command, path string) (*skiftv1.Traits, error) {
+	var raw []byte
+	var err error
+	switch path {
+	case "":
+		return &skiftv1.Traits{}, nil
+	case "-":
+		raw, err = io.ReadAll(cmd.InOrStdin())
+	default:
+		raw, err = os.ReadFile(path)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read traits: %w", err)
+	}
+	var list []any
+	if err := yaml.Unmarshal(raw, &list); err != nil {
+		return nil, decodeUsage(fmt.Errorf("traits are a JSON or YAML list: %w", err))
+	}
+	if list == nil {
+		return nil, decodeUsage(errors.New("traits: the document is empty; --traits '' clears them, [] declares none"))
+	}
+	doc, err := json.Marshal(map[string]any{"traits": list})
+	if err != nil {
+		return nil, decodeUsage(fmt.Errorf("traits: %w", err))
+	}
+	out := &skiftv1.Traits{}
+	if err := codec.Unmarshal(doc, out); err != nil {
+		return nil, decodeUsage(err)
+	}
+	return out, nil
 }
 
 func (a *app) projectList() *cobra.Command {
