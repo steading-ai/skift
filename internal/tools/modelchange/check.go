@@ -581,6 +581,11 @@ func markdownUnits(file string, lines []string) []unit {
 	return units
 }
 
+// abbreviation matches a word that is initials with full stops, such as "e.g"
+// or "i.e", which does not end a sentence. A word that merely has a full stop
+// inside, such as "domain-model.md" or "1.2", does.
+var abbreviation = regexp.MustCompile(`^\pL(?:\.\pL)+$`)
+
 // sentenceSpans splits a paragraph after each full stop, question mark or
 // exclamation mark followed by a space, except after an abbreviation such as
 // "e.g.". It returns the byte range of each sentence.
@@ -601,7 +606,7 @@ func sentenceSpans(p string) [][2]int {
 	for _, m := range sentence.FindAllStringIndex(p, -1) {
 		head := strings.TrimRight(p[from:m[0]+1], " ")
 		word := head[strings.LastIndex(head, " ")+1:]
-		if strings.Contains(strings.TrimRight(word, ".!?"), ".") {
+		if abbreviation.MatchString(strings.TrimLeft(strings.TrimRight(word, ".!?"), "(\"'[")) {
 			continue
 		}
 		add(from, m[1])

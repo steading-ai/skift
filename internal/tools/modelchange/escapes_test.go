@@ -48,6 +48,25 @@ var escapes = []escape{
 	},
 }
 
+// harmless is an edit the check once reported although it only adds, moves
+// or re-wraps. Rows are shaped like escapes: base, then old replaced by new.
+var harmless = []escape{
+	{
+		name: "a sentence added after one that ends in a file name",
+		file: "docs/domain-model.md",
+		base: "Leases are described in docs/domain-model.md.\n",
+		old:  "domain-model.md.\n",
+		new:  "domain-model.md. They expire.\n",
+	},
+	{
+		name: "a sentence added after one that ends in a version number",
+		file: "docs/adrs/001-x.md",
+		base: "The first release is 1.2.\n",
+		old:  "is 1.2.\n",
+		new:  "is 1.2. A later one follows.\n",
+	},
+}
+
 var _ = Describe("An edit that once got past the check", Label("unit"), func() {
 	DescribeTable("is reported",
 		func(e escape) {
@@ -61,6 +80,22 @@ var _ = Describe("An edit that once got past the check", Label("unit"), func() {
 			Expect(out).To(MatchRegexp(regexp.QuoteMeta(e.file) + `:[0-9,-]+: ` + regexp.QuoteMeta(e.want)))
 		},
 		sliceEntries(escapes),
+	)
+})
+
+var _ = Describe("An edit that the check once reported but only adds, moves or re-wraps", Label("unit"), func() {
+	DescribeTable("is not reported",
+		func(e escape) {
+			Expect(strings.Count(e.base, e.old)).To(Equal(1), "old must occur once in the row's base")
+			s := sandbox{GinkgoT().TempDir()}.mustNew(map[string]string{e.file: e.base})
+			s.mustWrite(map[string]string{e.file: strings.Replace(e.base, e.old, e.new, 1)})
+
+			code, out := s.check()
+
+			Expect(code).To(Equal(0), out)
+			Expect(out).To(BeEmpty())
+		},
+		sliceEntries(harmless),
 	)
 })
 
