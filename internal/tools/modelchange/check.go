@@ -402,15 +402,51 @@ func unitsAtBase(g gitRepo, base string) ([]unit, error) {
 	}
 	files := slices.DeleteFunc(names(out), func(p string) bool { return !inSurface(p) })
 	sort.Strings(files)
+	contents, err := g.blobs(base, files)
+	if err != nil {
+		return nil, err
+	}
 	var units []unit
-	for _, f := range files {
-		content, err := g.git("show", base+":"+f)
-		if err != nil {
-			return nil, err
-		}
-		units = append(units, parseUnits(f, content)...)
+	for i, f := range files {
+		units = append(units, parseUnits(f, contents[i])...)
 	}
 	return units, nil
+}
+
+// blobs reads files at rev with one git process, in the order given, rather
+// than one process per file: the contract is a hundred files.
+func (r gitRepo) blobs(rev string, files []string) ([]string, error) {
+	var in strings.Builder
+	for _, f := range files {
+		in.WriteString(rev + ":" + f + "\n")
+	}
+	cmd := exec.Command("git", "-C", string(r), "cat-file", "--batch")
+	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0")
+	cmd.Stdin = strings.NewReader(in.String())
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("git cat-file --batch: %w: %s", err, strings.TrimSpace(stderr.String()))
+	}
+	out := stdout.Bytes()
+	contents := make([]string, len(files))
+	for i, f := range files {
+		nl := bytes.IndexByte(out, '\n')
+		if nl < 0 {
+			return nil, fmt.Errorf("git cat-file --batch: no answer for %s", f)
+		}
+		fields := strings.Fields(string(out[:nl]))
+		if len(fields) != 3 || fields[1] != "blob" {
+			return nil, fmt.Errorf("git cat-file --batch: cannot read %s at %s: %s", f, rev, out[:nl])
+		}
+		size, err := strconv.Atoi(fields[2])
+		if err != nil || nl+1+size > len(out) {
+			return nil, fmt.Errorf("git cat-file --batch: bad answer for %s: %s", f, out[:nl])
+		}
+		contents[i] = string(out[nl+1 : nl+1+size])
+		out = out[nl+1+size+1:]
+	}
+	return contents, nil
 }
 
 // counts is how often each key occurs in the contract, in all of it and in
