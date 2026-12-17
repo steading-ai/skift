@@ -125,15 +125,27 @@ type Usage struct {
 	Kind string `json:"kind"`
 }
 
+// Entry is an entry as policy sees it: where it is, and who wrote the
+// value it holds. Its value is the consumer's and never policy's input.
+type Entry struct {
+	NodeID    string `json:"node_id"`
+	Namespace string `json:"namespace"`
+	Key       string `json:"key"`
+	// WrittenBy is the principal that wrote the value it holds.
+	WrittenBy string `json:"written_by"`
+}
+
 // Resource is what an action applies to. One of Node and Edge is set;
 // Lease accompanies Node for lease actions, Comment accompanies Node for
-// comment actions, and Usage accompanies Node for usage actions.
+// comment actions, Usage accompanies Node for usage actions, and Entry
+// accompanies Node for entry actions.
 type Resource struct {
 	Node    *Node    `json:"node,omitempty"`
 	Edge    *Edge    `json:"edge,omitempty"`
 	Lease   *Lease   `json:"lease,omitempty"`
 	Comment *Comment `json:"comment,omitempty"`
 	Usage   *Usage   `json:"usage,omitempty"`
+	Entry   *Entry   `json:"entry,omitempty"`
 }
 
 // Input is one authorization question. Action is the operation name as

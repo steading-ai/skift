@@ -365,6 +365,57 @@ test_holder_does_not_record_usage_elsewhere if {
 	not authz.allow with input as usage_op(service, "report_usage", node7, usage("n7", "L7", "S", "actual"), null)
 }
 
+# Entries. An entry travels with the node it is on, which stands the same
+# before and after; the resource's entry is absent when the key holds
+# none, and the after's when the entry is removed.
+
+entry(node_id, written_by) := {
+	"node_id": node_id,
+	"namespace": "stead.ing/votes",
+	"key": "k",
+	"written_by": written_by,
+}
+
+add_entry(principal, n, writer, lease) := patch(principal, "set_entry", {"node": n}, {"node": n, "entry": entry(n.id, writer)}, lease)
+
+replace_entry(principal, n, prior, writer, lease) := patch(
+	principal,
+	"set_entry",
+	{"node": n, "entry": entry(n.id, prior)},
+	{"node": n, "entry": entry(n.id, writer)},
+	lease,
+)
+
+remove_entry(principal, n, prior, lease) := patch(principal, "remove_entry", {"node": n, "entry": entry(n.id, prior)}, null, lease)
+
+test_agent_adds_an_entry_anywhere_without_a_lease if {
+	authz.allow with input as add_entry(agent_a, node8, "A", null)
+	authz.allow with input as add_entry(agent_b, node7, "B", null)
+	authz.allow with input as add_entry(agent_a, node9, "A", lease_a)
+}
+
+test_agent_replaces_and_removes_its_own_entries if {
+	authz.allow with input as replace_entry(agent_a, node8, "A", "A", null)
+	authz.allow with input as remove_entry(agent_a, node8, "A", null)
+}
+
+test_agent_does_not_change_another_principals_entry if {
+	not authz.allow with input as replace_entry(agent_b, node8, "A", "B", null)
+	not authz.allow with input as remove_entry(agent_b, node8, "A", null)
+	not authz.allow with input as remove_entry(agent_a, node7, "U", lease_a)
+}
+
+test_user_writes_any_entry if {
+	authz.allow with input as add_entry(user, node8, "U", null)
+	authz.allow with input as replace_entry(user, node8, "A", "U", null)
+	authz.allow with input as remove_entry(user, node8, "A", null)
+}
+
+test_service_writes_no_entry if {
+	not authz.allow with input as add_entry(service, node8, "S", null)
+	not authz.allow with input as remove_entry(service, node8, "S", null)
+}
+
 search_op(principal, node) := {"principal": principal, "action": "search", "resource": {"node": node}}
 
 test_everyone_searches_the_organization if {
