@@ -715,6 +715,58 @@ var _ = Describe("skift commands", Label("unit"), func() {
 			Expect(r.decode()["project"]).To(HaveKey("archived_at"))
 		})
 
+		It("project update --traits, from YAML or JSON, cleared by an empty value, and project show", func() {
+			Expect(run(nil, "project", "create", "Platform", "--slug", "platform").code).To(Equal(0))
+			file := filepath.Join(GinkgoT().TempDir(), "traits.yaml")
+			Expect(os.WriteFile(file, []byte(`
+- namespace: stead.ing/votes
+  summary: One vote per voter.
+  guide: Vote with your session id as the key.
+  schema:
+    properties:
+      value: {const: true}
+- namespace: stead.ing/plan
+  summary: Deadlines and estimates.
+`), 0o600)).To(Succeed())
+
+			r := run(nil, "project", "update", "platform", "--traits", file)
+			Expect(r.code).To(Equal(0), r.stderr.String())
+			sent := last[*skiftv1.UpdateProjectRequest](s).GetTraits().GetTraits()
+			Expect(sent).To(HaveLen(2))
+			Expect(sent[0].GetSchema().AsInterface()).To(Equal(map[string]any{"properties": map[string]any{"value": map[string]any{"const": true}}}))
+			Expect(last[*skiftv1.UpdateProjectRequest](s).VcsUrl).To(BeNil(), "and the repository is left alone")
+
+			r = run(nil, "-o", "text", "project", "show", "platform")
+			Expect(r.code).To(Equal(0), r.stderr.String())
+			Expect(r.stdout.String()).To(ContainSubstring("trait stead.ing/votes  One vote per voter.\n"))
+			Expect(r.stdout.String()).To(ContainSubstring("trait stead.ing/plan  Deadlines and estimates.\n"))
+
+			r = run(strings.NewReader(`[{"namespace": "stead.ing/votes", "summary": "Votes."}]`), "project", "update", "platform", "--traits", "-")
+			Expect(r.code).To(Equal(0), r.stderr.String())
+			Expect(last[*skiftv1.UpdateProjectRequest](s).GetTraits().GetTraits()).To(HaveLen(1))
+
+			r = run(nil, "project", "update", "platform", "--traits", "")
+			Expect(r.code).To(Equal(0), r.stderr.String())
+			Expect(last[*skiftv1.UpdateProjectRequest](s).GetTraits()).NotTo(BeNil(), "an empty --traits is sent, to clear them")
+			Expect(last[*skiftv1.UpdateProjectRequest](s).GetTraits().GetTraits()).To(BeEmpty())
+
+			r = run(nil, "project", "update", "platform")
+			Expect(r.code).To(Equal(0), r.stderr.String())
+			Expect(last[*skiftv1.UpdateProjectRequest](s).GetTraits()).To(BeNil(), "a flag left alone leaves the traits alone")
+
+			r = run(strings.NewReader(""), "project", "update", "platform", "--traits", "-")
+			Expect(r.code).To(Equal(cli.ExitUsage), "an empty document is refused rather than clearing them")
+			Expect(r.stderrError().Message).To(ContainSubstring("--traits ''"))
+			r = run(strings.NewReader("[]"), "project", "update", "platform", "--traits", "-")
+			Expect(r.code).To(Equal(0), r.stderr.String())
+			Expect(last[*skiftv1.UpdateProjectRequest](s).GetTraits().GetTraits()).To(BeEmpty(), "an empty list is a declaration of none")
+
+			r = run(strings.NewReader(`{"namespace": "stead.ing/votes"}`), "project", "update", "platform", "--traits", "-")
+			Expect(r.code).To(Equal(cli.ExitUsage), "a document that is not a list is a usage error")
+			r = run(strings.NewReader(`[{"namespace": "stead.ing/votes", "title": "Votes."}]`), "project", "update", "platform", "--traits", "-")
+			Expect(r.code).To(Equal(cli.ExitUsage), "and so is a field no trait has")
+		})
+
 		It("create, link, node show, explain", func() {
 			r := run(nil, "-p", "platform", "create", "Spike", "--kind", "spike", "--priority", "p0", "-l", "infra", "--body", "-")
 			Expect(r.code).To(Equal(0), r.stderr.String())

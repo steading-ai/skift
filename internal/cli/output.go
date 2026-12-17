@@ -130,8 +130,10 @@ func (p printer) text(msg proto.Message) error {
 		writeProject(&b, m.GetProject())
 	case *skiftv1.GetProjectResponse:
 		writeProject(&b, m.GetProject())
+		writeTraits(&b, m.GetProject().GetTraits())
 	case *skiftv1.UpdateProjectResponse:
 		writeProject(&b, m.GetProject())
+		writeTraits(&b, m.GetProject().GetTraits())
 	case *skiftv1.ArchiveProjectResponse:
 		writeProject(&b, m.GetProject())
 	case *skiftv1.HoldProjectResponse:
@@ -238,6 +240,14 @@ func writeProject(b *strings.Builder, p *skiftv1.Project) {
 		fmt.Fprintf(b, "  (held: %s)", h.GetReason())
 	}
 	b.WriteByte('\n')
+}
+
+// writeTraits renders each trait as its namespace and summary; the guide
+// and schema are in the JSON form.
+func writeTraits(b *strings.Builder, traits []*skiftv1.Trait) {
+	for _, t := range traits {
+		fmt.Fprintf(b, "trait %s  %s\n", t.GetNamespace(), t.GetSummary())
+	}
 }
 
 func writeLease(b *strings.Builder, l *skiftv1.Lease) {

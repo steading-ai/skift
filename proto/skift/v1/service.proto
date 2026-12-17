@@ -872,6 +872,16 @@ message UpdateProjectRequest {
   // New clone URL of the repository the project delivers to: an absolute
   // URL, or the empty string to clear it.
   optional string vcs_url = 3;
+  // The project's traits, replacing those it declares; an empty list
+  // clears them. Unset leaves them alone.
+  Traits traits = 4;
+}
+
+// Traits is a project's whole list of traits, so that an update can tell
+// an empty list from none.
+message Traits {
+  // The traits.
+  repeated Trait traits = 1;
 }
 
 // UpdateProjectResponse is the project as it now stands.
