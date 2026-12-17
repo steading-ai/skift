@@ -6,7 +6,7 @@ A TLA+ model of the order in which skift's writers take locks: every order in wh
 
 Run it with `formal/check.sh locks`, or `formal/check.sh --drift locks` for the digest alone. [The guide to the formal models](../README.md) has the layout, and what to do when the covered code changes.
 
-Last in sync: the change that made `complete_node` refuse a blocked node (#240), which reads the blockers after the fence and takes no new lock, files `c606dd980930a02fb8768cfad30dccc8eead2088`
+Last in sync: the change that added `set_entry` and `remove_entry`, which lock entry rows before any lease, see [Left out](#left-out), files `e7e5246c35144705f125efc5e4d5c33fd7e4be3e`
 
 ## What it checks
 
@@ -73,6 +73,7 @@ Two nodes, whose leases a claim creates, and no clock. `code` and `sorted-writes
 ## Left out
 
 - **Other rows a writer locks.** The idempotency key, which only a retry of the same request waits for, the project's node number counter, the claim cursor, a blob an artifact is attached to, and a comment. None is taken after a lease row, so none changes `NoLeaseDeadlock`, but a blob or a cursor can add deadlocks of their own to `NoDeadlock`.
+- **Entries.** `setEntry` and `removeEntry` in `domain/entry.go` lock the row of each entry they write, in the order the patch names them, and lock no node. They run before the patch writes any lease, so no transaction waits for an entry while it holds a lease row, and `NoLeaseDeadlock` is unaffected. Two patches that set the same two entries in opposite orders deadlock each other, as two patches that write the same two nodes do: replayed through `Apply`, PostgreSQL ends one with `deadlock detected`. The model does not have these rows, so `NoDeadlock` says nothing about them.
 - **The projects lock.** `lockProjects` in `domain/project.go` takes an advisory lock (`skift:projects`) first in project creation, to serialize slug allocation. Project creation locks no node and no lease, so it takes no part in a cycle through one, and the file is covered so that a change to it is read against this model.
 - **`FOR KEY SHARE` against `FOR UPDATE`.** A comment, an edge or an event that references a node waits for `ClaimNext`'s `FOR UPDATE`, and no other lock. `ClaimNext` waits for no node, and the lease row it can wait for is held only by a writer at the end of its transaction, so the wait ends. That is read from the code and not checked. The change of `LockNode` from `FOR UPDATE` to `FOR NO KEY UPDATE` in #201 is checked by `internal/domain/lock_order_test.go` alone.
 - **The statement timeout and `deadlock_timeout`.** A long wait that ends in a timeout is not a deadlock.
