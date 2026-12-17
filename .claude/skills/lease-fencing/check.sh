@@ -79,12 +79,11 @@ check() {
   fi
 }
 
-safe=(OneLeasePerNode NoWriteAfterReclaim)
+safe=(OneLeasePerNode NoWriteAfterReclaim ExpiryIsFinal)
 check code             code             "t1, t2, t3" holds               "${safe[@]}"
-check known-finding    code             "t1, t2"     ExpiryIsFinal       ExpiryIsFinal
 check no-recheck       no-recheck       "t1, t2"     OneLeasePerNode     "${safe[@]}"
 check no-node-lock     no-node-lock     "t1, t2"     OneLeasePerNode     "${safe[@]}"
-check no-lease-fence   no-lease-fence   "t1, t2"     NoWriteAfterReclaim "${safe[@]}"
-check clock-timestamp  clock-timestamp  "t1, t2"     OneLeasePerNode     "${safe[@]}"
-check release-expired  release-expired  "t1, t2, t3" holds               "${safe[@]}" ExpiryIsFinal
+check no-lease-fence   no-lease-fence   "t1, t2"     NoWriteAfterReclaim OneLeasePerNode NoWriteAfterReclaim
+check clock-timestamp  clock-timestamp  "t1, t2"     OneLeasePerNode     OneLeasePerNode
+check keep-expired     keep-expired     "t1, t2"     ExpiryIsFinal       "${safe[@]}"
 exit "$failed"

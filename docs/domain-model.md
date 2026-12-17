@@ -205,6 +205,8 @@ The contract between skift and whatever executes work.
 
 Without this, checking only the holder principal is not enough: an orchestrator whose lease expired and was reclaimed shares a principal across both attempts, so a late `Complete` from the abandoned attempt would succeed against work someone else now owns. The failure is silent and produces a wrong result, which is why the token exists from the first migration rather than later.
 
+The server judges a lease by the time the transaction began, so a holder's write that began before the expiry still passes while the lease is unreleased. Whoever acts on the expiry therefore releases the lease: a claim, the reaper, or a patch without that lease, which releases it as `expired` in the same transaction. A released lease never passes again.
+
 TTL is requested by the client and bounded by the server, because an unbounded TTL defeats expiry entirely.
 
 Any write to the node by the holder renews the lease. `Heartbeat` renews explicitly. A systemd timer expires stale leases; expiry is an event and the node returns to the ready set. A node accumulates many leases over its life, one per attempt. Every attempt shares the node's context id, so a retry or a re-dispatch after review feedback resumes the prior session rather than starting over. A fresh slate is a new node.
@@ -255,7 +257,7 @@ A transaction that holds a lease's row never then waits for a node's row. Each w
 
 | Writer | Order |
 |---|---|
-| Patch | Locks each existing node it writes as it fences it, then writes the node, its events and usage. Its lease is written last: the release a `complete_node` asked for, or else the renewal. A patch that carries a lease but writes only other nodes renews the lease without locking its node |
+| Patch | Locks each existing node it writes as it fences it, then writes the node, its events and usage. Leases are written last: first any expired lease on a node it wrote is released, and the patch is rejected if the holder renewed that lease meanwhile. Then its own: the release a `complete_node` asked for, or else the renewal. A patch that carries a lease but writes only other nodes renews the lease without locking its node |
 | `ClaimNext` | Locks the node it selects with `SKIP LOCKED`, expires a stale lease on it, then creates the new lease |
 | `Claim` | Locks the node it names, waiting for it, then does as `ClaimNext` does. It holds no lease while it waits |
 | Heartbeat and release | Read the lease to find its node, lock the node, then read the lease again, since a patch that held the node may have renewed or released it meanwhile, and write it |

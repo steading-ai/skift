@@ -516,7 +516,10 @@ var _ = Describe("Lock order", Label(testsupport.DBLabel), func() {
 				Expect(reapErr).NotTo(HaveOccurred())
 				Expect(reaped).To(HaveLen(1))
 				Expect(reaped[0].Expired).To(ConsistOf(HaveField("ID", free.ID)))
-				Expect(g.getLease(ctx, busy.ID).ReleasedAt).To(BeNil(), "left for the next run")
+				Expect(g.getLease(ctx, busy.ID).ReleaseReason).To(HaveValue(Equal(domain.ReleaseExpired)))
+				Expect(g.expireEvents(ctx, contested)).To(Equal(1))
+				Expect(ops(g.eventsFor(ctx, "retitle"))).To(ContainElement(domain.OpExpireLease),
+					"the reaper left the lease, and the owner's write released it")
 			},
 		})
 	})

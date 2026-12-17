@@ -88,14 +88,14 @@ FenceChecked(t) ==
        IF live \subseteq {tx[t].id}
        THEN /\ IF tx[t].op = "bare"
                THEN tx' = [tx EXCEPT
-                      ![t].pc = IF Variant = "release-expired" THEN "release" ELSE "commit",
+                      ![t].pc = IF Variant = "keep-expired" THEN "commit" ELSE "release",
                       ![t].dead = Unreleased]
                ELSE Goto(t, "settle")
             /\ UNCHANGED <<now, lease, nodeLock, rowLock, ghosts>>
        ELSE RollBack(t)
 
-(* Only in the release-expired variant: the write releases the lease it found
-   expired, or is refused if the lease was renewed since. *)
+(* A write without the lease releases the lease it found expired, or is
+   refused if the lease was renewed since. *)
 ExpiredLeaseReleased(t) ==
     /\ tx[t].pc = "release"
     /\ LET due == {i \in tx[t].dead : Expired(i, SqlNow(t))} IN
