@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -81,6 +82,9 @@ func (p printer) text(msg proto.Message) error {
 		for _, e := range m.GetEdges() {
 			fmt.Fprintf(&b, "edge %s -%s-> %s\n", e.GetFrom(), codec.EnumName(e.GetKind()), e.GetTo())
 		}
+		for _, c := range m.GetNode().GetEntryCounts() {
+			fmt.Fprintf(&b, "entries %s: %d\n", c.GetNamespace(), c.GetEntries())
+		}
 		if l := m.GetLease(); l != nil {
 			writeLease(&b, l)
 		}
@@ -139,6 +143,11 @@ func (p printer) text(msg proto.Message) error {
 		fmt.Fprintf(&b, "focus %s: %d held, %d released\n", m.GetGroup(), m.GetHeldCount(), m.GetReleasedCount())
 	case *skiftv1.ClearFocusResponse:
 		fmt.Fprintf(&b, "focus cleared: %d released\n", m.GetReleasedCount())
+	case *skiftv1.ListEntriesResponse:
+		if err := writeEntries(&b, m.GetEntries()); err != nil {
+			return err
+		}
+		writePageToken(&b, m.GetNextPageToken())
 	case *skiftv1.SearchResponse:
 		for _, h := range m.GetHits() {
 			writeNodes(&b, []*skiftv1.Node{h.GetNode()})
@@ -157,6 +166,19 @@ func (p printer) text(msg proto.Message) error {
 	}
 	_, err := io.WriteString(p.w, b.String())
 	return err
+}
+
+// writeEntries renders one line per entry: its namespace, key and value
+// as compact JSON.
+func writeEntries(b *strings.Builder, entries []*skiftv1.Entry) error {
+	for _, e := range entries {
+		value, err := json.Marshal(e.GetValue().AsInterface())
+		if err != nil {
+			return fmt.Errorf("encode entry %s %q: %w", e.GetNamespace(), e.GetKey(), err)
+		}
+		fmt.Fprintf(b, "%s %s %s\n", e.GetNamespace(), e.GetKey(), value)
+	}
+	return nil
 }
 
 func writeReadyHolds(b *strings.Builder, m *skiftv1.ReadyResponse) {

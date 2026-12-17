@@ -25,6 +25,7 @@ package skift.v1;
 
 import "skift/v1/skift.proto";
 import "google/protobuf/duration.proto";
+import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/steading-ai/skift/gen/skift/v1;skiftv1";
@@ -46,6 +47,10 @@ service GraphService {
   rpc GetInputs(GetInputsRequest) returns (GetInputsResponse);
   // ListNodes pages through the nodes of one project, filtered.
   rpc ListNodes(ListNodesRequest) returns (ListNodesResponse);
+  // ListEntries pages through the entries on one node, in namespace and
+  // key order, optionally of one namespace. A node's views carry only a
+  // count per namespace, since a node may hold thousands of votes.
+  rpc ListEntries(ListEntriesRequest) returns (ListEntriesResponse);
   // Explain says why a node is not ready, as structured reasons. A node
   // with no reasons is ready.
   rpc Explain(ExplainRequest) returns (ExplainResponse);
@@ -140,8 +145,8 @@ enum View {
   // ready, and claimed flags.
   VIEW_REFS = 1;
   // VIEW_SUMMARY is VIEW_REFS plus what choosing work needs: id,
-  // project_id, title, kind, priority, assignee_kind, assignee, labels, and
-  // human_touched. Never the body.
+  // project_id, title, kind, priority, assignee_kind, assignee, labels,
+  // human_touched, and entry_counts. Never the body.
   VIEW_SUMMARY = 2;
   // VIEW_FULL is every field, the body included.
   VIEW_FULL = 3;
@@ -225,6 +230,10 @@ message PatchOp {
     HoldNodeOp hold_node = 13;
     // Release a node's hold.
     UnholdNodeOp unhold_node = 14;
+    // Set the value of an entry on a node.
+    SetEntryOp set_entry = 15;
+    // Remove an entry from a node. Removal is an event.
+    RemoveEntryOp remove_entry = 16;
   }
 }
 
@@ -443,6 +452,35 @@ message UnholdNodeOp {
   string reason = 2;
 }
 
+// SetEntryOp sets the value under a namespace and key on a node. It adds
+// the entry or replaces it, and records the actor as its writer. Setting
+// the value already stored changes nothing and writes no event, whoever
+// sends it, so a vote cast twice counts once. An entry changes neither the
+// node nor its readiness, so the operation needs no lease. Who may replace
+// an entry another principal wrote is policy's: by default a user may and
+// an agent may not.
+message SetEntryOp {
+  // Node reference of the node.
+  string node = 1;
+  // The namespace, such as stead.ing/votes.
+  string namespace = 2;
+  // The key.
+  string key = 3;
+  // Any JSON value but null.
+  google.protobuf.Value value = 4;
+}
+
+// RemoveEntryOp removes the entry under a namespace and key from a node.
+// Removing one that does not exist is refused, naming it.
+message RemoveEntryOp {
+  // Node reference of the node.
+  string node = 1;
+  // The namespace.
+  string namespace = 2;
+  // The key.
+  string key = 3;
+}
+
 // GetNodeRequest names one node.
 message GetNodeRequest {
   // The project a bare "#7" reference resolves in, by slug, org/slug, or
@@ -598,6 +636,31 @@ message ListNodesRequest {
 message ListNodesResponse {
   // The nodes.
   repeated Node nodes = 1;
+  // Token for the next page. Empty when this is the last.
+  string next_page_token = 2;
+}
+
+// ListEntriesRequest pages through the entries on one node.
+message ListEntriesRequest {
+  // The project a bare "#7" reference resolves in, by slug, org/slug, or
+  // id. Optional when the node reference carries its own project.
+  string project = 1;
+  // Node reference.
+  string node = 2;
+  // Only entries in this namespace. Empty means every namespace.
+  string namespace = 3;
+  // Maximum entries to return. The server bounds it.
+  int32 page_size = 4;
+  // The next_page_token of the previous response. Empty for the first
+  // page.
+  string page_token = 5;
+}
+
+// ListEntriesResponse is one page of a node's entries, in namespace and
+// key order.
+message ListEntriesResponse {
+  // The entries.
+  repeated Entry entries = 1;
   // Token for the next page. Empty when this is the last.
   string next_page_token = 2;
 }

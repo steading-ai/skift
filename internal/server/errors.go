@@ -73,6 +73,7 @@ func codeOf(err error) connect.Code {
 		errors.Is(err, domain.ErrNodeNotFound),
 		errors.Is(err, domain.ErrProjectNotFound),
 		errors.Is(err, domain.ErrCommentNotFound),
+		errors.Is(err, domain.ErrEntryNotFound),
 		errors.Is(err, domain.ErrBlobNotFound),
 		errors.Is(err, domain.ErrPrincipalNotFound):
 		return connect.CodeNotFound
@@ -99,8 +100,9 @@ func codeOf(err error) connect.Code {
 		errors.Is(err, domain.ErrBlobElsewhere):
 		return connect.CodeFailedPrecondition
 
-	// Lost every attempt to a concurrent claimant; the caller retries.
-	case errors.Is(err, domain.ErrClaimContended):
+	// Lost to a concurrent writer; the caller retries.
+	case errors.Is(err, domain.ErrClaimContended),
+		errors.Is(err, domain.ErrEntryContended):
 		return connect.CodeAborted
 
 	// The request id was already used for a different request.
@@ -138,7 +140,11 @@ func codeOf(err error) connect.Code {
 		errors.Is(err, domain.ErrNegativeTokens),
 		errors.Is(err, domain.ErrNoTokens),
 		errors.Is(err, domain.ErrBasisRequired),
-		errors.Is(err, domain.ErrUsageNeedsLease):
+		errors.Is(err, domain.ErrUsageNeedsLease),
+		errors.Is(err, domain.ErrEntryNamespace),
+		errors.Is(err, domain.ErrEntryNamespaceReserved),
+		errors.Is(err, domain.ErrEntryKey),
+		errors.Is(err, domain.ErrEntryValueRequired):
 		return connect.CodeInvalidArgument
 
 	// The transport attributed nothing; the interceptor should have

@@ -886,6 +886,84 @@ var _ = Describe("skift commands", Label("unit"), func() {
 		})
 	})
 
+	Describe("skift entry", func() {
+		BeforeEach(func() { s.newNode("Target") })
+
+		It("sets an entry with one set_entry op carrying the value as JSON, and no lease", func() {
+			r := run(nil, "entry", "set", "platform#1", "stead.ing/plan", "deadline", `{"due": "2027-03-01", "firm": true}`)
+			Expect(r.code).To(Equal(0), r.stderr.String())
+			Expect(r.decode()).To(HaveKeyWithValue("event_count", BeEquivalentTo(1)))
+
+			sent := last[*skiftv1.ApplyPatchRequest](s)
+			Expect(sent.GetProject()).To(Equal("platform"))
+			Expect(sent.GetLeaseId()).To(BeEmpty())
+			Expect(sent.GetView()).To(Equal(skiftv1.View_VIEW_REFS))
+			Expect(sent.GetOps()).To(HaveLen(1))
+			op := sent.GetOps()[0].GetSetEntry()
+			Expect(op.GetNode()).To(Equal("platform#1"))
+			Expect(op.GetNamespace()).To(Equal("stead.ing/plan"))
+			Expect(op.GetKey()).To(Equal("deadline"))
+			Expect(op.GetValue().AsInterface()).To(Equal(map[string]any{"due": "2027-03-01", "firm": true}))
+
+			By("and it is the same operation the hand-written patch sends")
+			r = run(strings.NewReader(`{"project": "platform", "ops": [{"set_entry": {"node": "platform#1", "namespace": "stead.ing/plan", "key": "deadline", "value": {"due": "2027-03-01", "firm": true}}}]}`), "patch", "apply", "-")
+			Expect(r.code).To(Equal(0), r.stderr.String())
+			Expect(proto.Equal(op, last[*skiftv1.ApplyPatchRequest](s).GetOps()[0].GetSetEntry())).To(BeTrue())
+
+			By("and - reads the value from stdin")
+			r = run(strings.NewReader("true\n"), "entry", "set", "platform#1", "stead.ing/votes", "s1", "-")
+			Expect(r.code).To(Equal(0), r.stderr.String())
+			Expect(last[*skiftv1.ApplyPatchRequest](s).GetOps()[0].GetSetEntry().GetValue().GetBoolValue()).To(BeTrue())
+		})
+
+		It("refuses a value that is not JSON before any round trip, saying how to quote a word", func() {
+			r := run(nil, "entry", "set", "platform#1", "stead.ing/plan", "status", "shipped")
+			Expect(r.code).To(Equal(cli.ExitUsage))
+			Expect(r.stderrError().Message).To(ContainSubstring(`'"shipped"'`))
+			Expect(s.requests).To(BeEmpty())
+		})
+
+		It("removes an entry with one remove_entry op", func() {
+			r := run(nil, "entry", "remove", "platform#1", "stead.ing/votes", "s1")
+			Expect(r.code).To(Equal(0), r.stderr.String())
+			op := last[*skiftv1.ApplyPatchRequest](s).GetOps()[0].GetRemoveEntry()
+			Expect(op.GetNode()).To(Equal("platform#1"))
+			Expect(op.GetNamespace()).To(Equal("stead.ing/votes"))
+			Expect(op.GetKey()).To(Equal("s1"))
+		})
+
+		It("lists one namespace's entries, a line each as text", func() {
+			for _, args := range [][]string{
+				{"stead.ing/votes", "s1", "true"},
+				{"stead.ing/plan", "deadline", `"2027-03-01"`},
+				{"stead.ing/plan", "estimate", `{"days": 3}`},
+			} {
+				r := run(nil, append([]string{"entry", "set", "platform#1"}, args...)...)
+				Expect(r.code).To(Equal(0), r.stderr.String())
+			}
+
+			r := run(nil, "entry", "list", "platform#1", "--namespace", "stead.ing/plan", "--page-size", "10", "--output", "text")
+			Expect(r.code).To(Equal(0), r.stderr.String())
+			sent := last[*skiftv1.ListEntriesRequest](s)
+			Expect(sent.GetNode()).To(Equal("platform#1"))
+			Expect(sent.GetNamespace()).To(Equal("stead.ing/plan"))
+			Expect(sent.GetPageSize()).To(BeEquivalentTo(10))
+			Expect(r.stdout.String()).To(Equal("stead.ing/plan deadline \"2027-03-01\"\nstead.ing/plan estimate {\"days\":3}\n"))
+		})
+
+		It("refuses a malformed reference before any round trip", func() {
+			for _, args := range [][]string{
+				{"entry", "set", "seven", "stead.ing/votes", "s1", "true"},
+				{"entry", "remove", "seven", "stead.ing/votes", "s1"},
+				{"entry", "list", "seven"},
+			} {
+				r := run(nil, append([]string{"-p", "platform"}, args...)...)
+				Expect(r.code).To(Equal(cli.ExitUsage), strings.Join(args, " "))
+			}
+			Expect(s.requests).To(BeEmpty())
+		})
+	})
+
 	Describe("skift node show", func() {
 		It("shows the estimate and the usage rollup beside the node", func() {
 			s.newNode("Target")
@@ -910,6 +988,19 @@ var _ = Describe("skift commands", Label("unit"), func() {
 				ContainSubstring("2000 in, 400 out"),
 				ContainSubstring("expected claude-opus-5"),
 			))
+		})
+
+		It("shows how many entries the node holds in each namespace", func() {
+			n := s.newNode("Target")
+			n.EntryCounts = []*skiftv1.EntryCount{{Namespace: "stead.ing/votes", Entries: 3}}
+
+			r := run(nil, "node", "show", "platform#1")
+			Expect(r.code).To(Equal(0), r.stderr.String())
+			Expect(r.decode()["node"]).To(HaveKeyWithValue("entry_counts", ConsistOf(map[string]any{"namespace": "stead.ing/votes", "entries": "3"})))
+
+			r = run(nil, "node", "show", "platform#1", "--output", "text")
+			Expect(r.code).To(Equal(0), r.stderr.String())
+			Expect(r.stdout.String()).To(ContainSubstring("entries stead.ing/votes: 3\n"))
 		})
 	})
 

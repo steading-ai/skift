@@ -24,6 +24,7 @@ type (
 	CommentRevision = store.CommentRevision
 	Principal       = store.Principal
 	Usage           = store.Usage
+	Entry           = store.Entry
 	// StoredResult is a result row: what completing a node wrote.
 	StoredResult = store.Result
 )
