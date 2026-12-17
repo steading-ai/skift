@@ -97,7 +97,7 @@ local linters = new Mapping<String, Step> {
             effect = "read"
         }
     }
-    // A change may not remove or reword a line of the data model's contract
+    // A change may not remove, reword or extend a line of the data model's contract
     // (the proto, the domain model and core principles, the ADRs, the policy,
     // the migrations and queries) until a model-changes/<slug>.md in the
     // same change quotes the line and says why. It compares the working tree

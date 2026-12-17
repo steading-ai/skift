@@ -7,12 +7,15 @@
 // The contract is the proto, the domain model and core principles, the ADRs,
 // the authorization policy, and the migrations and queries (see surface in
 // check.go). The check compares the working tree, uncommitted edits
-// included, with the merge base of HEAD and origin/main. A line, or in
-// Markdown a sentence or table cell, that occurs fewer times across the
-// whole contract than it did at the merge base, and that came from a line
-// the diff removed, must be quoted in a model-changes/<slug>.md file that
-// the change adds or modifies, with prose after the quote saying why.
-// Moving, re-indenting and re-wrapping text is not a change.
+// included, with the merge base of HEAD and origin/main. It splits every
+// contract file into units: a line of code, a sentence of a run of comment
+// lines (a wrapped sentence is one unit), and in Markdown a sentence or table
+// cell. A unit is removed or reworded when its exact text occurs fewer times
+// across the whole contract than at the merge base and it sat on a line the
+// diff removed, so extending a line, which changes it, counts.
+// Each must be quoted in a model-changes/<slug>.md file that the change
+// adds or modifies, with prose after the quote saying why. Moving,
+// re-indenting, re-wrapping and adding text is not a change.
 //
 // It exits 0 when nothing is left unexplained, and 1 when something is, or
 // when the merge base cannot be found in a repository that has a remote. A

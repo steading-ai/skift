@@ -83,17 +83,63 @@ type config struct {
 	base string
 }
 
-// unit is one piece of the contract a change may have removed: a line, or in
-// Markdown a sentence or table cell, at a line of a file at the base.
+// unit is one piece of the contract a change may have removed: a code line,
+// a sentence of a run of comment lines, or in Markdown a sentence or table
+// cell. It sits on lines first to last of a file.
 type unit struct {
-	file string
-	line int
+	file        string
+	first, last int
 	// text is what is shown; key is its normalised form, which units are
 	// compared and explained by.
 	text, key string
 }
 
-func (u unit) String() string { return fmt.Sprintf("%s:%d: %s", u.file, u.line, u.text) }
+// lines names where the unit sits: "5", or "5-7" for a wrapped sentence.
+func (u unit) lines() string {
+	if u.first == u.last {
+		return strconv.Itoa(u.first)
+	}
+	return fmt.Sprintf("%d-%d", u.first, u.last)
+}
+
+// group is the units of one file that share a key, which print once.
+type group struct {
+	file, text, key string
+	units           []unit
+}
+
+func (g group) String() string {
+	labels := make([]string, len(g.units))
+	for i, u := range g.units {
+		labels[i] = u.lines()
+	}
+	return fmt.Sprintf("%s:%s: %s", g.file, strings.Join(labels, ","), g.text)
+}
+
+// collapse groups units by file and key, in the order each group first
+// appears.
+func collapse(units []unit) []group {
+	var groups []group
+	at := map[string]int{}
+	for _, u := range units {
+		id := u.file + "\x00" + u.key
+		i, ok := at[id]
+		if !ok {
+			i = len(groups)
+			at[id] = i
+			groups = append(groups, group{file: u.file, text: u.text, key: u.key})
+		}
+		groups[i].units = append(groups[i].units, u)
+	}
+	return groups
+}
+
+func lineWord(n int) string {
+	if n == 1 {
+		return "1 line"
+	}
+	return fmt.Sprintf("%d lines", n)
+}
 
 // run checks cfg.root and writes what it finds to w. It returns the exit
 // code: 0 when every removed or reworded unit is explained, 1 when one is
@@ -123,7 +169,7 @@ func run(cfg config, w io.Writer) int {
 	}
 	base := strings.TrimSpace(out)
 
-	removed, err := removedUnits(g, base)
+	removed, err := removedLinesByFile(g, base)
 	if err != nil {
 		say("model-change: %v", err)
 		return 1
@@ -131,19 +177,28 @@ func run(cfg config, w io.Writer) int {
 	if len(removed) == 0 {
 		return 0
 	}
-
-	baseCount, err := countAtBase(g, base, removed)
+	baseUnits, err := unitsAtBase(g, base)
 	if err != nil {
 		say("model-change: %v", err)
 		return 1
 	}
-	nowCount, err := countNow(g, removed)
+	nowCount, err := countNow(g)
 	if err != nil {
 		say("model-change: %v", err)
 		return 1
 	}
+	baseCount := map[string]int{}
+	for _, u := range baseUnits {
+		baseCount[u.key]++
+	}
+	// A unit changed when its key occurs fewer times than at the base and it
+	// sits on a line the diff removed. Each one reported uses up one of the
+	// missing occurrences.
 	var changed []unit
-	for _, u := range removed {
+	for _, u := range baseUnits {
+		if !touches(removed[u.file], u) {
+			continue
+		}
 		if baseCount[u.key]-nowCount[u.key] > 0 {
 			baseCount[u.key]--
 			changed = append(changed, u)
@@ -158,31 +213,37 @@ func run(cfg config, w io.Writer) int {
 		say("model-change: %v", err)
 		return 1
 	}
-	var unexplained []unit
-	var explained []string
+	var unexplained, explainedUnits []unit
+	by := map[string]string{}
 	for _, u := range changed {
-		if by := explainedBy(blocks, u); by != "" {
-			explained = append(explained, fmt.Sprintf("  %s (%s)", u, by))
+		if f := explainedBy(blocks, u); f != "" {
+			explainedUnits = append(explainedUnits, u)
+			by[u.file+"\x00"+u.key] = f
 		} else {
 			unexplained = append(unexplained, u)
 		}
 	}
+	var explained []string
+	for _, gr := range collapse(explainedUnits) {
+		explained = append(explained, fmt.Sprintf("  %s (%s)", gr, by[gr.file+"\x00"+gr.key]))
+	}
 	if len(unexplained) == 0 {
-		say("model-change: %d removed or reworded lines of the contract, each explained:", len(explained))
+		say("model-change: %s of the contract removed or reworded, each explained:", lineWord(len(explainedUnits)))
 		for _, l := range explained {
 			say("%s", l)
 		}
 		return 0
 	}
 
-	say("model-change: %d removed or reworded lines of the contract have no explanation:", len(unexplained))
+	say("model-change: %s of the contract removed or reworded, with no explanation:", lineWord(len(unexplained)))
+	groups := collapse(unexplained)
 	blame := map[string]map[int]blameLine{}
-	for _, u := range unexplained {
-		say("  %s", u)
-		if blame[u.file] == nil {
-			blame[u.file] = blameFile(g, base, u.file)
+	for _, gr := range groups {
+		say("  %s", gr)
+		if blame[gr.file] == nil {
+			blame[gr.file] = blameFile(g, base, gr.file)
 		}
-		if b, ok := blame[u.file][u.line]; ok {
+		for _, b := range commitsOf(blame[gr.file], gr.units) {
 			say("    last changed by %s in %s on %s: %s", b.author, b.sha, b.date, b.subject)
 		}
 	}
@@ -193,16 +254,38 @@ func run(cfg config, w io.Writer) int {
 		}
 	}
 	say("")
-	say("Add a model-changes/<slug>.md that quotes each line and says why it changes. This is a block to paste, then fill in:")
-	say("")
-	say("```")
-	for _, u := range unexplained {
-		say("%s", u.text)
+	say("Add a model-changes/<slug>.md that quotes each line and says why it changes. This is a block per file to paste, then fill in:")
+	var files []string
+	quotes := map[string][]string{}
+	for _, gr := range groups {
+		if _, ok := quotes[gr.file]; !ok {
+			files = append(files, gr.file)
+		}
+		quotes[gr.file] = append(quotes[gr.file], gr.text)
 	}
-	say("```")
-	say("")
-	say("TODO: say what this meant, why it changes, and which ADR decides it")
+	for _, f := range files {
+		say("")
+		say("### %s", f)
+		say("")
+		say("```")
+		for _, q := range quotes[f] {
+			say("%s", q)
+		}
+		say("```")
+		say("")
+		say("TODO: say what this meant, why it changes, and which ADR decides it")
+	}
 	return 1
+}
+
+// touches reports whether any line of u is in lines.
+func touches(lines map[int]bool, u unit) bool {
+	for n := u.first; n <= u.last; n++ {
+		if lines[n] {
+			return true
+		}
+	}
+	return false
 }
 
 // gitRepo runs git in a repository.
@@ -237,51 +320,28 @@ func names(out string) []string {
 	return list
 }
 
-// surfaceAtBase lists the contract files in the tree of base.
-func surfaceAtBase(g gitRepo, base string) ([]string, error) {
-	out, err := g.git("ls-tree", "-r", "-z", "--name-only", base)
-	if err != nil {
-		return nil, err
-	}
-	return slices.DeleteFunc(names(out), func(p string) bool { return !inSurface(p) }), nil
-}
-
-// removedUnits lists the units on the lines of the contract the working tree
-// removes or changes relative to base, in file and line order.
-func removedUnits(g gitRepo, base string) ([]unit, error) {
+// removedLinesByFile lists, for each contract file the working tree changes
+// relative to base, the lines of the base it removes or changes.
+func removedLinesByFile(g gitRepo, base string) (map[string]map[int]bool, error) {
 	out, err := g.git("diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", base)
 	if err != nil {
 		return nil, err
 	}
-	var files []string
+	removed := map[string]map[int]bool{}
 	for _, f := range names(out) {
-		if inSurface(f) {
-			files = append(files, f)
+		if !inSurface(f) {
+			continue
 		}
-	}
-	sort.Strings(files)
-	var units []unit
-	for _, f := range files {
 		patch, err := g.git("diff", "--unified=0", "--no-color", "--no-renames", "--no-ext-diff", base, "--", f)
 		if err != nil {
 			return nil, err
 		}
-		content, err := g.git("show", base+":"+f)
-		if err != nil {
-			continue // not at the base: the change adds it
-		}
-		lines := strings.Split(content, "\n")
+		removed[f] = map[int]bool{}
 		for _, n := range removedLines(patch) {
-			if n < 1 || n > len(lines) {
-				continue
-			}
-			for _, u := range unitsOf(f, lines[n-1]) {
-				u.file, u.line = f, n
-				units = append(units, u)
-			}
+			removed[f][n] = true
 		}
 	}
-	return units, nil
+	return removed, nil
 }
 
 var hunk = regexp.MustCompile(`^@@ -(\d+)(?:,(\d+))? \+`)
@@ -307,31 +367,34 @@ func removedLines(patch string) []int {
 	return lines
 }
 
-// countAtBase counts, across the contract at base, each key of units.
-func countAtBase(g gitRepo, base string, units []unit) (map[string]int, error) {
-	files, err := surfaceAtBase(g, base)
+// unitsAtBase lists the units of every contract file at base, in file and
+// line order.
+func unitsAtBase(g gitRepo, base string) ([]unit, error) {
+	out, err := g.git("ls-tree", "-r", "-z", "--name-only", base)
 	if err != nil {
 		return nil, err
 	}
-	counts := newCounts(units)
+	files := slices.DeleteFunc(names(out), func(p string) bool { return !inSurface(p) })
+	sort.Strings(files)
+	var units []unit
 	for _, f := range files {
 		content, err := g.git("show", base+":"+f)
 		if err != nil {
 			return nil, err
 		}
-		counts.add(flatten(content))
+		units = append(units, parseUnits(f, content)...)
 	}
-	return counts.n, nil
+	return units, nil
 }
 
-// countNow counts, across the contract in the working tree, each key of
-// units.
-func countNow(g gitRepo, units []unit) (map[string]int, error) {
+// countNow counts each key across the units of the contract in the working
+// tree.
+func countNow(g gitRepo) (map[string]int, error) {
 	out, err := g.git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate")
 	if err != nil {
 		return nil, err
 	}
-	counts := newCounts(units)
+	counts := map[string]int{}
 	for _, f := range names(out) {
 		if !inSurface(f) {
 			continue
@@ -340,43 +403,11 @@ func countNow(g gitRepo, units []unit) (map[string]int, error) {
 		if err != nil {
 			continue // deleted in the working tree
 		}
-		counts.add(flatten(string(content)))
-	}
-	return counts.n, nil
-}
-
-type counter struct {
-	keys []string
-	n    map[string]int
-}
-
-func newCounts(units []unit) *counter {
-	c := &counter{n: map[string]int{}}
-	for _, u := range units {
-		if _, ok := c.n[u.key]; !ok {
-			c.n[u.key] = 0
-			c.keys = append(c.keys, u.key)
+		for _, u := range parseUnits(f, string(content)) {
+			counts[u.key]++
 		}
 	}
-	return c
-}
-
-func (c *counter) add(flat string) {
-	for _, k := range c.keys {
-		c.n[k] += occurrences(flat, k)
-	}
-}
-
-// flatten is a file's lines, normalised and joined with spaces, so that text
-// wrapped differently still contains the same units.
-func flatten(content string) string {
-	var parts []string
-	for _, l := range strings.Split(content, "\n") {
-		if n := normalise(l); n != "" {
-			parts = append(parts, n)
-		}
-	}
-	return strings.Join(parts, " ")
+	return counts, nil
 }
 
 // normalise strips the comment markers a line starts with (//, --, #) and
@@ -406,16 +437,16 @@ func hasContent(s string) bool {
 	return strings.IndexFunc(s, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) >= 0
 }
 
-// occurrences counts the non-overlapping places needle occurs in hay, not
-// counting one that starts or ends inside a word.
-func occurrences(hay, needle string) int {
+// containsWords reports whether needle occurs in hay without starting or
+// ending inside a word.
+func containsWords(hay, needle string) bool {
 	first, _ := utf8.DecodeRuneInString(needle)
 	last, _ := utf8.DecodeLastRuneInString(needle)
-	n, from := 0, 0
+	from := 0
 	for {
 		i := strings.Index(hay[from:], needle)
 		if i < 0 {
-			return n
+			return false
 		}
 		start, end := from+i, from+i+len(needle)
 		ok := true
@@ -428,11 +459,9 @@ func occurrences(hay, needle string) int {
 			ok = !isWord(r)
 		}
 		if ok {
-			n++
-			from = end
-		} else {
-			from = start + 1
+			return true
 		}
+		from = start + 1
 	}
 }
 
@@ -441,40 +470,133 @@ var (
 	sentence   = regexp.MustCompile(`[.!?]["')\]]*\s+`)
 )
 
-// unitsOf is the units of one line of file: the normalised line, or for
-// Markdown, where a paragraph is one line, each of its sentences and each
-// cell of a table row.
-func unitsOf(file, line string) []unit {
-	n := normalise(line)
-	if !hasContent(n) {
-		return nil
-	}
-	if !strings.HasSuffix(file, ".md") {
-		return []unit{{text: strings.TrimSpace(line), key: n}}
-	}
-	n = listMarker.ReplaceAllString(n, "")
-	var pieces []string
-	if strings.HasPrefix(n, "|") {
-		pieces = strings.Split(strings.Trim(n, "|"), "|")
-	} else {
-		pieces = []string{n}
+// parseUnits splits a whole file into units. In Markdown a paragraph is one
+// line, and its units are its sentences and the cells of a table row. In
+// anything else a line of code is a unit, and a run of whole-line comments
+// (//, --, #) is joined, so a sentence that wraps is one unit; a comment line
+// with nothing to read ends the paragraph. Text with no letter or digit is
+// no unit.
+func parseUnits(file, content string) []unit {
+	lines := strings.Split(content, "\n")
+	if strings.HasSuffix(file, ".md") {
+		return markdownUnits(file, lines)
 	}
 	var units []unit
-	for _, p := range pieces {
-		for _, s := range sentences(strings.TrimSpace(p)) {
-			if hasContent(s) {
-				units = append(units, unit{text: s, key: s})
+	var para []commentLine
+	flush := func() {
+		units = append(units, commentUnits(file, para)...)
+		para = nil
+	}
+	for i, l := range lines {
+		t := strings.TrimSpace(l)
+		n := normalise(t)
+		switch {
+		case isComment(t) && hasContent(n):
+			para = append(para, commentLine{i + 1, t, n})
+		case isComment(t):
+			flush()
+		default:
+			flush()
+			if hasContent(n) {
+				units = append(units, unit{file: file, first: i + 1, last: i + 1, text: t, key: n})
+			}
+		}
+	}
+	flush()
+	return units
+}
+
+func isComment(t string) bool {
+	return strings.HasPrefix(t, "//") || strings.HasPrefix(t, "--") || strings.HasPrefix(t, "#")
+}
+
+// commentLine is a whole-line comment: its line number, as written, and
+// without its markers.
+type commentLine struct {
+	line      int
+	raw, text string
+}
+
+// commentUnits splits a paragraph of comment lines into its sentences. A
+// sentence that is the whole of one line shows as that line, markers
+// included.
+func commentUnits(file string, para []commentLine) []unit {
+	if len(para) == 0 {
+		return nil
+	}
+	parts := make([]string, len(para))
+	starts := make([]int, len(para))
+	at := 0
+	for i, c := range para {
+		parts[i], starts[i] = c.text, at
+		at += len(c.text) + 1
+	}
+	joined := strings.Join(parts, " ")
+	lineAt := func(off int) int {
+		i := 0
+		for i+1 < len(starts) && starts[i+1] <= off {
+			i++
+		}
+		return i
+	}
+	var units []unit
+	for _, sp := range sentenceSpans(joined) {
+		s := joined[sp[0]:sp[1]]
+		if !hasContent(s) {
+			continue
+		}
+		f, l := lineAt(sp[0]), lineAt(sp[1]-1)
+		text := s
+		if f == l && s == para[f].text {
+			text = para[f].raw
+		}
+		units = append(units, unit{file: file, first: para[f].line, last: para[l].line, text: text, key: s})
+	}
+	return units
+}
+
+func markdownUnits(file string, lines []string) []unit {
+	var units []unit
+	for i, line := range lines {
+		n := normalise(line)
+		if !hasContent(n) {
+			continue
+		}
+		n = listMarker.ReplaceAllString(n, "")
+		var pieces []string
+		if strings.HasPrefix(n, "|") {
+			pieces = strings.Split(strings.Trim(n, "|"), "|")
+		} else {
+			pieces = []string{n}
+		}
+		for _, p := range pieces {
+			p = strings.TrimSpace(p)
+			for _, sp := range sentenceSpans(p) {
+				if s := p[sp[0]:sp[1]]; hasContent(s) {
+					units = append(units, unit{file: file, first: i + 1, last: i + 1, text: s, key: s})
+				}
 			}
 		}
 	}
 	return units
 }
 
-// sentences splits a paragraph after each full stop, question mark or
+// sentenceSpans splits a paragraph after each full stop, question mark or
 // exclamation mark followed by a space, except after an abbreviation such as
-// "e.g.".
-func sentences(p string) []string {
-	var out []string
+// "e.g.". It returns the byte range of each sentence.
+func sentenceSpans(p string) [][2]int {
+	var out [][2]int
+	add := func(a, b int) {
+		for a < b && p[a] == ' ' {
+			a++
+		}
+		for b > a && p[b-1] == ' ' {
+			b--
+		}
+		if a < b {
+			out = append(out, [2]int{a, b})
+		}
+	}
 	from := 0
 	for _, m := range sentence.FindAllStringIndex(p, -1) {
 		head := strings.TrimRight(p[from:m[0]+1], " ")
@@ -482,19 +604,18 @@ func sentences(p string) []string {
 		if strings.Contains(strings.TrimRight(word, ".!?"), ".") {
 			continue
 		}
-		out = append(out, strings.TrimSpace(p[from:m[1]]))
+		add(from, m[1])
 		from = m[1]
 	}
-	if rest := strings.TrimSpace(p[from:]); rest != "" {
-		out = append(out, rest)
-	}
+	add(from, len(p))
 	return out
 }
 
 // block is one fenced quote in an explanation, and the prose after it.
 type block struct {
 	file  string
-	quote string
+	quote string          // its lines normalised and joined with spaces
+	keys  map[string]bool // the keys of the units parsed from it
 	prose string
 }
 
@@ -534,12 +655,16 @@ var heading = regexp.MustCompile(`^#{1,6}(\s|$)`)
 // prose up to the next fence. Headings are not prose.
 func parseBlocks(file, content string) []block {
 	var blocks []block
-	var quote, prose []string
+	var quote, raw, prose []string
 	fence := ""
 	open := false
 	flush := func() {
 		if open {
-			blocks = append(blocks, block{file, strings.Join(quote, " "), strings.Join(prose, "\n")})
+			keys := map[string]bool{}
+			for _, u := range parseUnits("fence", strings.Join(raw, "\n")) {
+				keys[u.key] = true
+			}
+			blocks = append(blocks, block{file, strings.Join(quote, " "), keys, strings.Join(prose, "\n")})
 		}
 	}
 	for _, l := range strings.Split(content, "\n") {
@@ -556,13 +681,14 @@ func parseBlocks(file, content string) []block {
 				fence = ""
 				continue
 			}
+			raw = append(raw, t)
 			if n := normalise(t); n != "" {
 				quote = append(quote, n)
 			}
 		case marker != "":
 			flush()
 			fence, open = marker, true
-			quote, prose = nil, nil
+			quote, raw, prose = nil, nil, nil
 		case t != "" && !heading.MatchString(t):
 			prose = append(prose, t)
 		}
@@ -575,7 +701,7 @@ func parseBlocks(file, content string) []block {
 // text, followed by prose that is not a TODO. It returns "" when none does.
 func explainedBy(blocks []block, u unit) string {
 	for _, b := range blocks {
-		if occurrences(b.quote, u.key) > 0 && hasContent(b.prose) && !strings.Contains(b.prose, "TODO") {
+		if (b.keys[u.key] || containsWords(b.quote, u.key)) && hasContent(b.prose) && !strings.Contains(b.prose, "TODO") {
 			return b.file
 		}
 	}
@@ -616,4 +742,20 @@ func blameFile(g gitRepo, base, file string) map[int]blameLine {
 		}
 	}
 	return lines
+}
+
+// commitsOf lists who last changed the lines of units, each distinct commit
+// once, in line order.
+func commitsOf(blame map[int]blameLine, units []unit) []blameLine {
+	var out []blameLine
+	seen := map[string]bool{}
+	for _, u := range units {
+		for n := u.first; n <= u.last; n++ {
+			if b, ok := blame[n]; ok && !seen[b.sha] {
+				seen[b.sha] = true
+				out = append(out, b)
+			}
+		}
+	}
+	return out
 }

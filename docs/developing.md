@@ -113,9 +113,9 @@ The step still maps each raise to a release and fails a raise no release carries
 
 ## Explain a change to the contract
 
-The contract is the proto, `docs/domain-model.md`, `docs/core-principles.md`, `docs/adrs/`, the Rego under `policy/` other than its specs, and the migrations and queries under `internal/store/`. The `model-change` step in `make lint` compares them, as the working tree has them, with the merge base of `HEAD` and `origin/main`. A line that occurs fewer times than it did there, and that a diff removed, is a removed or reworded line. In Markdown that is a sentence or a table cell, not the paragraph. Moving, re-indenting and re-wrapping text is not a change, and adding is not one either. Its code is in `internal/tools/modelchange`.
+The contract is the proto, `docs/domain-model.md`, `docs/core-principles.md`, `docs/adrs/`, the Rego under `policy/` other than its specs, and the migrations and queries under `internal/store/`. The `model-change` step in `make lint` compares them, as the working tree has them, with the merge base of `HEAD` and `origin/main`. The step splits every contract file into units: a line of code, a sentence of a run of comment lines (a sentence that wraps is one unit), and in Markdown a sentence or a table cell, not the paragraph. A unit is removed or reworded when its exact text occurs fewer times across the contract than at the merge base, and it sat on a line the diff removed. Extending a line, such as adding `OR true` to a condition, rewords it. Moving, re-indenting and re-wrapping text is not a change, and adding is not one either, a new sentence in an existing comment included. Its code is in `internal/tools/modelchange`.
 
-For each such line the step prints where it was, who last changed it, and in which commit, then a block to paste. Put the block in `model-changes/<slug>.md`: a fenced quote of the lines, then prose saying what they meant, why that changes, and which ADR decides it.
+For each such line the step prints where it was (identical lines of one file print once, with every line number), who last changed it and in which commits, then a block to paste for each file: a fence with its lines and a `TODO`. Put the blocks in `model-changes/<slug>.md` and replace each `TODO` with prose saying what the lines meant, why that changes, and which ADR decides it.
 
 ````markdown
 ```proto
@@ -125,7 +125,7 @@ For each such line the step prints where it was, who last changed it, and in whi
 The orchestrator is a principal of its own kind, so this line no longer covers it. The ADR that decides it is named here.
 ````
 
-One fence may quote many lines that share a reason. A line is explained when a fence quotes its text, with comment markers and spacing ignored, and prose that is not a heading and has no `TODO` follows that fence. Only files under `model-changes/` that your change adds or modifies count, so an older explanation never covers a new change. The step fails, rather than skips, when a repository with a remote has no `origin/main` to compare with; run `git fetch origin main`. A copy of the tree with no commit or no remote has nothing to compare with, and passes.
+One fence may quote many lines that share a reason. A line is explained when a fence quotes it, with comment markers, spacing and wrapping ignored, and prose that is not a heading and has no `TODO` follows that fence. Only files under `model-changes/` that your change adds or modifies count, so an older explanation never covers a new change. The step fails, rather than skips, when a repository with a remote has no `origin/main` to compare with; run `git fetch origin main`. A copy of the tree with no commit or no remote has nothing to compare with, and passes.
 
 ## Run the mutation tests
 
