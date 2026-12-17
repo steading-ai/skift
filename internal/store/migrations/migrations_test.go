@@ -123,6 +123,23 @@ var _ = Describe("Organizations, projects, principals, identities", Label(testsu
 		})
 	})
 
+	Describe("entries hold one JSON value per node, namespace and key", func() {
+		It("refuses a second value under one key, an empty namespace or key, and a null value", func(ctx SpecContext) {
+			db := pg.Database(ctx)
+			f := newFixture(ctx, db)
+			insert := func(namespace, key, value string) error {
+				_, err := db.Exec(ctx, `INSERT INTO entries (org_id, node_id, namespace, key, value, written_by) VALUES ($1, $2, $3, $4, $5, $6)`,
+					f.org, f.node, namespace, key, value, f.agent)
+				return err
+			}
+			Expect(insert("stead.ing/votes", "a", "true")).To(Succeed())
+			Expect(insert("stead.ing/votes", "a", "false")).To(MatchError(ContainSubstring("entries_pkey")))
+			Expect(insert("", "b", "true")).To(MatchError(ContainSubstring("entries_namespace_nonempty")))
+			Expect(insert("stead.ing/votes", "", "true")).To(MatchError(ContainSubstring("entries_key_nonempty")))
+			Expect(insert("stead.ing/votes", "c", "null")).To(MatchError(ContainSubstring("entries_value_not_null")))
+		})
+	})
+
 	Describe("node_counter is a column, never a PostgreSQL sequence", func() {
 		It("is an ordinary bigint column starting at 1", func(ctx SpecContext) {
 			db := pg.Database(ctx)
