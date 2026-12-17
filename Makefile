@@ -176,17 +176,14 @@ lint:
 	hk check --all $(HK_FLAGS) 2>&1
 
 # Generated code is committed, so a consumer needs no proto or SQL toolchain.
-# Proto output and the descriptor set internal/protodoc reads are
-# regenerated into a scratch directory and compared against the tree; sqlc
-# compares its own output in place. Either lagging its source fails the
-# build. Specs living beside generated packages are hand-written and
+# Proto output is regenerated into a scratch directory and compared against
+# the tree; sqlc compares its own output in place. Either lagging its source
+# fails the build. Specs living beside generated packages are hand-written and
 # excluded from the comparison.
 check-generated:
 	@tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
 	  buf generate -o "$$tmp" && \
-	  buf build --as-file-descriptor-set -o "$$tmp/descriptors.binpb" && \
-	  if ! diff -r --exclude='*_test.go' "$$tmp/gen" gen || \
-	     ! cmp -s "$$tmp/descriptors.binpb" internal/protodoc/descriptors.binpb; then \
+	  if ! diff -r --exclude='*_test.go' "$$tmp/gen" gen; then \
 	    echo "lint: generated code is stale relative to proto/; run make generate"; \
 	    exit 1; \
 	  fi
@@ -200,7 +197,6 @@ check-generated:
 generate:
 	go generate ./...
 	buf generate
-	buf build --as-file-descriptor-set -o internal/protodoc/descriptors.binpb
 	sqlc generate
 
 clean:

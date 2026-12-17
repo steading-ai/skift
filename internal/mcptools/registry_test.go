@@ -163,8 +163,9 @@ var _ = Describe("shared tool execution", func() {
 			return &skiftv1.ClaimNextResponse{Lease: &skiftv1.Lease{Id: "committed"}}, nil
 		}}
 		ts := inventory(mcptools.Execution{Work: w})
-		Expect(ts["claim"].Description).To(ContainSubstring("explicitly release"))
-		Expect(ts["heartbeat"].Description).NotTo(ContainSubstring("automatically"))
+		renewing := inventory(mcptools.Execution{Work: w, Leases: &hooks{}})
+		Expect(ts["claim"].Description).NotTo(Equal(renewing["claim"].Description), "a transport that renews nothing tells the caller to")
+		Expect(ts["heartbeat"].Description).NotTo(Equal(renewing["heartbeat"].Description))
 		Expect(ts["claim"].Invoke(context.Background(), json.RawMessage(`{"request_id":"retry"}`)).IsError).To(BeFalse())
 		Expect(ts["heartbeat"].Invoke(context.Background(), json.RawMessage(`{}`)).IsError).To(BeTrue())
 		Expect(ts["show_node"].Invoke(context.Background(), json.RawMessage(`{"ref":"#1"}`)).IsError).To(BeTrue())

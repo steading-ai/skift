@@ -8,7 +8,6 @@ import (
 
 	skiftv1 "github.com/steading-ai/skift/gen/skift/v1"
 	"github.com/steading-ai/skift/internal/codec"
-	"github.com/steading-ai/skift/internal/protodoc"
 )
 
 // The JSON Schema for a patch's operations, derived from the PatchOp
@@ -16,7 +15,10 @@ import (
 // the shape of every operation, its fields, and the values its enums
 // accept, and none of that can drift from the contract because none of it
 // is stated twice: the schema is built at startup by walking the same
-// descriptor the server decodes against.
+// descriptor the server decodes against. It carries no prose: the proto's
+// comments document the contract for the people who change it, and a
+// field's name and type are what a model calling apply_patch needs, in
+// every context window that loads skift.
 
 // targetFields are the fields by which an operation names what it acts on.
 // An operation carrying any of them requires them; an operation carrying
@@ -39,11 +41,11 @@ var opsProperty = sync.OnceValue(func() map[string]any {
 			"additionalProperties": false,
 		})
 	}
-	return described(map[string]any{
+	return map[string]any{
 		"type":     "array",
 		"minItems": 1,
 		"items":    map[string]any{"oneOf": branches},
-	}, field.FullName())
+	}
 })
 
 // maxSchemaDepth is how far into nested messages the schema is expanded.
@@ -52,18 +54,18 @@ var opsProperty = sync.OnceValue(func() map[string]any {
 // hand, and spelling out every leaf costs more context than it returns.
 const maxSchemaDepth = 2
 
-// messageSchema is the schema of one message: its fields, the fields it
-// requires, and the one-line summary of what it is.
+// messageSchema is the schema of one message: its fields and the fields
+// it requires.
 func messageSchema(md protoreflect.MessageDescriptor, depth int) map[string]any {
 	if depth >= maxSchemaDepth {
-		return described(map[string]any{"type": "object"}, md.FullName())
+		return map[string]any{"type": "object"}
 	}
 	fields := md.Fields()
 	properties := make(map[string]any, fields.Len())
 	var required []string
 	for i := range fields.Len() {
 		fd := fields.Get(i)
-		properties[string(fd.Name())] = described(fieldSchema(fd, depth), fd.FullName())
+		properties[string(fd.Name())] = fieldSchema(fd, depth)
 	}
 	for _, name := range targetFields {
 		if fields.ByName(name) != nil {
@@ -77,7 +79,7 @@ func messageSchema(md protoreflect.MessageDescriptor, depth int) map[string]any 
 	if len(required) > 0 {
 		schema["required"] = required
 	}
-	return described(schema, md.FullName())
+	return schema
 }
 
 // fieldSchema is the schema of one field: its JSON type, the values it
@@ -118,15 +120,4 @@ func valueSchema(fd protoreflect.FieldDescriptor, depth int) map[string]any {
 	default:
 		return map[string]any{"type": "integer"}
 	}
-}
-
-// described gives a schema the one-line description the proto writes above
-// what it was derived from, so the contract documents itself once. A field
-// whose type is a message is described twice, and the words written about
-// the field win: they are the more specific.
-func described(schema map[string]any, name protoreflect.FullName) map[string]any {
-	if summary := protodoc.Summary(name); summary != "" {
-		schema["description"] = summary
-	}
-	return schema
 }
