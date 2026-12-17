@@ -690,9 +690,9 @@ var _ = Describe("skift mcp", Label("unit"), func() {
 
 			By("then the tool names are exactly these, and none of them reports usage")
 			Expect(slices.Sorted(maps.Keys(tools))).To(HaveExactElements(
-				"apply_patch", "claim", "comment", "complete", "explain", "focus", "heartbeat",
-				"hold", "inputs", "node_list", "project_create", "project_list", "project_show",
-				"ready", "release", "search", "session", "show_node", "updates",
+				"apply_patch", "claim", "comment", "complete", "entry_list", "entry_remove", "entry_set",
+				"explain", "focus", "heartbeat", "hold", "inputs", "node_list", "project_create",
+				"project_list", "project_show", "ready", "release", "search", "session", "show_node", "updates",
 			), "the tool list changed; usage is the orchestrator's to report, so no tool here reports it")
 			for name := range tools {
 				Expect(name).NotTo(ContainSubstring("usage"), "%s reports usage, which is the orchestrator's", name)
@@ -705,6 +705,49 @@ var _ = Describe("skift mcp", Label("unit"), func() {
 			Expect(properties).To(HaveKey("basis"))
 			Expect(properties).To(HaveKey("input_tokens"))
 			Expect(branches["estimate_node"]["required"]).To(ContainElement("node"))
+			Expect(m.closeStdin()).To(Equal(0))
+		})
+	})
+
+	Describe("entries", func() {
+		It("offers set_entry and remove_entry as patch operations, the value any JSON", func() {
+			m := startMCP("--socket", socket, "--project", "platform")
+			m.initialize()
+			tools := m.tools()
+
+			branches := patchOpsBranches(tools["apply_patch"])
+			Expect(branches).To(HaveKey("remove_entry"))
+			Expect(branches).To(HaveKey("set_entry"))
+			properties := branches["set_entry"]["properties"].(map[string]any)
+			Expect(properties).To(HaveKey("namespace"))
+			Expect(properties).To(HaveKey("key"))
+			Expect(properties["value"]).NotTo(HaveKey("type"), "a value may be any JSON, true and 3 included")
+			Expect(tools["entry_set"]["inputSchema"].(map[string]any)["properties"].(map[string]any)["value"]).NotTo(HaveKey("type"))
+			Expect(m.closeStdin()).To(Equal(0))
+		})
+
+		It("sends entry_set as one set_entry op with the value as given, and lists through ListEntries", func() {
+			s.newNode("Target")
+			m := startMCP("--socket", socket, "--project", "platform")
+			m.initialize()
+
+			res := m.call("entry_set", map[string]any{"ref": "#1", "namespace": "stead.ing/plan", "key": "estimate", "value": map[string]any{"days": 3}})
+			Expect(res.isError).To(BeFalse(), res.text)
+			sent := last[*skiftv1.ApplyPatchRequest](s)
+			Expect(sent.GetProject()).To(Equal("platform"))
+			Expect(sent.GetLeaseId()).To(BeEmpty())
+			op := sent.GetOps()[0].GetSetEntry()
+			Expect(op.GetNode()).To(Equal("#1"))
+			Expect(op.GetValue().AsInterface()).To(Equal(map[string]any{"days": float64(3)}))
+
+			Expect(m.call("entry_remove", map[string]any{"ref": "#1", "namespace": "stead.ing/plan", "key": "estimate"}).isError).To(BeFalse())
+			Expect(last[*skiftv1.ApplyPatchRequest](s).GetOps()[0].GetRemoveEntry().GetKey()).To(Equal("estimate"))
+
+			Expect(m.call("entry_list", map[string]any{"ref": "#1", "namespace": "stead.ing/plan"}).isError).To(BeFalse())
+			listed := last[*skiftv1.ListEntriesRequest](s)
+			Expect(listed.GetProject()).To(Equal("platform"))
+			Expect(listed.GetNode()).To(Equal("#1"))
+			Expect(listed.GetNamespace()).To(Equal("stead.ing/plan"))
 			Expect(m.closeStdin()).To(Equal(0))
 		})
 	})
@@ -880,8 +923,8 @@ var _ = Describe("skift mcp", Label("unit"), func() {
 			m := startMCP("--socket", socket)
 			m.initialize()
 			tools := m.tools()
-			Expect(tools).To(HaveLen(19))
-			for _, name := range []string{"search", "show_node", "inputs", "node_list", "explain", "apply_patch", "ready", "claim", "heartbeat", "release", "complete", "comment", "hold", "focus", "project_list", "project_show", "project_create", "session", "updates"} {
+			Expect(tools).To(HaveLen(22))
+			for _, name := range []string{"search", "show_node", "inputs", "node_list", "explain", "apply_patch", "ready", "claim", "heartbeat", "release", "complete", "comment", "entry_set", "entry_remove", "entry_list", "hold", "focus", "project_list", "project_show", "project_create", "session", "updates"} {
 				Expect(tools).To(HaveKey(name))
 				Expect(tools[name]["description"]).NotTo(BeEmpty())
 				Expect(tools[name]["inputSchema"]).To(HaveKeyWithValue("type", "object"))

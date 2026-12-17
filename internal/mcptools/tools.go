@@ -10,6 +10,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	skiftv1 "github.com/steading-ai/skift/gen/skift/v1"
 	"github.com/steading-ai/skift/internal/codec"
@@ -603,6 +604,124 @@ assignee_kind agent: a user node is a gate only a person may take.` + s.leaseLif
 						Node: ref.String(), Body: args.Body, InReplyTo: args.InReplyTo,
 					}}}},
 					View: view,
+				})
+			},
+		},
+		{
+			Name:        "entry_set",
+			Description: `Set a JSON value under a namespace and key on a node. Needs no lease; an equal value is a no-op. An agent may change only the entries it wrote.`,
+			InputSchema: objectSchema(map[string]any{
+				"ref":        stringProp(""),
+				"namespace":  stringProp("Such as stead.ing/votes."),
+				"key":        stringProp(""),
+				"value":      map[string]any{"description": "Any JSON but null."},
+				"request_id": requestIDProp(),
+				"view":       viewProp(skiftv1.View_VIEW_REFS),
+			}, "ref", "namespace", "key", "value"),
+			call: func(ctx context.Context, raw json.RawMessage) (proto.Message, error) {
+				var args struct {
+					RequestID string          `json:"request_id"`
+					Ref       string          `json:"ref"`
+					Namespace string          `json:"namespace"`
+					Key       string          `json:"key"`
+					Value     json.RawMessage `json:"value"`
+					View      string          `json:"view"`
+				}
+				if err := decodeArgs(raw, &args); err != nil {
+					return nil, err
+				}
+				ref, err := parseRef(args.Ref)
+				if err != nil {
+					return nil, err
+				}
+				project, err := a.projectFor(ref)
+				if err != nil {
+					return nil, err
+				}
+				view, err := parseView(args.View, skiftv1.View_VIEW_REFS)
+				if err != nil {
+					return nil, err
+				}
+				var value *structpb.Value
+				if len(args.Value) > 0 {
+					value = &structpb.Value{}
+					if err := value.UnmarshalJSON(args.Value); err != nil {
+						return nil, usage("value: %v", err)
+					}
+				}
+				return s.apply(ctx, &skiftv1.ApplyPatchRequest{
+					RequestId: s.requestID(args.RequestID), Project: project,
+					Ops: []*skiftv1.PatchOp{{Op: &skiftv1.PatchOp_SetEntry{SetEntry: &skiftv1.SetEntryOp{
+						Node: ref.String(), Namespace: args.Namespace, Key: args.Key, Value: value,
+					}}}},
+					View: view,
+				})
+			},
+		},
+		{
+			Name:        "entry_remove",
+			Description: `Remove an entry from a node.`,
+			InputSchema: objectSchema(map[string]any{
+				"ref":        stringProp(""),
+				"namespace":  stringProp(""),
+				"key":        stringProp(""),
+				"request_id": requestIDProp(),
+				"view":       viewProp(skiftv1.View_VIEW_REFS),
+			}, "ref", "namespace", "key"),
+			call: func(ctx context.Context, raw json.RawMessage) (proto.Message, error) {
+				var args struct {
+					RequestID string `json:"request_id"`
+					Ref       string `json:"ref"`
+					Namespace string `json:"namespace"`
+					Key       string `json:"key"`
+					View      string `json:"view"`
+				}
+				if err := decodeArgs(raw, &args); err != nil {
+					return nil, err
+				}
+				ref, err := parseRef(args.Ref)
+				if err != nil {
+					return nil, err
+				}
+				project, err := a.projectFor(ref)
+				if err != nil {
+					return nil, err
+				}
+				view, err := parseView(args.View, skiftv1.View_VIEW_REFS)
+				if err != nil {
+					return nil, err
+				}
+				return s.apply(ctx, &skiftv1.ApplyPatchRequest{
+					RequestId: s.requestID(args.RequestID), Project: project,
+					Ops: []*skiftv1.PatchOp{{Op: &skiftv1.PatchOp_RemoveEntry{RemoveEntry: &skiftv1.RemoveEntryOp{
+						Node: ref.String(), Namespace: args.Namespace, Key: args.Key,
+					}}}},
+					View: view,
+				})
+			},
+		},
+		{
+			Name:        "entry_list",
+			Description: `List a node's entries.`,
+			InputSchema: objectSchema(pageSchema(map[string]any{
+				"ref":       stringProp(""),
+				"namespace": stringProp(""),
+			}), "ref"),
+			call: func(ctx context.Context, raw json.RawMessage) (proto.Message, error) {
+				var args struct {
+					pageArgs
+					Ref       string `json:"ref"`
+					Namespace string `json:"namespace"`
+				}
+				if err := decodeArgs(raw, &args); err != nil {
+					return nil, err
+				}
+				project, ref, err := a.nodeArg(args.Ref)
+				if err != nil {
+					return nil, err
+				}
+				return c.Graph.ListEntries(ctx, &skiftv1.ListEntriesRequest{
+					Project: project, Node: ref, Namespace: args.Namespace, PageSize: args.PageSize, PageToken: args.PageToken,
 				})
 			},
 		},

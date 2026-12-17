@@ -75,6 +75,8 @@ type stub struct {
 	// cursorsExpired makes WatchEvents refuse any cursor, as the service
 	// refuses one older than its replay window.
 	cursorsExpired atomic.Bool
+	// entries are every entry a patch set, in the order set.
+	entries []*skiftv1.Entry
 }
 
 // byRef finds a node by its reference, bare or qualified. Callers hold
@@ -297,10 +299,29 @@ func (s *stub) ApplyPatch(_ context.Context, req *skiftv1.ApplyPatchRequest) (*s
 				n.Held, n.Ready = false, true
 				res.EventCount++
 			}
-		case *skiftv1.PatchOp_AddComment, *skiftv1.PatchOp_EstimateNode:
+		case *skiftv1.PatchOp_AddComment, *skiftv1.PatchOp_EstimateNode, *skiftv1.PatchOp_RemoveEntry:
 			// Recorded; nothing to return.
+		case *skiftv1.PatchOp_SetEntry:
+			e := o.SetEntry
+			s.entries = append(s.entries, &skiftv1.Entry{Namespace: e.GetNamespace(), Key: e.GetKey(), Value: e.GetValue()})
+			res.EventCount++
 		default:
 			return nil, connect.Errorf(connect.CodeUnimplemented, "stub: %T", o)
+		}
+	}
+	return res, nil
+}
+
+// ListEntries answers with the entries patches set, of one namespace
+// when the request names it, as the handler filters them.
+func (s *stub) ListEntries(_ context.Context, req *skiftv1.ListEntriesRequest) (*skiftv1.ListEntriesResponse, error) {
+	s.record(req)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	res := &skiftv1.ListEntriesResponse{}
+	for _, e := range s.entries {
+		if req.GetNamespace() == "" || e.GetNamespace() == req.GetNamespace() {
+			res.Entries = append(res.Entries, e)
 		}
 	}
 	return res, nil

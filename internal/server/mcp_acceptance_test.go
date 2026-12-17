@@ -107,7 +107,7 @@ var _ = Describe("Native MCP SDK acceptance", Label(testsupport.DBLabel), func()
 		first, lost := open(ctx, "user")
 		tools, err := first.ListTools(ctx, &mcp.ListToolsParams{})
 		Expect(err).NotTo(HaveOccurred())
-		Expect(tools.Tools).To(HaveLen(17))
+		Expect(tools.Tools).To(HaveLen(20))
 		sdkTool(ctx, first, "project_create", map[string]any{"title": "Platform"})
 		requestID := newID()
 		args := map[string]any{"project": "platform", "request_id": requestID, "view": "full", "ops": []any{

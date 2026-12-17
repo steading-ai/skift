@@ -94,7 +94,7 @@ var _ = Describe("shared tool execution", func() {
 			},
 		}
 		ts := inventory(mcptools.Execution{Graph: g, Projects: []string{"platform"}})
-		Expect(ts).To(HaveLen(17))
+		Expect(ts).To(HaveLen(20))
 		for _, t := range ts {
 			Expect(t.InputSchema).To(HaveKeyWithValue("additionalProperties", false))
 			Expect(t.OutputSchema).To(HaveKeyWithValue("type", "object"))

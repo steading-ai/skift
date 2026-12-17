@@ -6,7 +6,7 @@ Output is JSON whenever stdout is not a terminal, and on request with `--output 
 
 ## MCP or the CLI
 
-The MCP tools are `ready`, `search`, `show_node`, `inputs`, `node_list`, `explain`, `claim`, `heartbeat`, `release`, `complete`, `comment`, `apply_patch`, `hold`, `focus`, `project_list`, `project_show`, `project_create`. The bundled `skift mcp` **stdio** process renews leases it claimed in the background and attempts bounded release on stdin EOF or handled signal; hard kill or failed cleanup leaves expiry. **Native HTTP** requires explicit heartbeat before expiry, explicit `lease_id` on holder writes, and complete/release when done. HTTP EOF, disconnect and service shutdown do not release committed claims. Successful holder writes may also renew under the existing domain rules; reads do not. CLI commands also require explicit lease care. Expired or stale fencing tokens cannot write after reclaim.
+The MCP tools are `ready`, `search`, `show_node`, `inputs`, `node_list`, `explain`, `claim`, `heartbeat`, `release`, `complete`, `comment`, `entry_set`, `entry_remove`, `entry_list`, `apply_patch`, `hold`, `focus`, `project_list`, `project_show`, `project_create`. The bundled `skift mcp` **stdio** process renews leases it claimed in the background and attempts bounded release on stdin EOF or handled signal; hard kill or failed cleanup leaves expiry. **Native HTTP** requires explicit heartbeat before expiry, explicit `lease_id` on holder writes, and complete/release when done. HTTP EOF, disconnect and service shutdown do not release committed claims. Successful holder writes may also renew under the existing domain rules; reads do not. CLI commands also require explicit lease care. Expired or stale fencing tokens cannot write after reclaim.
 
 Responses are sized for a context window. A write returns references, status and readiness flags for what it touched, an alias map, and an event count — never the bodies you sent, never the events. `ready`, `search`, `show_node`, `inputs`, `node_list`, `apply_patch`, `complete` and `comment` each take `view: refs | summary | full` when you need more or less, so filing a large patch through MCP costs about the same as filing a small one. `claim` takes no view: it answers with the whole node either way.
 
@@ -62,7 +62,7 @@ Release reasons: `gate` (you filed a gate and stepped back), `crash`, `budget`, 
 
 `apply_patch` is the only way to mutate. A patch is a list of operations applied in one transaction and cycle-checked as a whole: if one operation is rejected, nothing in the patch happened.
 
-Operations: `create_node`, `update_node`, `drop_node`, `complete_node`, `reopen_node`, `add_edge`, `remove_edge`, `attach_artifact`, `add_comment`, `edit_comment`, `resolve_comment`, `estimate_node`, `hold_node`, `unhold_node`.
+Operations: `create_node`, `update_node`, `drop_node`, `complete_node`, `reopen_node`, `add_edge`, `remove_edge`, `attach_artifact`, `add_comment`, `edit_comment`, `resolve_comment`, `estimate_node`, `hold_node`, `unhold_node`, `set_entry`, `remove_entry`.
 
 **Aliases make one patch a whole subgraph.** A `create_node` declares an `alias`; any later operation in the same patch refers to the new node by it, with no round trip to learn its number:
 
@@ -96,6 +96,9 @@ Field names differ per operation. Most name their target `node`; `add_edge` and 
 {"add_comment":   {"node": "#7", "body": "…", "in_reply_to": "<comment id>"}}
 {"estimate_node": {"node": "#7", "model": "claude-opus-5", "basis": "…",
                    "input_tokens": 120000, "output_tokens": 8000}}
+{"set_entry":     {"node": "#7", "namespace": "stead.ing/votes", "key": "s1",
+                   "value": true}}
+{"remove_entry":  {"node": "#7", "namespace": "stead.ing/votes", "key": "s1"}}
 ```
 
 A patch touching a node you hold a lease on must carry that `lease_id`.
@@ -120,6 +123,19 @@ skift estimate '#7' --input 120000 --output 8000 --basis 'two nodes of the same 
 `skift drop` answers with `dropped`, the reference of every node it took: the list a `reopen_node` undoing the drop works from. `--cascade` takes the most nodes the cascade may drop, counting the node named; the service refuses the patch and names the real count when the subtree is larger.
 
 Every write takes `--request-id` (MCP `request_id`) as an idempotency key. Persist a unique key before sending a mutation. Retrying the same arguments with the same key returns the original response and writes no second set of events; different content with that key conflicts. JSON-RPC `id` is not this key. Omitting it mints a fresh one per call, unsafe for blind retries. Use a fresh key for each new heartbeat interval, not a replay of an old heartbeat. Cancellation may race a committed mutation: retry with that key or inspect the graph; do not assume rollback.
+
+## Entries
+
+An entry is a JSON value on a node under a namespace and a key. Skift stores and attributes it and never reads it: `ready`, search and rollups ignore entries. A namespace is `<domain>/<name>`, such as `stead.ing/votes`; `skift.stead.ing` is reserved.
+
+```sh
+skift entry set '#7' stead.ing/votes s1 true            # a vote: one key per voter
+skift entry set '#7' stead.ing/plan due '"2027-03-01"'  # the value is JSON; - reads stdin
+skift entry remove '#7' stead.ing/votes s1
+skift entry list '#7' --namespace stead.ing/plan
+```
+
+A vote is a key in a set, so its count is the number of keys, and `node show` carries that count per namespace as `entry_counts`. Setting the value already stored writes nothing and answers `event_count: 0`. An entry needs no lease. An agent may add a key that does not exist yet and change or remove only the entries it wrote; a user may change any.
 
 ## Parking work
 

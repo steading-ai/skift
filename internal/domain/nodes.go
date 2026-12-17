@@ -34,6 +34,9 @@ type Derived struct {
 	// Ref: the node's reference as a request names it, `slug#7`, from the
 	// project's current slug and the node's number.
 	Ref string
+	// EntryCounts: how many entries the node holds in each namespace that
+	// holds any, in namespace order. Nil when it holds none.
+	EntryCounts []EntryCount
 }
 
 // NodeState is a node with its derived flags.
@@ -56,6 +59,10 @@ func derive(ctx context.Context, tx store.Tx, orgID string, nodes []store.Node) 
 	if err != nil {
 		return nil, fmt.Errorf("derive node state: %w", err)
 	}
+	counts, err := CountEntries(ctx, tx, orgID, ids)
+	if err != nil {
+		return nil, err
+	}
 	for _, d := range derived {
 		out[d.ID] = Derived{
 			Blocked:      d.Blocked,
@@ -64,6 +71,7 @@ func derive(ctx context.Context, tx store.Tx, orgID string, nodes []store.Node) 
 			Held:         d.Held || d.ProjectHeld,
 			HumanTouched: d.HumanTouched,
 			Ref:          NodeRef{Project: d.Slug, Number: d.Number}.String(),
+			EntryCounts:  counts[d.ID],
 		}
 	}
 	return out, nil

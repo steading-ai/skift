@@ -28,6 +28,88 @@ var _ = Describe("GraphService", Label(testsupport.DBLabel), func() {
 		f = newFixture(ctx)
 	})
 
+	Describe("entries", func() {
+		setEntry := func(namespace, key string, value any) *skiftv1.PatchOp {
+			GinkgoHelper()
+			v, err := structpb.NewValue(value)
+			Expect(err).NotTo(HaveOccurred())
+			return &skiftv1.PatchOp{Op: &skiftv1.PatchOp_SetEntry{SetEntry: &skiftv1.SetEntryOp{Node: "#1", Namespace: namespace, Key: key, Value: v}}}
+		}
+		list := func(ctx SpecContext, req *skiftv1.ListEntriesRequest) *skiftv1.ListEntriesResponse {
+			GinkgoHelper()
+			res, err := f.graph().ListEntries(ctx, req)
+			Expect(err).NotTo(HaveOccurred())
+			return res
+		}
+		keys := func(entries []*skiftv1.Entry) []string {
+			out := []string{}
+			for _, e := range entries {
+				out = append(out, e.GetNamespace()+" "+e.GetKey())
+			}
+			return out
+		}
+
+		BeforeEach(func(ctx SpecContext) {
+			f.project(ctx, "Platform")
+			f.mustApply(ctx, createOp("a", "Feedback"))
+		})
+
+		It("carries a node's counts in the summary and full views, and not in refs", func(ctx SpecContext) {
+			res := f.mustApply(ctx, setEntry("stead.ing/votes", "s1", true), setEntry("stead.ing/votes", "s2", true), setEntry("stead.ing/plan", "due", "2027-03-01"))
+			Expect(res.GetEventCount()).To(BeEquivalentTo(3))
+
+			want := []*skiftv1.EntryCount{{Namespace: "stead.ing/plan", Entries: 1}, {Namespace: "stead.ing/votes", Entries: 2}}
+			for _, view := range []skiftv1.View{skiftv1.View_VIEW_SUMMARY, skiftv1.View_VIEW_FULL} {
+				got, err := f.graph().GetNode(ctx, &skiftv1.GetNodeRequest{Project: "platform", Node: "#1", View: view})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(got.GetNode().GetEntryCounts()).To(HaveExactElements(want[0], want[1]), view.String())
+			}
+			refs, err := f.graph().GetNode(ctx, &skiftv1.GetNodeRequest{Project: "platform", Node: "#1", View: skiftv1.View_VIEW_REFS})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(refs.GetNode().GetEntryCounts()).To(BeEmpty())
+
+			listed, err := f.graph().ListNodes(ctx, &skiftv1.ListNodesRequest{Filter: &skiftv1.NodeFilter{Projects: []string{"platform"}}})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(listed.GetNodes()[0].GetEntryCounts()).To(HaveLen(2), "and so does every read of summaries")
+
+			By("and a vote cast again changes nothing")
+			Expect(f.mustApply(ctx, setEntry("stead.ing/votes", "s1", true)).GetEventCount()).To(BeZero())
+		})
+
+		It("pages a node's entries by the page size asked, of one namespace when asked, values intact", func(ctx SpecContext) {
+			f.mustApply(ctx,
+				setEntry("stead.ing/plan", "due", "2027-03-01"),
+				setEntry("stead.ing/plan", "estimate", map[string]any{"days": 3}),
+				setEntry("stead.ing/votes", "s1", true),
+			)
+
+			first := list(ctx, &skiftv1.ListEntriesRequest{Project: "platform", Node: "#1", PageSize: 2})
+			Expect(keys(first.GetEntries())).To(Equal([]string{"stead.ing/plan due", "stead.ing/plan estimate"}))
+			Expect(first.GetEntries()[1].GetValue().AsInterface()).To(Equal(map[string]any{"days": float64(3)}))
+			Expect(first.GetEntries()[0].GetWrittenBy()).To(Equal(f.user.ID))
+			Expect(first.GetNextPageToken()).NotTo(BeEmpty())
+
+			second := list(ctx, &skiftv1.ListEntriesRequest{Project: "platform", Node: "#1", PageSize: 2, PageToken: first.GetNextPageToken()})
+			Expect(keys(second.GetEntries())).To(Equal([]string{"stead.ing/votes s1"}))
+			Expect(second.GetNextPageToken()).To(BeEmpty())
+
+			votes := list(ctx, &skiftv1.ListEntriesRequest{Node: "platform#1", Namespace: "stead.ing/votes"})
+			Expect(keys(votes.GetEntries())).To(Equal([]string{"stead.ing/votes s1"}))
+
+			_, err := f.graph().ListEntries(ctx, &skiftv1.ListEntriesRequest{Project: "platform", Node: "#1", PageToken: "not-a-token"})
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodeInvalidArgument))
+		})
+
+		It("refuses an entry with no value, a malformed namespace and an absent removal by their codes", func(ctx SpecContext) {
+			_, err := f.apply(ctx, "platform", &skiftv1.PatchOp{Op: &skiftv1.PatchOp_SetEntry{SetEntry: &skiftv1.SetEntryOp{Node: "#1", Namespace: "stead.ing/votes", Key: "s1"}}})
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodeInvalidArgument))
+			_, err = f.apply(ctx, "platform", setEntry("votes", "s1", true))
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodeInvalidArgument))
+			_, err = f.apply(ctx, "platform", &skiftv1.PatchOp{Op: &skiftv1.PatchOp_RemoveEntry{RemoveEntry: &skiftv1.RemoveEntryOp{Node: "#1", Namespace: "stead.ing/votes", Key: "s1"}}})
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodeNotFound))
+		})
+	})
+
 	Describe("ApplyPatch", func() {
 		It("A rejected patch reports why", func(ctx SpecContext) {
 			By("given a patch forming a cycle")
