@@ -410,24 +410,22 @@ func countNow(g gitRepo) (map[string]int, error) {
 	return counts, nil
 }
 
-// normalise strips the comment markers a line starts with (//, --, #) and
+// normalise strips the comment marker a line starts with (//, --, #) and
 // collapses its whitespace, so that re-indenting a line, or moving it into or
-// out of a comment, leaves it the same.
+// out of a comment, leaves it the same. It strips one marker: what follows it
+// may start with a marker of its own, such as the flag in "// --version 2",
+// and re-wrapping a comment must not change it.
 func normalise(line string) string {
 	s := strings.TrimSpace(line)
-	for {
-		switch {
-		case strings.HasPrefix(s, "//"):
-			s = strings.TrimLeft(s, "/")
-		case strings.HasPrefix(s, "--"):
-			s = strings.TrimLeft(s, "-")
-		case strings.HasPrefix(s, "#"):
-			s = strings.TrimLeft(s, "#")
-		default:
-			return strings.Join(strings.Fields(s), " ")
-		}
-		s = strings.TrimSpace(s)
+	switch {
+	case strings.HasPrefix(s, "//"):
+		s = strings.TrimLeft(s, "/")
+	case strings.HasPrefix(s, "--"):
+		s = strings.TrimLeft(s, "-")
+	case strings.HasPrefix(s, "#"):
+		s = strings.TrimLeft(s, "#")
 	}
+	return strings.Join(strings.Fields(s), " ")
 }
 
 func isWord(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' }

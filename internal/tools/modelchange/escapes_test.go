@@ -65,6 +65,13 @@ var harmless = []escape{
 		old:  "is 1.2.\n",
 		new:  "is 1.2. A later one follows.\n",
 	},
+	{
+		name: "a comment re-wrapped so that a flag starts a line",
+		file: "internal/store/migrations/00001_x.sql",
+		base: "-- Copied with `river migrate-get --up --version 2` and kept.\nSELECT 1;\n",
+		old:  "--up --version",
+		new:  "--up\n-- --version",
+	},
 }
 
 var _ = Describe("An edit that once got past the check", Label("unit"), func() {
