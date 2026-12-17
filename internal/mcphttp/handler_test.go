@@ -86,7 +86,7 @@ var _ = Describe("Native MCP SDK framing", Label("unit"), func() {
 		result := responseJSON(w)["result"].(map[string]any)
 		Expect(result["supportedVersions"]).To(Equal([]any{mcphttp.ProtocolVersion}))
 		Expect(result["capabilities"]).To(Equal(map[string]any{"tools": map[string]any{}}))
-		Expect(result["instructions"]).To(ContainSubstring("Heartbeat explicitly"))
+		Expect(result["instructions"]).To(ContainSubstring("heartbeat before expiry"))
 		for _, r := range []*http.Request{request("tools/list", nil), callRequest()} {
 			r.Header.Set("Mcp-Session-Id", "not-a-session")
 			r.Header.Set("Last-Event-ID", "ignored")

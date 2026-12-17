@@ -82,7 +82,7 @@ func viewName(v skiftv1.View) string {
 }
 
 func viewProp(def skiftv1.View) map[string]any {
-	return enumProp(strings.ToUpper(viewHelp[:1])+viewHelp[1:]+". Defaults to "+viewName(def)+".", enumChoices[skiftv1.View]())
+	return enumProp("Defaults to "+viewName(def)+"; only full carries bodies.", enumChoices[skiftv1.View]())
 }
 
 func splitView(raw json.RawMessage, def skiftv1.View) (skiftv1.View, json.RawMessage, error) {
@@ -107,8 +107,6 @@ func splitView(raw json.RawMessage, def skiftv1.View) (skiftv1.View, json.RawMes
 	}
 	return view, rest, nil
 }
-
-const viewHelp = `how much of each node to return: refs (reference, status, and flags), summary (plus title, kind, priority, labels), or full (everything, body included)`
 
 func holdOp(node, reason string, release bool) *skiftv1.PatchOp {
 	if release {

@@ -16,52 +16,50 @@ import (
 )
 
 // The tools skift mcp offers. Each is one CLI command with its flags as
-// arguments, described for the model that will call it: what the tool is
-// for, when to reach for it, and the syntax its inputs take.
-
-// priorityIdiom is what the p0-p4 scale means, stated once. Skift derives
-// nothing from priority but the first sort key of the ready set; see
-// docs/domain-model.md.
-const priorityIdiom = `Priority is p0 to p4, p2 the default: advisory ordering within the ready
-set, not a gate. A backlog where everything is p1 orders by age.`
-
-// kindIdiom is what kind means, stated once.
-const kindIdiom = `kind is a free string skift never interprets, task the default, bug,
-spike and chore the rest of a conventional, open vocabulary.`
-
-// holdIdiom is what a hold means, stated once. Held work is absent from
-// the ready set rather than finished, which is the conclusion an agent
-// would otherwise draw from an empty answer.
-const holdIdiom = `Held work is parked, not finished, and only a user may park or release
-it. If you think work should be parked, say so in a comment.`
+// arguments. A description says what the tool does and the traps its name
+// and schema cannot show, and a property says only what its name and type
+// do not: every word is in each context window that loads skift.
 
 // filterSchema is the filter arguments ready and claim share.
 func filterSchema() map[string]any {
 	return map[string]any{
-		"projects":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Projects to look in, by slug or org/slug; repeatable. Defaults to the current project, or every project you may read when none is configured."},
-		"kind":          stringProp("Only nodes of this kind. Free-form, not an enum; conventionally task, bug, spike, or chore."),
-		"assignee_kind": enumProp("Only nodes completable by this kind of principal. A node whose assignee kind is user is a gate, satisfied only by a user completing it; the skift skill says what an agent may do with one.", enumChoices[skiftv1.AssigneeKind]()),
-		"labels":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Only nodes carrying every one of these labels."},
-		"min_priority":  enumProp("Only nodes at this priority or more urgent. Advisory ordering, p2 the default: this filters the list, it does not decide what may be worked on.", enumChoices[skiftv1.Priority]()),
+		"projects":      stringsProp(""),
+		"kind":          stringProp(""),
+		"assignee_kind": enumProp("", enumChoices[skiftv1.AssigneeKind]()),
+		"labels":        stringsProp("Nodes carrying all of them."),
+		"min_priority":  enumProp("", enumChoices[skiftv1.Priority]()),
 	}
 }
 
 func stringProp(description string) map[string]any {
-	return map[string]any{"type": "string", "description": description}
+	return prop(map[string]any{"type": "string"}, description)
+}
+
+func stringsProp(description string) map[string]any {
+	return prop(map[string]any{"type": "array", "items": map[string]any{"type": "string"}}, description)
 }
 
 func enumProp(description string, values []string) map[string]any {
-	return map[string]any{"type": "string", "enum": values, "description": description}
+	return prop(map[string]any{"type": "string", "enum": values}, description)
 }
 
 func boolProp(description string) map[string]any {
-	return map[string]any{"type": "boolean", "description": description}
+	return prop(map[string]any{"type": "boolean"}, description)
+}
+
+// prop gives a property its description, or none when the name and type
+// say it all.
+func prop(schema map[string]any, description string) map[string]any {
+	if description != "" {
+		schema["description"] = description
+	}
+	return schema
 }
 
 // requestIDProp is the idempotency key every mutating tool takes, worded
 // once.
 func requestIDProp() map[string]any {
-	return stringProp("Idempotency key. Defaults to a fresh one; pass the same one to retry safely.")
+	return stringProp("Idempotency key; reuse it to retry.")
 }
 
 func objectSchema(properties map[string]any, required ...string) map[string]any {
@@ -131,8 +129,8 @@ type pageArgs struct {
 }
 
 func pageSchema(properties map[string]any) map[string]any {
-	properties["page_size"] = map[string]any{"type": "integer", "description": "Maximum items to return. Defaults to the server's."}
-	properties["page_token"] = stringProp("next_page_token of the previous page, to continue it.")
+	properties["page_size"] = map[string]any{"type": "integer"}
+	properties["page_token"] = stringProp("")
 	return properties
 }
 
@@ -142,15 +140,12 @@ func (s *Execution) toolset() []*Tool {
 	c := s
 	return []*Tool{
 		{
-			Name: "search",
-			Description: `Search node titles, bodies, results and comments by text, across every
-project you may read unless project narrows it. Hits rank by text match,
-never by priority or readiness: a hit may be blocked, leased or closed,
-and priority is only advisory ordering, p2 the default.`,
+			Name:        "search",
+			Description: `Search node titles, bodies, results and comments. Ranked by text match only.`,
 			InputSchema: objectSchema(pageSchema(map[string]any{
-				"query":            stringProp("Search text in websearch syntax, such as: parser \"error handling\" -legacy"),
-				"project":          stringProp("Narrow to one project, by slug or org/slug. Defaults to the current project, or every project when none is configured."),
-				"include_archived": map[string]any{"type": "boolean", "description": "Also search nodes of archived projects."},
+				"query":            stringProp(`websearch syntax: words, "a phrase", -excluded`),
+				"project":          stringProp(""),
+				"include_archived": boolProp(""),
 				"view":             viewProp(skiftv1.View_VIEW_SUMMARY),
 			}), "query"),
 			call: func(ctx context.Context, raw json.RawMessage) (proto.Message, error) {
@@ -185,13 +180,10 @@ and priority is only advisory ordering, p2 the default.`,
 			},
 		},
 		{
-			Name: "show_node",
-			Description: `Show one node in full: title, body (the prompt for whoever works it),
-status, priority, labels, edges, parent, result, lease, artifacts and
-comments. It carries the node's own result and never its predecessors':
-it reports only how many inputs there are, and inputs returns them.`,
+			Name:        "show_node",
+			Description: `Show one node. Its predecessors' results come from inputs.`,
 			InputSchema: objectSchema(map[string]any{
-				"ref":  stringProp(`Node reference: "#7", "slug#7", or "org/slug#7".`),
+				"ref":  stringProp(""),
 				"view": viewProp(skiftv1.View_VIEW_FULL),
 			}, "ref"),
 			call: func(ctx context.Context, raw json.RawMessage) (proto.Message, error) {
@@ -214,14 +206,10 @@ it reports only how many inputs there are, and inputs returns them.`,
 			},
 		},
 		{
-			Name: "inputs",
-			Description: `Read the results of the nodes this one depends on: what a predecessor
-produced, and where. This is the handoff, and show_node does not include it:
-call it after claiming a node and before doing the work. An open
-predecessor satisfies nothing and is not listed, and inputs are not
-transitive.`,
+			Name:        "inputs",
+			Description: `Read the results of the nodes this one depends on. Call it after claiming, before working.`,
 			InputSchema: objectSchema(map[string]any{
-				"ref":  stringProp(`Node reference of the node whose inputs to read: "#7", "slug#7", or "org/slug#7".`),
+				"ref":  stringProp(""),
 				"view": viewProp(skiftv1.View_VIEW_FULL),
 			}, "ref"),
 			call: func(ctx context.Context, raw json.RawMessage) (proto.Message, error) {
@@ -244,20 +232,16 @@ transitive.`,
 			},
 		},
 		{
-			Name: "node_list",
-			Description: `List nodes by project then number, filtered by status, kind, label,
-assignee kind and parent. It does not tell you what is ready: readiness
-is derived from blockers, leases and open children, and ready answers it.
-Every node is in scope whatever its status, so filter or this is the
-whole backlog. Summaries, no bodies.`,
+			Name:        "node_list",
+			Description: `List nodes, filtered. Says nothing about readiness; ready does.`,
 			InputSchema: objectSchema(pageSchema(map[string]any{
-				"projects":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Projects to list, by slug or org/slug; repeatable. Defaults to the current project, or every project you may read when none is configured."},
-				"status":        enumProp("Only nodes in this status. Unset means every status, open and closed alike.", enumChoices[skiftv1.Status]()),
-				"kind":          stringProp("Only nodes of this kind. Free-form, not an enum; conventionally task, bug, spike, or chore."),
-				"assignee_kind": enumProp("Only nodes completable by this kind of principal. A node whose assignee kind is user is a gate, satisfied only by a user completing it; the skift skill says what an agent may do with one.", enumChoices[skiftv1.AssigneeKind]()),
-				"labels":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Only nodes carrying every one of these labels."},
-				"parent":        stringProp(`Only the children of this node, as a node reference such as "#7".`),
-				"held":          boolProp("Only parked nodes: held themselves, contained in something held, or in a held project. This is how held work is found again, since it is absent from the ready set."),
+				"projects":      stringsProp(""),
+				"status":        enumProp("", enumChoices[skiftv1.Status]()),
+				"kind":          stringProp(""),
+				"assignee_kind": enumProp("", enumChoices[skiftv1.AssigneeKind]()),
+				"labels":        stringsProp("Nodes carrying all of them."),
+				"parent":        stringProp(""),
+				"held":          boolProp("Only parked nodes, which ready leaves out."),
 				"view":          viewProp(skiftv1.View_VIEW_SUMMARY),
 			})),
 			call: func(ctx context.Context, raw json.RawMessage) (proto.Message, error) {
@@ -304,13 +288,10 @@ whole backlog. Summaries, no bodies.`,
 			},
 		},
 		{
-			Name: "explain",
-			Description: `Explain why a node is not ready. Each reason names what stands in the
-way: an unfinished blocker (possibly a gate waiting on a person), an open
-child, a live lease held by someone else, a status other than open, or an
-archived project. No reasons means it is ready.`,
+			Name:        "explain",
+			Description: `Say why a node is not ready. No reasons means it is ready.`,
 			InputSchema: objectSchema(map[string]any{
-				"ref": stringProp(`Node reference: "#7", "slug#7", or "org/slug#7".`),
+				"ref": stringProp(""),
 			}, "ref"),
 			call: func(ctx context.Context, raw json.RawMessage) (proto.Message, error) {
 				var args struct {
@@ -328,43 +309,17 @@ archived project. No reasons means it is ready.`,
 		},
 		{
 			Name: "apply_patch",
-			Description: `Apply a patch: operations applied in one transaction, cycle-checked as a
-whole, all or none. The one way to change the graph.
+			Description: `Apply operations atomically, all or none. Name a node as #7, slug#7,
+org/slug#7, or an alias a create_node declared earlier:
 
-Operations, each shaped by the ops InputSchema: create_node, update_node,
-drop_node, complete_node, reopen_node, add_edge, remove_edge,
-attach_artifact, add_comment, edit_comment, resolve_comment,
-estimate_node, hold_node, unhold_node. Name a node
-by reference (` + "`#7`, `slug#7`, `org/slug#7`" + `) or by an alias a create_node
-declared earlier:
+{"ops": [{"create_node": {"alias": "a", "title": "Spike"}}, {"create_node": {"title": "Build", "blocked_by": ["a"]}}]}
 
-  {"ops": [
-    {"create_node": {"alias": "spike", "title": "Spike it"}},
-    {"create_node": {"alias": "impl", "title": "Do it", "blocked_by": ["spike"]}},
-    {"add_edge": {"from": "spike", "to": "impl"}}
-  ]}
-
-add_edge from A to B means A must finish before B is ready; reverse it and
-nothing errors, you just have the wrong graph. A parent is containment,
-not dependency: a child takes its parent out of the ready set until every
-child closes.
-
-On create_node and update_node:
-` + kindIdiom + `
-` + priorityIdiom + `
-
-drop_node takes a cascade, {"cascade": {"max_nodes": 5}}, refused naming
-the real count when the subtree is larger. A patch touching a node you
-hold a lease on must carry that lease_id.
-
-estimate_node records an expected cost with a basis; the orchestrator
-reports actuals, so no tool here does.
-
-hold_node and unhold_node park work; the hold tool is the shorter way.`,
+add_edge from A to B: A must finish before B is ready. A node with open
+children is never ready. Pass lease_id to touch a leased node.`,
 			InputSchema: objectSchema(map[string]any{
 				"ops":        opsProperty(),
-				"project":    stringProp("Project the patch applies to and bare references resolve in. Defaults to the current project."),
-				"lease_id":   stringProp("Fencing token of the lease you hold, required when the patch touches a leased node. Defaults to the one lease this session holds, if exactly one."),
+				"project":    stringProp(""),
+				"lease_id":   stringProp(""),
 				"request_id": requestIDProp(),
 				"view":       viewProp(skiftv1.View_VIEW_REFS),
 			}, "ops"),
@@ -394,18 +349,8 @@ hold_node and unhold_node park work; the hold tool is the shorter way.`,
 			},
 		},
 		{
-			Name: "ready",
-			Description: `List the ready set: nodes open, unblocked, unheld, unleased and with no
-open children, most urgent first and then oldest. Nothing is claimed. Use
-it to see what could be worked on next; use claim to take one. Summaries,
-no bodies.
-
-On an empty first page, hold_blockers names the holds affecting matching
-work, why it was parked, and a sample of downstream references with a count.
-held_count counts open held nodes across the selected projects.
-
-` + priorityIdiom + `
-It is the first sort key here, and the only thing skift does with it.`,
+			Name:        "ready",
+			Description: `List ready nodes, most urgent first, without claiming. When empty, hold_blockers names the holds in the way.`,
 			InputSchema: objectSchema(pageSchema(func() map[string]any {
 				props := filterSchema()
 				props["view"] = viewProp(skiftv1.View_VIEW_SUMMARY)
@@ -439,20 +384,15 @@ It is the first sort key here, and the only thing skift does with it.`,
 		},
 		{
 			Name: "claim",
-			Description: `Claim the most urgent ready node matching the filters, under a lease
-that makes it yours and keeps others off it. The lease id it
-returns is the fencing token every later write to that node must carry —
-complete, comment and apply_patch alike. Most urgent is priority order,
-which is advisory: p2 is the default, and min_priority filters candidates
-rather than gating them. A node whose assignee_kind is user is a gate,
-satisfied only by a user completing it; the skift skill says what an
-agent may do with one.` + s.leaseLifetime(),
+			Description: `Claim the most urgent ready node matching the filters, under a lease.
+Every later write to that node must carry its lease_id. Filter
+assignee_kind agent: a user node is a gate only a person may take.` + s.leaseLifetime(),
 			InputSchema: objectSchema(func() map[string]any {
 				props := filterSchema()
 				props["request_id"] = requestIDProp()
-				props["wait"] = stringProp(`How long to block for matching work, such as "30s" or "5m". Defaults to returning at once.`)
-				props["ttl"] = stringProp(`Requested lease TTL, such as "15m". The server bounds it and applies its default when unset.`)
-				props["agent_ref"] = stringProp("Where the attempt runs, recorded for placement affinity. Optional placement annotation; not an identity credential.")
+				props["wait"] = stringProp("Block up to this long for work, such as 30s.")
+				props["ttl"] = stringProp("Such as 15m.")
+				props["agent_ref"] = stringProp("Where the attempt runs, for placement affinity.")
 				return props
 			}()),
 			call: func(ctx context.Context, raw json.RawMessage) (proto.Message, error) {
@@ -508,8 +448,8 @@ agent may do with one.` + s.leaseLifetime(),
 			Description: s.heartbeatDescription(),
 			InputSchema: objectSchema(map[string]any{
 				"request_id": requestIDProp(),
-				"lease_id":   stringProp("The lease to renew. Defaults to the one lease this session holds, if exactly one."),
-				"ttl":        stringProp(`Requested TTL from now, such as "15m". Defaults to the server's.`),
+				"lease_id":   stringProp(""),
+				"ttl":        stringProp("Such as 15m."),
 			}),
 			call: func(ctx context.Context, raw json.RawMessage) (proto.Message, error) {
 				var args struct {
@@ -536,22 +476,18 @@ agent may do with one.` + s.leaseLifetime(),
 			},
 		},
 		{
-			Name: "release",
-			Description: `End a lease without completing its node, returning the node to the ready
-set. Give the reason an orchestrator should see: "gate" when you filed a
-gate node and are waiting on a person, "budget" at a limit, "crash" on
-failure, "preempted" when told to stop. Complete a node you finished
-instead.`,
+			Name:        "release",
+			Description: `End a lease without completing its node.`,
 			InputSchema: objectSchema(map[string]any{
 				"request_id": requestIDProp(),
-				"lease_id":   stringProp("The lease to release. Defaults to the one lease this session holds, if exactly one."),
-				"reason": enumProp("Why the attempt ended.", shortNames(
+				"lease_id":   stringProp(""),
+				"reason": enumProp("", shortNames(
 					skiftv1.ReleaseReason_RELEASE_REASON_GATE,
 					skiftv1.ReleaseReason_RELEASE_REASON_CRASH,
 					skiftv1.ReleaseReason_RELEASE_REASON_BUDGET,
 					skiftv1.ReleaseReason_RELEASE_REASON_PREEMPTED,
 				)),
-				"detail": stringProp("Free text expanding on the reason, recorded on the event: what was tried, what is left."),
+				"detail": stringProp(""),
 			}, "reason"),
 			call: func(ctx context.Context, raw json.RawMessage) (proto.Message, error) {
 				var args struct {
@@ -585,16 +521,13 @@ instead.`,
 			},
 		},
 		{
-			Name: "complete",
-			Description: `Complete a node with a result, under the lease that holds it. The result
-is what downstream agents read to build on the work, so say what was
-produced and where: files, commits, decisions, what is left undone. The
-lease is released with it; use release when the work is not done.`,
+			Name:        "complete",
+			Description: `Complete a node and release its lease. Dependent nodes read the result: say what was produced and where.`,
 			InputSchema: objectSchema(map[string]any{
 				"request_id": requestIDProp(),
-				"ref":        stringProp(`Node reference: "#7", "slug#7", or "org/slug#7".`),
-				"result":     stringProp("Result body in markdown: what was produced and where."),
-				"lease_id":   stringProp("Fencing token of the lease held on the node. Defaults to the lease this session holds on it."),
+				"ref":        stringProp(""),
+				"result":     stringProp("Markdown."),
+				"lease_id":   stringProp(""),
 				"view":       viewProp(skiftv1.View_VIEW_REFS),
 			}, "ref", "result"),
 			call: func(ctx context.Context, raw json.RawMessage) (proto.Message, error) {
@@ -630,16 +563,14 @@ lease is released with it; use release when the work is not done.`,
 			},
 		},
 		{
-			Name: "comment",
-			Description: `Add a comment to a node: progress, a question for a person, a finding
-worth keeping. Comments live on the node, so any later attempt by any
-agent or person reads them. Use it for anything that is not the result.`,
+			Name:        "comment",
+			Description: `Comment on a node: progress, a question, a finding. Not the result.`,
 			InputSchema: objectSchema(map[string]any{
 				"request_id":  requestIDProp(),
-				"ref":         stringProp(`Node reference: "#7", "slug#7", or "org/slug#7".`),
-				"body":        stringProp("Comment body in markdown."),
-				"in_reply_to": stringProp("Id of the comment this one replies to."),
-				"lease_id":    stringProp("Fencing token of the lease held on the node, if any. Defaults to the lease this session holds on it."),
+				"ref":         stringProp(""),
+				"body":        stringProp("Markdown."),
+				"in_reply_to": stringProp("Comment id."),
+				"lease_id":    stringProp(""),
 				"view":        viewProp(skiftv1.View_VIEW_REFS),
 			}, "ref", "body"),
 			call: func(ctx context.Context, raw json.RawMessage) (proto.Message, error) {
@@ -676,16 +607,12 @@ agent or person reads them. Use it for anything that is not the result.`,
 			},
 		},
 		{
-			Name: "hold",
-			Description: `Park a node, or release it with release: true. It leaves the ready set
-with its status untouched, everything it contains is parked with it, and
-it still blocks what depends on it.
-
-` + holdIdiom,
+			Name:        "hold",
+			Description: `Park a node and everything under it, or release it. Only a user may.`,
 			InputSchema: objectSchema(map[string]any{
-				"node":       stringProp(`The node, as "#7", "slug#7", or "org/slug#7".`),
-				"reason":     stringProp("Why the work is parked, including the conditions for lifting the hold. When releasing, explain why the work is coming back. Required."),
-				"release":    boolProp("Release the node's hold instead of placing one."),
+				"node":       stringProp(""),
+				"reason":     stringProp("Why, and what would lift it."),
+				"release":    boolProp(""),
 				"request_id": requestIDProp(),
 			}, "node", "reason"),
 			call: func(ctx context.Context, raw json.RawMessage) (proto.Message, error) {
@@ -714,19 +641,14 @@ it still blocks what depends on it.
 			},
 		},
 		{
-			Name: "focus",
-			Description: `Park everything outside the keep-set, or release that sweep with
-release: true. Without project the keep-set names projects; with one it
-names that project's nodes, and keeping a node keeps its whole lineage.
-
-Focus replaces rather than stacks, so release needs no sweep id, and
-touches only its own holds.`,
+			Name:        "focus",
+			Description: `Park everything outside a keep-set, or release that sweep. Only a user may.`,
 			InputSchema: objectSchema(map[string]any{
-				"keep":       map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "What stays live: project slugs when no project is given, otherwise node references within it. Everything else in scope is parked."},
-				"project":    stringProp("Scope the sweep to this project, by slug or org/slug, so the keep-set names its nodes. Omit to sweep the organization's projects."),
-				"reason":     stringProp("Why everything else is parked, or why it is coming back. Required."),
-				"release":    boolProp("Release the scope's active sweep instead of placing one. Takes no keep-set."),
-				"group":      stringProp("The sweep to release. Only needed to disambiguate; a scope has at most one active sweep."),
+				"keep":       stringsProp("Project slugs, or with project, its node references."),
+				"project":    stringProp(""),
+				"reason":     stringProp(""),
+				"release":    boolProp(""),
+				"group":      stringProp(""),
 				"request_id": requestIDProp(),
 			}, "reason"),
 			call: func(ctx context.Context, raw json.RawMessage) (proto.Message, error) {
@@ -754,14 +676,10 @@ touches only its own holds.`,
 			},
 		},
 		{
-			Name: "project_list",
-			Description: `List the projects this caller may read, most recently active first, with
-slug, title, advisory priority and node counter. Use it to find the slug
-a reference needs, and whenever a bare "#7" cannot resolve for want of a
-current project. It lists projects, not work; archived ones are read-only
-and left out unless asked for.`,
+			Name:        "project_list",
+			Description: `List the projects you may read, most recently active first.`,
 			InputSchema: objectSchema(pageSchema(map[string]any{
-				"include_archived": boolProp("Also list archived projects, which are read-only."),
+				"include_archived": boolProp(""),
 			})),
 			call: func(ctx context.Context, raw json.RawMessage) (proto.Message, error) {
 				var args struct {
@@ -777,14 +695,10 @@ and left out unless asked for.`,
 			},
 		},
 		{
-			Name: "project_show",
-			Description: `Show one project: slug, title, advisory priority, node counter, the
-repository it delivers to (vcs_url) if one is set, and when it was archived
-if it was. Use it to confirm a slug before writing a
-cross-project reference. It never returns the project's nodes. A project
-is named by slug, "org/slug", or id, and a retired slug still resolves.`,
+			Name:        "project_show",
+			Description: `Show one project.`,
 			InputSchema: objectSchema(map[string]any{
-				"project": stringProp(`The project, by slug, org/slug, or id. Defaults to the current project.`),
+				"project": stringProp(""),
 			}),
 			call: func(ctx context.Context, raw json.RawMessage) (proto.Message, error) {
 				var args struct {
@@ -804,20 +718,13 @@ is named by slug, "org/slug", or id, and a retired slug still resolves.`,
 			},
 		},
 		{
-			Name: "project_create",
-			Description: `Create a project: a namespace of nodes numbered from 1. Call
-project_list first: a second project for work that belongs in an existing
-one splits a graph that edges cannot rejoin.
-
-The slug is derived from the title unless you give one, then lowercased
-and disambiguated on collision, so the slug in the response is the one
-references must use; assuming it from the title silently addresses the
-wrong project.`,
+			Name:        "project_create",
+			Description: `Create a project. Check project_list first, and use the slug the response returns.`,
 			InputSchema: objectSchema(map[string]any{
-				"title":      stringProp("Human-readable name of the project. The slug is derived from it."),
-				"slug":       stringProp("Requested slug. Defaults to one derived from the title; lowercased and disambiguated either way."),
-				"priority":   enumProp("Advisory priority of the project as a whole. Skift never sorts by it; p2 is the default.", enumChoices[skiftv1.Priority]()),
-				"vcs_url":    stringProp("Clone URL of the repository the project delivers to, as an absolute URL. Skift stores it for orchestrators and never reads it."),
+				"title":      stringProp(""),
+				"slug":       stringProp("Defaults to one derived from the title."),
+				"priority":   enumProp("", enumChoices[skiftv1.Priority]()),
+				"vcs_url":    stringProp(""),
 				"request_id": requestIDProp(),
 			}, "title"),
 			call: func(ctx context.Context, raw json.RawMessage) (proto.Message, error) {
@@ -852,23 +759,17 @@ func (s *Execution) leaseLifetime() string {
 	if s.Leases != nil {
 		return ""
 	}
-	return `
-
-Native HTTP callers heartbeat before expiry and explicitly release or complete
-with lease_id; response end or disconnect does not renew or release. Holder
-writes may renew live leases.`
+	return ` Heartbeat before expiry and release or complete it yourself: a
+disconnect does neither.`
 }
 
 // heartbeatDescription says when to renew: always, unless the transport
 // renews the leases it claims.
 func (s *Execution) heartbeatDescription() string {
 	if s.Leases != nil {
-		return `Renew a lease claimed elsewhere, or change a TTL; this session's leases
-renew themselves. A failed renewal means the lease is gone: claim again.`
+		return `Renew a lease claimed elsewhere, or change its TTL. This session's leases renew themselves.`
 	}
-	return `Renew before expiry: nothing renews a lease for you. Use a fresh request_id
-per renewal, reused only for that operation's retry. Stale or expired leases
-cannot write.`
+	return `Renew a lease before it expires; nothing renews it for you. Use a fresh request_id per renewal.`
 }
 
 // apply sends one patch. A held lease whose node the patch closed is
