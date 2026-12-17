@@ -15,7 +15,6 @@ import (
 	"strings"
 	"time"
 	"unicode"
-	"unicode/utf8"
 )
 
 // explanationDir is where a change explains the contract lines it removes.
@@ -89,9 +88,20 @@ type config struct {
 type unit struct {
 	file        string
 	first, last int
-	// text is what is shown; key is its normalised form, which units are
-	// compared and explained by.
+	// text is what is shown; key is its normalised form, which an
+	// explanation quotes.
 	text, key string
+	// code is false for prose, which is a comment or Markdown.
+	code bool
+}
+
+// id is what units are compared by. Prose may move between a comment and a
+// document, but code that becomes a comment is gone, though it reads the same.
+func (u unit) id() string {
+	if u.code {
+		return "code\x00" + u.key
+	}
+	return "prose\x00" + u.key
 }
 
 // lines names where the unit sits: "5", or "5-7" for a wrapped sentence.
@@ -122,7 +132,7 @@ func collapse(units []unit) []group {
 	var groups []group
 	at := map[string]int{}
 	for _, u := range units {
-		id := u.file + "\x00" + u.key
+		id := u.file + "\x00" + u.id()
 		i, ok := at[id]
 		if !ok {
 			i = len(groups)
@@ -272,8 +282,8 @@ func changedUnits(baseUnits []unit, now counts, removed map[string]map[int]bool)
 	baseTotal := map[string]int{}
 	baseFile := map[string]int{}
 	for _, u := range baseUnits {
-		baseTotal[u.key]++
-		baseFile[u.file+"\x00"+u.key]++
+		baseTotal[u.id()]++
+		baseFile[u.file+"\x00"+u.id()]++
 	}
 	lost := map[string]int{}
 	for k, n := range baseTotal {
@@ -286,13 +296,14 @@ func changedUnits(baseUnits []unit, now counts, removed map[string]map[int]bool)
 	taken := make([]bool, len(baseUnits))
 	for pass := 0; pass < 2; pass++ {
 		for i, u := range baseUnits {
-			id := u.file + "\x00" + u.key
-			if taken[i] || lost[u.key] <= 0 || !touches(removed[u.file], u) || (pass == 0 && fileLost[id] <= 0) {
+			id := u.id()
+			inFile := u.file + "\x00" + id
+			if taken[i] || lost[id] <= 0 || !touches(removed[u.file], u) || (pass == 0 && fileLost[inFile] <= 0) {
 				continue
 			}
 			taken[i] = true
-			lost[u.key]--
-			fileLost[id]--
+			lost[id]--
+			fileLost[inFile]--
 		}
 	}
 	var changed []unit
@@ -358,7 +369,9 @@ func removedLinesByFile(g gitRepo, base string) (map[string]map[int]bool, error)
 		if !inSurface(f) {
 			continue
 		}
-		patch, err := g.git("diff", "--unified=0", "--no-color", "--no-renames", "--no-ext-diff", base, "--", f)
+		// --text and --no-textconv, or a git attribute or a NUL byte makes
+		// git print no hunks, and the file would seem to lose nothing.
+		patch, err := g.git("diff", "--unified=0", "--text", "--no-textconv", "--no-color", "--no-renames", "--no-ext-diff", base, "--", f)
 		if err != nil {
 			return nil, err
 		}
@@ -449,14 +462,14 @@ func (r gitRepo) blobs(rev string, files []string) ([]string, error) {
 	return contents, nil
 }
 
-// counts is how often each key occurs in the contract, in all of it and in
-// each file (keyed by file, a NUL, and the key).
+// counts is how often each unit id occurs in the contract, in all of it and
+// in each file (keyed by file, a NUL, and the id).
 type counts struct {
 	total  map[string]int
 	byFile map[string]int
 }
 
-// countNow counts each key across the units of the contract in the working
+// countNow counts each unit id across the units of the contract in the working
 // tree.
 func countNow(g gitRepo) (counts, error) {
 	out, err := g.git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate")
@@ -473,16 +486,15 @@ func countNow(g gitRepo) (counts, error) {
 			continue // deleted in the working tree
 		}
 		for _, u := range parseUnits(f, string(content)) {
-			c.total[u.key]++
-			c.byFile[f+"\x00"+u.key]++
+			c.total[u.id()]++
+			c.byFile[f+"\x00"+u.id()]++
 		}
 	}
 	return c, nil
 }
 
 // normalise strips the comment marker a line starts with (//, --, #) and
-// collapses its whitespace, so that re-indenting a line, or moving it into or
-// out of a comment, leaves it the same. It strips one marker: what follows it
+// collapses its whitespace, so that re-indenting a line leaves it the same. It strips one marker: what follows it
 // may start with a marker of its own, such as the flag in "// --version 2",
 // and re-wrapping a comment must not change it.
 func normalise(line string) string {
@@ -498,39 +510,9 @@ func normalise(line string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
 
-func isWord(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' }
-
 // hasContent reports whether s has a letter or a digit.
 func hasContent(s string) bool {
 	return strings.IndexFunc(s, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) >= 0
-}
-
-// containsWords reports whether needle occurs in hay without starting or
-// ending inside a word.
-func containsWords(hay, needle string) bool {
-	first, _ := utf8.DecodeRuneInString(needle)
-	last, _ := utf8.DecodeLastRuneInString(needle)
-	from := 0
-	for {
-		i := strings.Index(hay[from:], needle)
-		if i < 0 {
-			return false
-		}
-		start, end := from+i, from+i+len(needle)
-		ok := true
-		if start > 0 && isWord(first) {
-			r, _ := utf8.DecodeLastRuneInString(hay[:start])
-			ok = !isWord(r)
-		}
-		if ok && end < len(hay) && isWord(last) {
-			r, _ := utf8.DecodeRuneInString(hay[end:])
-			ok = !isWord(r)
-		}
-		if ok {
-			return true
-		}
-		from = start + 1
-	}
 }
 
 var (
@@ -566,7 +548,7 @@ func parseUnits(file, content string) []unit {
 		default:
 			flush()
 			if hasContent(n) {
-				units = append(units, unit{file: file, first: i + 1, last: i + 1, text: t, key: n})
+				units = append(units, unit{file: file, first: i + 1, last: i + 1, text: t, key: n, code: true})
 			}
 		}
 	}
@@ -687,8 +669,7 @@ func sentenceSpans(p string) [][2]int {
 // block is one fenced quote in an explanation, and the prose after it.
 type block struct {
 	file  string
-	quote string          // its lines normalised and joined with spaces
-	keys  map[string]bool // the keys of the units parsed from it
+	keys  map[string]bool // the keys of the units it quotes
 	prose string
 }
 
@@ -728,16 +709,12 @@ var heading = regexp.MustCompile(`^#{1,6}(\s|$)`)
 // prose up to the next fence. Headings are not prose.
 func parseBlocks(file, content string) []block {
 	var blocks []block
-	var quote, raw, prose []string
+	var quote, prose []string
 	fence := ""
 	open := false
 	flush := func() {
 		if open {
-			keys := map[string]bool{}
-			for _, u := range parseUnits("fence", strings.Join(raw, "\n")) {
-				keys[u.key] = true
-			}
-			blocks = append(blocks, block{file, strings.Join(quote, " "), keys, strings.Join(prose, "\n")})
+			blocks = append(blocks, block{file, quotedKeys(quote), strings.Join(prose, "\n")})
 		}
 	}
 	for _, l := range strings.Split(content, "\n") {
@@ -754,14 +731,11 @@ func parseBlocks(file, content string) []block {
 				fence = ""
 				continue
 			}
-			raw = append(raw, t)
-			if n := normalise(t); n != "" {
-				quote = append(quote, n)
-			}
+			quote = append(quote, t)
 		case marker != "":
 			flush()
 			fence, open = marker, true
-			quote, raw, prose = nil, nil, nil
+			quote, prose = nil, nil
 		case t != "" && !heading.MatchString(t):
 			prose = append(prose, t)
 		}
@@ -770,11 +744,29 @@ func parseBlocks(file, content string) []block {
 	return blocks
 }
 
+// quotedKeys is the keys of the units a fence quotes. A fence does not say
+// what it was copied from, so it is read as code, as Markdown, and as one
+// paragraph whose wrapped lines lost their comment markers.
+func quotedKeys(lines []string) map[string]bool {
+	text := strings.Join(lines, "\n")
+	units := append(parseUnits("fence", text), parseUnits("fence.md", text)...)
+	joined := make([]string, len(lines))
+	for i, l := range lines {
+		joined[i] = normalise(l)
+	}
+	units = append(units, parseUnits("fence.md", strings.Join(joined, " "))...)
+	keys := map[string]bool{}
+	for _, u := range units {
+		keys[u.key] = true
+	}
+	return keys
+}
+
 // explainedBy names the file whose explanation covers u: a fence quoting its
 // text, followed by prose that is not a TODO. It returns "" when none does.
 func explainedBy(blocks []block, u unit) string {
 	for _, b := range blocks {
-		if (b.keys[u.key] || containsWords(b.quote, u.key)) && hasContent(b.prose) && !strings.Contains(b.prose, "TODO") {
+		if b.keys[u.key] && hasContent(b.prose) && !strings.Contains(b.prose, "TODO") {
 			return b.file
 		}
 	}

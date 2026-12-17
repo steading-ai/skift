@@ -12,7 +12,8 @@
 // lines (a wrapped sentence is one unit), and in Markdown a sentence or table
 // cell. A unit is removed or reworded when its exact text occurs fewer times
 // across the whole contract than at the merge base and it sat on a line the
-// diff removed, so extending a line, which changes it, counts.
+// diff removed, so extending a line, which changes it, counts, and so does
+// commenting out a line of code.
 // Each must be quoted in a model-changes/<slug>.md file that the change
 // adds or modifies, with prose after the quote saying why. Moving,
 // re-indenting, re-wrapping and adding text is not a change.

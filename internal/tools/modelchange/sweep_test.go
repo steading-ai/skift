@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -345,6 +346,7 @@ var _ = Describe("The model change check swept over this tree's contract", Label
 		for _, m := range mustNot {
 			jobs = append(jobs, job{name: m.name, edits: m.change(base)})
 		}
+		jobs = append(jobs, job{name: commentOutName, edits: commentOut(base)})
 		single = singleLines(base)
 		jobs = append(jobs, single...)
 		results = map[string]outcome{}
@@ -437,6 +439,35 @@ var _ = Describe("The model change check swept over this tree's contract", Label
 		)
 	})
 
+	It("reports every line of code when all of it is commented out", func() {
+		r := results[commentOutName]
+
+		Expect(r.code).To(Equal(1), r.out)
+		var lost []string
+		for _, l := range missed(base, r.out, base.paths()) {
+			p, rest, _ := strings.Cut(l, ":")
+			_, text, _ := strings.Cut(rest, ": ")
+			if lineMarker[path.Ext(p)] != "" && !isComment(text) {
+				lost = append(lost, l)
+			}
+		}
+		Expect(lost).To(BeEmpty(), "lines the check did not report:\n%s", show(lost))
+	})
+
+	It("accepts its own paste block for the whole contract, once each TODO is a reason", func() {
+		gone := results["delete the line"]
+		_, paste, found := strings.Cut(gone.out, "then fill in:\n")
+		Expect(found).To(BeTrue())
+		edits := maps.Clone(gone.job.edits)
+		edits["model-changes/all.md"] = regexp.MustCompile(`(?m)^TODO:.*$`).ReplaceAllString(paste, "A reason.")
+
+		r := newPool(base, 1).runAll([]job{{name: "explained", edits: edits}})[0]
+
+		Expect(r.err).NotTo(HaveOccurred())
+		unexplained, _, _ := strings.Cut(r.out, "\nexplained:")
+		Expect(r.code).To(Equal(0), show(strings.Split(unexplained, "\n")))
+	})
+
 	// Editing every line at once can hide one unit masking another; one at a
 	// time cannot.
 	It("reports an edit to one line alone", func() {
@@ -451,6 +482,27 @@ var _ = Describe("The model change check swept over this tree's contract", Label
 		Expect(wrong).To(BeEmpty(), "single-line edits not reported:\n%s", show(wrong))
 	})
 })
+
+const commentOutName = "comment out every line of code"
+
+// lineMarker is what starts a comment line in each kind of contract file
+// that holds code.
+var lineMarker = map[string]string{".proto": "//", ".sql": "--", ".rego": "#"}
+
+func commentOut(c contract) map[string]string {
+	return c.edit(func(p, s string) string {
+		marker := lineMarker[path.Ext(p)]
+		if marker == "" {
+			return s
+		}
+		return editLines(s, func(l string) (string, bool) {
+			if isComment(strings.TrimSpace(l)) {
+				return l, true
+			}
+			return marker + " " + l, true
+		})
+	})
+}
 
 // addColumn puts a new cell at the end of every table row, and a table's
 // cells are what the check compares, not its rows.

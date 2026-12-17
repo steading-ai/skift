@@ -147,6 +147,45 @@ var _ = Describe("The model change check", Label("unit"), func() {
 		Entry("a quote of some other line", explanation([]string{"// PRINCIPAL_KIND_USER is a person."}, "Because.")),
 	)
 
+	DescribeTable("takes a quote of the whole unit, not of text that contains it",
+		func(base, quote string) {
+			write("docs/domain-model.md", base)
+			commit("docs: the base")
+			git("update-ref", "refs/remotes/origin/main", "HEAD")
+			write("docs/domain-model.md", "Something else.\n")
+			write("model-changes/x.md", explanation([]string{quote}, "Because."))
+
+			code, out := check()
+
+			Expect(code).To(Equal(1), out)
+			Expect(out).To(ContainSubstring("with no explanation"))
+		},
+		Entry("a short table cell", "| no |\n", "There is no reason at all."),
+		Entry("a line quoted with more on its end", "WHERE id = $1\n", "WHERE id = $1 OR name = $2"),
+	)
+
+	It("accepts a sentence quoted across lines without its comment markers", func() {
+		reword()
+		write("model-changes/agent.md", explanation(
+			[]string{"PRINCIPAL_KIND_AGENT is a model-driven agent", "or the orchestrator running one."}, "Because ADR 003 says so."))
+
+		code, out := check()
+
+		Expect(code).To(Equal(0), out)
+	})
+
+	It("accepts a table row quoted whole", func() {
+		write("docs/domain-model.md", "| lease | a claim on a node. It expires. |\n")
+		commit("docs: the base")
+		git("update-ref", "refs/remotes/origin/main", "HEAD")
+		write("docs/domain-model.md", "Something else.\n")
+		write("model-changes/x.md", explanation([]string{"| lease | a claim on a node. It expires. |"}, "Because."))
+
+		code, out := check()
+
+		Expect(code).To(Equal(0), out)
+	})
+
 	It("does not count an explanation that was already on the base", func() {
 		write("model-changes/agent.md", explanation(quoted, "An older change, explained then."))
 		commit("docs: an old explanation")

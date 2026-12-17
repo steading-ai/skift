@@ -46,6 +46,30 @@ var escapes = []escape{
 		new:  "\"claim_node\"; false\n",
 		want: "input.action == \"claim_node\"",
 	},
+	{
+		name: "a SQL condition is commented out",
+		file: "internal/store/queries/artifacts.sql",
+		base: "SELECT id FROM artifacts\nWHERE org_id = $1\n  AND node_id = $2\nORDER BY id;\n",
+		old:  "  AND node_id",
+		new:  "  -- AND node_id",
+		want: "AND node_id = $2",
+	},
+	{
+		name: "a Rego condition is commented out",
+		file: "policy/skift.rego",
+		base: "package skift\n\nallow if {\n  input.principal.kind == \"user\"\n  input.action == \"claim_node\"\n}\n",
+		old:  "  input.principal",
+		new:  "  # input.principal",
+		want: "input.principal.kind == \"user\"",
+	},
+	{
+		name: "a file gains a NUL byte, which makes git call it binary",
+		file: "policy/skift.rego",
+		base: "package skift\n\nallow if input.action == \"claim_node\"\n",
+		old:  "input.action == \"claim_node\"",
+		new:  "true # \x00",
+		want: "allow if input.action == \"claim_node\"",
+	},
 }
 
 // harmless is an edit the check once reported although it only adds, moves
@@ -104,6 +128,19 @@ var _ = Describe("An edit that the check once reported but only adds, moves or r
 		},
 		sliceEntries(harmless),
 	)
+})
+
+var _ = Describe("A change that sets git attributes", Label("unit"), func() {
+	It("cannot hide a contract file from the check", func() {
+		const rego = "policy/skift.rego"
+		s := sandbox{GinkgoT().TempDir()}.mustNew(map[string]string{rego: "allow if input.principal.kind == \"user\"\n"})
+		s.mustWrite(map[string]string{rego: "allow := true\n", ".gitattributes": "policy/** -diff\n"})
+
+		code, out := s.check()
+
+		Expect(code).To(Equal(1), out)
+		Expect(out).To(ContainSubstring("policy/skift.rego:1: allow if input.principal.kind"))
+	})
 })
 
 var _ = Describe("Two files that hold the same text", Label("unit"), func() {
