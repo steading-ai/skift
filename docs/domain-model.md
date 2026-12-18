@@ -205,6 +205,8 @@ The contract between skift and whatever executes work.
 
 Without this, checking only the holder principal is not enough: an orchestrator whose lease expired and was reclaimed shares a principal across both attempts, so a late `Complete` from the abandoned attempt would succeed against work someone else now owns. The failure is silent and produces a wrong result, which is why the token exists from the first migration rather than later.
 
+A TLA+ model of this locking checks every order in which three concurrent transactions can claim, write, expire and crash around one node, and `make lint` fails when the code it covers changes without the model being confirmed. [The lease-fencing skill](../.claude/skills/lease-fencing/SKILL.md) says how to run it.
+
 TTL is requested by the client and bounded by the server, because an unbounded TTL defeats expiry entirely.
 
 Any write to the node by the holder renews the lease. `Heartbeat` renews explicitly. A systemd timer expires stale leases; expiry is an event and the node returns to the ready set. A node accumulates many leases over its life, one per attempt. Every attempt shares the node's context id, so a retry or a re-dispatch after review feedback resumes the prior session rather than starting over. A fresh slate is a new node.
