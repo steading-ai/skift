@@ -129,8 +129,8 @@ jobs:
           cache: false
       - run: make fuzz
 
-  # The lease model, which the lease-fencing step in hk.pkl only guards with
-  # a digest of the code it covers. It needs Java and TLC from mise.toml and
+  # The models under formal/, which the formal step in hk.pkl only guards
+  # with a digest of the code each covers. It needs Java and TLC from mise.toml and
   # nothing else: no Go module cache, no database.
   model:
     name: model
@@ -148,4 +148,4 @@ jobs:
         with:
           install_args: java http:tla2tools
           cache: false
-      - run: .claude/skills/lease-fencing/check.sh
+      - run: formal/check.sh

@@ -5,42 +5,18 @@ description: Use when changing how skift claims, renews, releases, expires or fe
 
 # Lease fencing
 
-Specs check the crossings someone thought of. This checks every order in which up to three concurrent transactions can touch one node and its leases, in a small model of the locking, with time passing and crashes at any step.
-
-## Run it
+The lease model lives in [formal/leases](../../../formal/leases/README.md). It checks every order in which up to three concurrent transactions can claim, write, expire and crash around one node.
 
 ```bash
-.claude/skills/lease-fencing/check.sh
+formal/check.sh leases
 ```
 
-It takes under a minute on a laptop. It needs `mise`, which installs the Java and TLC pinned in `mise.toml` if they are missing. No database is needed. `KEEP_DIR=<dir>` keeps TLC's output there.
+It takes under a minute and needs only `mise`. Every line should read `ok`.
 
-```bash
-.claude/skills/lease-fencing/check.sh --drift
-```
+When you change lease code:
 
-`--drift` only checks that the covered code still matches the model, described under "When you change the code", and needs neither Java nor TLC. `make lint` runs it as hk's `lease-fencing` step on any covered file, and CI's `model` job runs the full script.
+1. Run it. `DRIFT` means the code the model covers has changed since it was last confirmed.
+2. Follow "When the covered code changes" in [formal/README.md](../../../formal/README.md): bring the model in line with the code, run it again, and replay any failure against PostgreSQL before you call it a bug or a modelling mistake.
+3. Only then record the new digest in the `Last in sync` line of `formal/leases/README.md`.
 
-## What it checks
-
-| Rule | In plain words | If it breaks | Today |
-|---|---|---|---|
-| `OneLeasePerNode` | A node never has two unreleased leases, even without the `leases_live_idx` index behind it | Two agents do the same work | Holds |
-| `NoWriteAfterReclaim` | Once a node is claimed again, no write lands under the earlier lease | A late result overwrites the new holder's work | Holds |
-| `ExpiryIsFinal` | Once a write without a lease has gone ahead because the lease had expired, no write lands under that lease | A dead attempt comes back, or overwrites the other write | Holds |
-
-Every result line should read `ok`. `code` is the code as it stands. Every other line changes one thing and expects a rule to break, which shows that the rules can fail. `keep-expired` is the behavior before the fix in [reference.md](reference.md#what-it-found), and `clock-timestamp` is the fix that looks simpler and is worse.
-
-## When you change the code
-
-Last in sync: the commit that stopped an expired lease counting toward `human_touched`, files `93f666867fd3ca79df690cc6a336396431ef5760`
-
-The second value is a digest of the files that `covered`, beside `check.sh`, lists one path per line. `check.sh` and `hk.pkl` both read that list. The script compares a digest rather than a commit, because a squash merge discards a branch's commits.
-
-1. Run the script. `DRIFT` means that a covered file has changed, moved or gone since the last sync. The model does not read the Go or SQL, so until you do the next steps its `ok` lines describe the old code.
-2. Read the diff against the table of actions in [reference.md](reference.md#what-it-covers). If no row's behavior changed, go to step 5. If code moved to another file, update `covered`.
-3. Change the matching action in `Leases.tla` to do what the code now does, even if you suspect it is wrong. If you removed or reordered a guard, see whether a `Variant` already describes it.
-4. Run the script again. If `code` fails, read the steps TLC prints, then replay them against PostgreSQL as a spec, using `pauser` and `tracedStore` as `internal/domain/lock_order_test.go` does. If the replay reproduces it, it is a bug: fix the code and keep the spec. If not, the model is wrong: fix the action. Never weaken a rule to get a pass.
-5. Once the model describes the code, put the digest that `DRIFT` printed in `Last in sync` above, with the commit it was confirmed at. Never update it only to silence the script.
-
-What a pass covers, and what it leaves out, is in [reference.md](reference.md#bounds). To see a result as a chart, use the pstack `/statechart` skill with a config that `KEEP_DIR` leaves behind.
+What the model stands for, its bounds, and the bug it found are in [formal/leases/README.md](../../../formal/leases/README.md).

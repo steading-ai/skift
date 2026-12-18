@@ -1,6 +1,20 @@
-# Lease fencing: reference
+# Leases
 
-What the model in `Leases.tla` stands for. [SKILL.md](SKILL.md) says how to run it and what to do when the code changes.
+A TLA+ model of how skift claims, renews, releases, expires and fences a lease: every order in which up to three concurrent transactions can touch one node and its leases, in a small model of the locking, with time passing and crashes at any step. Specs check the crossings someone thought of; this checks all of them inside its bounds.
+
+Run it with `formal/check.sh leases`, or `formal/check.sh --drift leases` for the digest alone. [../README.md](../README.md) has the layout, and what to do when the covered code changes. The lease-fencing skill (`.claude/skills/lease-fencing/SKILL.md`) is how agents find it.
+
+Last in sync: the commit that stopped an expired lease counting toward `human_touched`, files `93f666867fd3ca79df690cc6a336396431ef5760`
+
+## What it checks
+
+| Rule | In plain words | If it breaks | Today |
+|---|---|---|---|
+| `OneLeasePerNode` | A node never has two unreleased leases, even without the `leases_live_idx` index behind it | Two agents do the same work | Holds |
+| `NoWriteAfterReclaim` | Once a node is claimed again, no write lands under the earlier lease | A late result overwrites the new holder's work | Holds |
+| `ExpiryIsFinal` | Once a write without a lease has gone ahead because the lease had expired, no write lands under that lease | A dead attempt comes back, or overwrites the other write | Holds |
+
+`code` in `checks` is the code as it stands. Every other row changes one thing and expects a rule to break. `keep-expired` is the behavior before the fix under [What it found](#what-it-found), and `clock-timestamp` is the fix that looks simpler and is worse.
 
 ## What it covers
 
