@@ -1,9 +1,9 @@
 amends "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Config.pkl"
 import "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Builtins.pkl"
 
-// The files the lease model covers, one path per line, shared with the
-// lease-fencing skill's check.sh.
-local leaseModel = read(".claude/skills/lease-fencing/covered").text.trim().split("\n").toList()
+// The files the lease model covers, one path per line, shared with
+// formal/check.sh.
+local leaseModel = read("formal/leases/covered").text.trim().split("\n").toList()
 
 // One step per check tool, so hk runs them concurrently and runs each only
 // when a file it covers is selected. `make lint` is `hk check --all`, which
@@ -125,15 +125,15 @@ local linters = new Mapping<String, Step> {
             effect = "read"
         }
     }
-    // A change to the code the lease model covers has to be confirmed
-    // against the model (.claude/skills/lease-fencing/SKILL.md, "When you
-    // change the code"). The covered files are listed in `covered` beside the
-    // skill, which check.sh reads too, and the step runs only the digest
-    // comparison. The model itself runs in check.yml's `model` job.
-    ["lease-fencing"] {
-        glob = leaseModel + List(".claude/skills/lease-fencing/**")
+    // A change to the code a formal model covers has to be confirmed
+    // against the model (formal/README.md, "When the covered code changes").
+    // The step runs only the digest comparison and each model's guard, which
+    // looks through all of internal/ for lease code outside `covered`. The
+    // models themselves run in check.yml's `model` job.
+    ["formal"] {
+        glob = leaseModel + List("formal/**", "internal/**/*.go")
         check = new CommandSpec {
-            command = ".claude/skills/lease-fencing/check.sh --drift"
+            command = "formal/check.sh --drift"
             effect = "read"
         }
     }

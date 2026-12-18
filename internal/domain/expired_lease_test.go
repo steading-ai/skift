@@ -16,7 +16,7 @@ import (
 // now() is the time a transaction began, so a holder's write that began
 // before its lease expired still judges the lease live afterwards. Each
 // spec lets a real TTL pass inside that window. See the Fencing section of
-// docs/domain-model.md and the lease-fencing skill.
+// docs/domain-model.md and formal/leases.
 var _ = Describe("A write to a node whose lease has expired", Label(testsupport.DBLabel), func() {
 	const ttl = 1500 * time.Millisecond
 
