@@ -130,8 +130,8 @@ jobs:
       - run: make fuzz
 
   # The lease model, which the lease-fencing step in hk.pkl only guards with
-  # a digest of the code it covers. It needs the mise tools and nothing
-  # else: no Go module cache, no database.
+  # a digest of the code it covers. It needs Java and TLC from mise.toml and
+  # nothing else: no Go module cache, no database.
   model:
     name: model
     runs-on: blacksmith-4vcpu-ubuntu-2604
@@ -146,5 +146,6 @@ jobs:
           path: ~/.local/share/mise
       - uses: jdx/mise-action@v5.3.0
         with:
+          install_args: java http:tla2tools
           cache: false
       - run: .claude/skills/lease-fencing/check.sh
