@@ -205,6 +205,8 @@ The contract between skift and whatever executes work.
 
 Without this, checking only the holder principal is not enough: an orchestrator whose lease expired and was reclaimed shares a principal across both attempts, so a late `Complete` from the abandoned attempt would succeed against work someone else now owns. The failure is silent and produces a wrong result, which is why the token exists from the first migration rather than later.
 
+The server judges a lease by the time the transaction began, so a holder's write that began before the expiry still passes while the lease is unreleased. Whoever acts on the expiry therefore releases the lease: a claim, the reaper, or a patch without that lease, which releases it as `expired` in the same transaction. A released lease never passes again.
+
 A TLA+ model of this locking checks every order in which three concurrent transactions can claim, write, expire and crash around one node, and `make lint` fails when the code it covers changes without the model being confirmed. [The lease-fencing skill](../.claude/skills/lease-fencing/SKILL.md) says how to run it.
 
 TTL is requested by the client and bounded by the server, because an unbounded TTL defeats expiry entirely.
@@ -257,7 +259,7 @@ A transaction that holds a lease's row never then waits for a node's row. Each w
 
 | Writer | Order |
 |---|---|
-| Patch | Locks each existing node it writes as it fences it, then writes the node, its events and usage. Its lease is written last: the release a `complete_node` asked for, or else the renewal. A patch that carries a lease but writes only other nodes renews the lease without locking its node |
+| Patch | Locks each existing node it writes as it fences it, then writes the node, its events and usage. Leases are written last: first any expired lease on a node it wrote is released, and the patch is rejected if the holder renewed that lease meanwhile. Then its own: the release a `complete_node` asked for, or else the renewal. A patch that carries a lease but writes only other nodes renews the lease without locking its node |
 | `ClaimNext` | Locks the node it selects with `SKIP LOCKED`, expires a stale lease on it, then creates the new lease |
 | `Claim` | Locks the node it names, waiting for it, then does as `ClaimNext` does. It holds no lease while it waits |
 | Heartbeat and release | Read the lease to find its node, lock the node, then read the lease again, since a patch that held the node may have renewed or released it meanwhile, and write it |
@@ -402,7 +404,7 @@ Immutable, append-only, time-partitioned. Every mutation writes one.
 | `before`, `after` | The change |
 | `occurred_at` | |
 
-Serves audit, agent context recovery, and the change notification stream. Whether a human principal has ever written to a node is derived from its events and exposed on the node.
+Serves audit, agent context recovery, and the change notification stream. Whether a human principal has ever written to a node is derived from its events and exposed on the node. An `expire_lease` event does not count: it names whoever's write released the lease, and filing a child under a node releases an expired lease on it without writing to it.
 
 ## Comment
 

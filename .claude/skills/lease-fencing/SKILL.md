@@ -27,17 +27,13 @@ It takes under a minute on a laptop. It needs `mise`, which installs the Java an
 |---|---|---|---|
 | `OneLeasePerNode` | A node never has two unreleased leases, even without the `leases_live_idx` index behind it | Two agents do the same work | Holds |
 | `NoWriteAfterReclaim` | Once a node is claimed again, no write lands under the earlier lease | A late result overwrites the new holder's work | Holds |
-| `ExpiryIsFinal` | Once a write without a lease has gone ahead because the lease had expired, no write lands under that lease | See the known finding | **Broken** |
+| `ExpiryIsFinal` | Once a write without a lease has gone ahead because the lease had expired, no write lands under that lease | A dead attempt comes back, or overwrites the other write | Holds |
 
-Every result line should read `ok`. `code` is the code as it stands. `known-finding` expects `ExpiryIsFinal` to break. The `no-*` lines each remove one guard and expect a rule to break, which shows that the rules can fail. `clock-timestamp` and `release-expired` are candidate fixes.
-
-## Known finding
-
-PostgreSQL's `now()` is the time the transaction began, so a heartbeat or patch that begins just before its lease expires can still renew it, or write under it, after a person has completed the node without the lease. The steps, the replay against PostgreSQL and the two modelled fixes are in [reference.md](reference.md#known-finding). When this is fixed, make the fix the model's `code` variant, check `ExpiryIsFinal` on the `code` line, and keep today's behavior as a variant that must break it.
+Every result line should read `ok`. `code` is the code as it stands. Every other line changes one thing and expects a rule to break, which shows that the rules can fail. `keep-expired` is the behavior before the fix in [reference.md](reference.md#what-it-found), and `clock-timestamp` is the fix that looks simpler and is worse.
 
 ## When you change the code
 
-Last in sync: commit `5f9f272`, files `ef4010612ec08363759a183bd2a0d8d1eef867f7`
+Last in sync: the commit that stopped an expired lease counting toward `human_touched`, files `93f666867fd3ca79df690cc6a336396431ef5760`
 
 The second value is a digest of the files that `covered`, beside `check.sh`, lists one path per line. `check.sh` and `hk.pkl` both read that list. The script compares a digest rather than a commit, because a squash merge discards a branch's commits.
 

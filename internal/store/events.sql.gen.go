@@ -379,7 +379,7 @@ func (q *Queries) ListEventsFromPosition(ctx context.Context, arg ListEventsFrom
 const nodeHumanTouched = `-- name: NodeHumanTouched :one
 SELECT EXISTS (
     SELECT 1 FROM events
-    WHERE org_id = $1 AND node_id = $2 AND principal_kind = 'user'
+    WHERE org_id = $1 AND node_id = $2 AND principal_kind = 'user' AND op <> 'expire_lease'
 )::boolean AS human_touched
 `
 
@@ -390,6 +390,8 @@ type NodeHumanTouchedParams struct {
 
 // Whether a user principal has ever written to a node. Derived from the
 // log, never stored: see the Event section of docs/domain-model.md.
+// An expire_lease event names whoever's write released the lease, who need
+// not have written to the node itself, so it does not count.
 func (q *Queries) NodeHumanTouched(ctx context.Context, arg NodeHumanTouchedParams) (bool, error) {
 	row := q.db.QueryRow(ctx, nodeHumanTouched, arg.OrgID, arg.NodeID)
 	var human_touched bool

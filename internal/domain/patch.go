@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -478,6 +479,9 @@ func applyOnce(ctx context.Context, tx store.Tx, pol *policy.Bundle, orgID strin
 		if err := CheckAcyclic(ctx, tx, orgID, a.touched); err != nil {
 			return nil, err
 		}
+		if err := a.expireLapsed(ctx); err != nil {
+			return nil, err
+		}
 		if err := a.settleLease(ctx); err != nil {
 			return nil, err
 		}
@@ -638,6 +642,9 @@ type applier struct {
 	created map[string]bool
 	// fenced are the existing nodes already checked and locked.
 	fenced map[string]bool
+	// lapsed are the expired leases the fence passed over, still to be
+	// released.
+	lapsed []store.Lease
 	// nextNumber is the next unused number of the block allocated for the
 	// patch's create_node operations.
 	nextNumber int64
@@ -724,11 +731,62 @@ func (a *applier) fence(ctx context.Context, nodeID string) error {
 	a.fenced[nodeID] = true
 	switch {
 	case held == nil:
-		return nil
+		return a.noteLapsed(ctx, nodeID)
 	case a.lease == nil:
 		return fmt.Errorf("node %s: %w", nodeID, ErrLeaseRequired)
 	case *held != a.lease.ID:
 		return fmt.Errorf("node %s: %w", nodeID, ErrLeaseMismatch)
+	}
+	return nil
+}
+
+// noteLapsed keeps the expired lease on a node the fence admitted a write
+// to, if there is one, for expireLapsed.
+func (a *applier) noteLapsed(ctx context.Context, nodeID string) error {
+	lease, err := a.tx.GetUnreleasedLease(ctx, store.GetUnreleasedLeaseParams{OrgID: a.orgID, NodeID: nodeID})
+	if errors.Is(err, store.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read lease on node %s: %w", nodeID, err)
+	}
+	a.lapsed = append(a.lapsed, lease)
+	return nil
+}
+
+// expireLapsed releases, as expired, every lease the patch wrote past. The
+// holder may have a write in flight that began before the expiry, and
+// now() is the time its transaction began, so to that write the lease is
+// live until it is released.
+//
+// A patch by the holder that writes only other nodes renews the lease
+// without locking its node, so a lease may have been renewed since the
+// fence. The node is then held, and the patch is rejected.
+//
+// Like settleLease, it runs after every node lock the patch takes. See the
+// Lock order section of docs/domain-model.md.
+func (a *applier) expireLapsed(ctx context.Context) error {
+	if len(a.lapsed) == 0 {
+		return nil
+	}
+	ids := make([]string, len(a.lapsed))
+	for i, l := range a.lapsed {
+		ids[i] = l.ID
+	}
+	expired, err := a.expire(ctx, a.lapsed, func() ([]store.Lease, error) {
+		return a.tx.ExpireLeases(ctx, store.ExpireLeasesParams{OrgID: a.orgID, Ids: ids})
+	})
+	if err != nil {
+		return err
+	}
+	for _, l := range a.lapsed {
+		if slices.ContainsFunc(expired, func(e store.Lease) bool { return e.ID == l.ID }) {
+			continue
+		}
+		if a.lease == nil {
+			return fmt.Errorf("node %s: %w", l.NodeID, ErrLeaseRequired)
+		}
+		return fmt.Errorf("node %s: %w", l.NodeID, ErrLeaseMismatch)
 	}
 	return nil
 }
