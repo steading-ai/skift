@@ -553,98 +553,98 @@ checksum = "sha256:849d380ab0a64d9098e7d3a2de28beb73841c3b255c8284f019ccd8748c5e
 url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_windows_hotspot_25.0.5.1_2.zip"
 
 [[tools.nfpm]]
-version = "2.49.0"
+version = "2.49.2"
 backend = "aqua:goreleaser/nfpm"
-specifiers = ["2.49.0"]
+specifiers = ["2.49.2"]
 
 [tools.nfpm."platforms.linux-arm64"]
-checksum = "sha256:d4eee71839e92c68cbd3b101640bad32d2856fc551acae0635be9118e48c9d9c"
-url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/737715189"
+checksum = "sha256:c8fbda66464c76d0dff238ac6edbca5d818c14b333a10611f7dd9a492b7cefde"
+url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/868455024"
 provenance = "cosign"
 
 [tools.nfpm."platforms.linux-arm64-musl"]
-checksum = "sha256:d4eee71839e92c68cbd3b101640bad32d2856fc551acae0635be9118e48c9d9c"
-url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/737715189"
+checksum = "sha256:c8fbda66464c76d0dff238ac6edbca5d818c14b333a10611f7dd9a492b7cefde"
+url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/868455024"
 provenance = "cosign"
 
 [tools.nfpm."platforms.linux-x64"]
-checksum = "sha256:2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7"
-url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/737715191"
+checksum = "sha256:494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15"
+url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/868454970"
 provenance = "cosign"
 
 [tools.nfpm."platforms.linux-x64-musl"]
-checksum = "sha256:2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7"
-url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/737715191"
+checksum = "sha256:494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15"
+url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/868454970"
 provenance = "cosign"
 
 [tools.nfpm."platforms.macos-arm64"]
-checksum = "sha256:27728af45782962ab59a8ff13ae041c7d955fe51dd94ab7883d9c5966a233f5d"
-url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Darwin_arm64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/737715239"
+checksum = "sha256:fefbb37d38ab236eb467d01ae231354e87bdeca49556fab0a3799d75de1900c5"
+url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/868455028"
 provenance = "cosign"
 
 [tools.nfpm."platforms.macos-x64"]
-checksum = "sha256:182ba6c5ded85c87bf276dd80c0ecfd8a2f8b25f7db6ac5fb999557c5b4258ce"
-url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Darwin_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/737715192"
+checksum = "sha256:9d1da4552d61985a234904fb09323b0df334392e439f5957e3bff85408e71d1e"
+url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Darwin_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/868455022"
 provenance = "cosign"
 
 [tools.nfpm."platforms.windows-x64"]
-checksum = "sha256:e410472f50b580c05087acc9a8e62bbe617a9e17226aff274f207c3b1bd31c5f"
-url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Windows_x86_64.zip"
-url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/737715267"
+checksum = "sha256:bff0281ea31e9606b203809750309073b7a721bac09e6d866b9b917125c73aa0"
+url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Windows_x86_64.zip"
+url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/868455025"
 provenance = "cosign"
 
 [[tools.opa]]
-version = "1.23.0"
+version = "1.23.2"
 backend = "aqua:open-policy-agent/opa"
-specifiers = ["1.23.0"]
+specifiers = ["1.23.2"]
 
 [tools.opa."platforms.linux-arm64"]
-checksum = "sha256:488a597d39a09eb2909663f75d6ab918bcf38cd31a67c4475eb73313938fbd6b"
+checksum = "sha256:180f52928b6463ea98c00888bcc2b099cfe2a0bbe1ba167d30c3fe9a1ea050cb"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_linux_arm64_static"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797118247"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.2/opa_linux_arm64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/857484726"
 
 [tools.opa."platforms.linux-arm64-musl"]
-checksum = "sha256:488a597d39a09eb2909663f75d6ab918bcf38cd31a67c4475eb73313938fbd6b"
+checksum = "sha256:180f52928b6463ea98c00888bcc2b099cfe2a0bbe1ba167d30c3fe9a1ea050cb"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_linux_arm64_static"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797118247"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.2/opa_linux_arm64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/857484726"
 
 [tools.opa."platforms.linux-x64"]
-checksum = "sha256:5a3fe2aee94c370a5cdf59acca2101e2a48ae17d2cf911d45f0af6cdd3fe4e6a"
+checksum = "sha256:287fd4055e516c612d6beaf04d29413cdea2c3bcbac57d8e0b385f83ec025c5b"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_linux_amd64_static"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797118114"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.2/opa_linux_amd64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/857484591"
 
 [tools.opa."platforms.linux-x64-musl"]
-checksum = "sha256:5a3fe2aee94c370a5cdf59acca2101e2a48ae17d2cf911d45f0af6cdd3fe4e6a"
+checksum = "sha256:287fd4055e516c612d6beaf04d29413cdea2c3bcbac57d8e0b385f83ec025c5b"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_linux_amd64_static"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797118114"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.2/opa_linux_amd64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/857484591"
 
 [tools.opa."platforms.macos-arm64"]
-checksum = "sha256:d20ed65d9aefffa419eb59a270f95f00104d98177649c292eb2761eaa1e03651"
+checksum = "sha256:be2c309fcc165ff6a8b265ff04b5e96be8b7898c9e3f655542d3a40999479088"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_darwin_arm64_static"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797117966"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.2/opa_darwin_arm64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/857484462"
 
 [tools.opa."platforms.macos-x64"]
-checksum = "sha256:d62067007a9473aa9d7efc5936e901d7ef49afffdbcdadf23f5daa95045f9903"
+checksum = "sha256:69ba51f90105339b3803f57a855d01f8db1480616cd2a35d5630c3063aac1358"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_darwin_amd64"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797117959"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.2/opa_darwin_amd64"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/857484459"
 
 [tools.opa."platforms.windows-x64"]
-checksum = "sha256:ceac79fc9f9ee73a27429e8f291f8841d6638768db2e93be2bab277f5fdfaf1c"
+checksum = "sha256:756e0cef0728faa766bdb3658398cc2217d54d131f8a9fb1fe1736f1172b9f56"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_windows_amd64.exe"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797118270"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.2/opa_windows_amd64.exe"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/857484766"
 
 [[tools.rumdl]]
 version = "0.3.11"
