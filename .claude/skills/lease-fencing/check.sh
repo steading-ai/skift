@@ -23,6 +23,12 @@ if [ "$#" -gt 1 ]; then
   exit 2
 fi
 failed=0
+# KEEP_DIR, made absolute now, relative to where the script was run.
+keep=
+if [ "$drift_only" = 0 ] && [ -n "${KEEP_DIR:-}" ]; then
+  mkdir -p "$KEEP_DIR"
+  keep=$(cd "$KEEP_DIR" && pwd)
+fi
 
 # The covered files, one path per line, in a file hk reads as well. Read
 # with a loop, as macOS's bash 3.2 has no mapfile.
@@ -40,6 +46,18 @@ if [ "${#covered[@]}" -eq 0 ]; then
 fi
 
 root=$(git -C "$here" rev-parse --show-toplevel)
+# A covered file that was renamed or deleted is drift as much as an edit is.
+missing=()
+for path in "${covered[@]}"; do
+  [ -f "$root/$path" ] || missing+=("$path")
+done
+if [ "${#missing[@]}" -gt 0 ]; then
+  echo "DRIFT covered code was renamed or deleted since the lease model was last checked against it:"
+  printf '        %s\n' "${missing[@]}"
+  echo "      Use the lease-fencing skill (.claude/skills/lease-fencing/SKILL.md), \"When you change the code\","
+  echo "      and update $here/covered to the files that now hold that code."
+  exit 1
+fi
 # A digest of the files rather than a commit, which a squash merge discards.
 digest=$(cd "$root" && cat "${covered[@]}" | git hash-object --stdin)
 if grep -q "^Last in sync: .*\`$digest\`" "$here/SKILL.md"; then
@@ -54,18 +72,17 @@ if [ "$drift_only" = 1 ]; then
   exit "$failed"
 fi
 
-java_tool="java@temurin-25"
-tlc_tool="http:tla2tools[url=https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar,checksum=sha256:936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88]@1.7.4"
+# Java and TLC are pinned in mise.toml and mise.lock, like every other tool.
+cd "$root"
+# Installs only what is missing, so a run leaves mise.lock alone.
+if ! mise which java >/dev/null 2>&1 || ! mise where http:tla2tools >/dev/null 2>&1; then
+  mise install --quiet java http:tla2tools >&2
+fi
+java=$(mise which java)
+jar=$(mise where http:tla2tools)/tla2tools.jar
 
-# From / so the tools stay out of the repository's mise.toml and mise.lock.
-cd /
-mise install "$java_tool" "$tlc_tool" >&2
-java=$(mise which java --tool "$java_tool")
-jar=$(mise where "$tlc_tool")/tla2tools.jar
-
-if [ -n "${KEEP_DIR:-}" ]; then
-  out=$KEEP_DIR
-  mkdir -p "$out"
+if [ -n "$keep" ]; then
+  out=$keep
 else
   out=$(mktemp -d)
   trap 'rm -rf "${out:?}"' EXIT

@@ -78,6 +78,21 @@ var _ = Describe("Lint and package boundaries", Label("unit", "slow"), func() {
 		Expect(string(session.Out.Contents()) + string(session.Err.Contents())).To(ContainSubstring("Use the lease-fencing skill (.claude/skills/lease-fencing/SKILL.md)"))
 	})
 
+	It("Renaming a file the lease model covers fails lint, naming the file and the skill", func() {
+		By("given a copy of the tree")
+		dir := checkout()
+
+		By("when internal/domain/claim_node.go is renamed")
+		Expect(os.Rename(filepath.Join(dir, "internal/domain/claim_node.go"), filepath.Join(dir, "internal/domain/claim_one.go"))).To(Succeed())
+		session := hkStep(dir, "lease-fencing")
+
+		By("then the step fails, naming the missing file and sending the reader to the skill")
+		Expect(session).NotTo(gexec.Exit(0))
+		out := string(session.Out.Contents()) + string(session.Err.Contents())
+		Expect(out).To(ContainSubstring("internal/domain/claim_node.go"))
+		Expect(out).To(ContainSubstring("Use the lease-fencing skill (.claude/skills/lease-fencing/SKILL.md)"))
+	})
+
 	It("A template injection in a workflow fails lint", func() {
 		By("given a workflow whose run step interpolates the pull request's title")
 		dir := checkout()
