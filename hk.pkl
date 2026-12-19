@@ -5,6 +5,7 @@ import "package://github.com/jdx/hk/releases/download/v2.17.0/hk@2.17.0#/Builtin
 // formal/check.sh.
 local leaseModel = read("formal/leases/covered").text.trim().split("\n").toList()
 local lockModel = read("formal/locks/covered").text.trim().split("\n").toList()
+local watchModel = read("formal/watch/covered").text.trim().split("\n").toList()
 
 // One step per check tool, so hk runs them concurrently and runs each only
 // when a file it covers is selected. `make lint` is `hk check --all`, which
@@ -132,7 +133,7 @@ local linters = new Mapping<String, Step> {
     // looks through all of internal/ for lease code outside `covered`. The
     // models themselves run in check.yml's `model` job.
     ["formal"] {
-        glob = leaseModel + lockModel + List("formal/**", "internal/**/*.go", "internal/**/*.sql")
+        glob = leaseModel + lockModel + watchModel + List("formal/**", "internal/**/*.go", "internal/**/*.sql")
         check = new CommandSpec {
             command = "formal/check.sh --drift"
             effect = "read"
