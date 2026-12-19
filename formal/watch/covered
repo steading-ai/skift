@@ -1,0 +1,4 @@
+internal/domain/watch.go
+internal/store/store.go
+internal/store/queries/events.sql
+internal/store/migrations/00016_events_stream.sql
