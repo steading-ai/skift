@@ -141,4 +141,4 @@ The walking skeleton, in one sentence: one organization, one project, over a uni
 
 It includes the correctness work that is cheap now and expensive later: lease fencing, the advisory lock on edge-mutating patches, cycle detection over the combined wait relation, in-transaction patch authorization, and fixed structural ceilings.
 
-Deferred until that runs daily: artifacts, search, comments, the change stream, tsnet, the MCP server, delegation, rate limits, budgets. Milestones beyond it are in the [roadmap](roadmap.md).
+Deferred until that runs daily: artifacts, search, comments, tsnet, the MCP server, delegation, rate limits, budgets. Milestones beyond it are in the [roadmap](roadmap.md).

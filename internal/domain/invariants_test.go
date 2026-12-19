@@ -735,7 +735,7 @@ var _ = Describe("Concurrency and failure", Label(testsupport.DBLabel), func() {
 		events, err := s.Queries().ListEventsForNode(ctx, store.ListEventsForNodeParams{OrgID: g.org, NodeID: &otherNode.ID, PageSize: 100})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(events).To(BeEmpty())
-		stream, err := s.Queries().ListEventsAfter(ctx, store.ListEventsAfterParams{OrgID: g.org, AfterID: "", PageSize: 1000})
+		stream, err := s.Queries().ListEventsFromPosition(ctx, store.ListEventsFromPositionParams{OrgID: g.org, Seen: []string{}, Ops: []string{}, PageSize: 1000})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(stream).NotTo(BeEmpty())
 		for _, ev := range stream {

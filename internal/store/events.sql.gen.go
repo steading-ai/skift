@@ -145,57 +145,6 @@ func (q *Queries) ListEventPositionsFrom(ctx context.Context, arg ListEventPosit
 	return items, nil
 }
 
-const listEventsAfter = `-- name: ListEventsAfter :many
-SELECT id, org_id, project_id, node_id, principal_id, principal_kind, on_behalf_of, identity_scheme, request_id, op, reason, before, after, occurred_at, policy_version, tx_id FROM events
-WHERE org_id = $1 AND id > $2
-ORDER BY id
-LIMIT $3
-`
-
-type ListEventsAfterParams struct {
-	OrgID    string `db:"org_id"`
-	AfterID  string `db:"after_id"`
-	PageSize int32  `db:"page_size"`
-}
-
-// The stream: everything in an organization after a cursor, oldest first.
-func (q *Queries) ListEventsAfter(ctx context.Context, arg ListEventsAfterParams) ([]Event, error) {
-	rows, err := q.db.Query(ctx, listEventsAfter, arg.OrgID, arg.AfterID, arg.PageSize)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []Event{}
-	for rows.Next() {
-		var i Event
-		if err := rows.Scan(
-			&i.ID,
-			&i.OrgID,
-			&i.ProjectID,
-			&i.NodeID,
-			&i.PrincipalID,
-			&i.PrincipalKind,
-			&i.OnBehalfOf,
-			&i.IdentityScheme,
-			&i.RequestID,
-			&i.Op,
-			&i.Reason,
-			&i.Before,
-			&i.After,
-			&i.OccurredAt,
-			&i.PolicyVersion,
-			&i.TxID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listEventsForNode = `-- name: ListEventsForNode :many
 SELECT id, org_id, project_id, node_id, principal_id, principal_kind, on_behalf_of, identity_scheme, request_id, op, reason, before, after, occurred_at, policy_version, tx_id FROM events
 WHERE org_id = $1 AND node_id = $2
