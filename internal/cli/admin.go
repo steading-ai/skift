@@ -6,7 +6,9 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"slices"
 	"strconv"
+	"strings"
 	"syscall"
 
 	"github.com/spf13/cobra"
@@ -53,11 +55,12 @@ func newBootstrapCommand() *cobra.Command {
 caller on the unix socket with the given numeric uid resolves to. Print
 both.
 
-The principal is a user unless --kind agent says otherwise. An agent is
-for a worker that must not answer gates or place holds: it joins an
-organization that already exists, so bootstrap its first user first. A uid
-already held by a principal of the other kind is refused, so a rerun
-without --kind never reports an agent as a user, and never promotes one.
+The principal is a user unless --kind says otherwise. An agent is a
+worker, and an orchestrator runs agents and reports what they cost.
+Neither can answer a gate or place a hold, and each joins an organization
+that already exists, so bootstrap its first user first. A uid already held
+by a principal of another kind is refused, so a rerun without --kind never
+reports an agent as a user, and never promotes one.
 
 The command is idempotent. An organization already carrying the name is
 adopted rather than duplicated, and so is a principal already holding the
@@ -71,8 +74,9 @@ With --tailscale-node, the same principal is also what a caller from that
 tailnet node resolves to, when the service is serving the tailnet. The
 value is the node's stable id, "tailscale status --json | jq -r .Self.ID"
 on the node itself. A node already bound to the principal is adopted; one
-bound to any other principal is refused. For an agent on another machine,
-the uid is only a label on the server: pass one no person uses there.`,
+bound to any other principal is refused. For a caller on another machine
+that is not a person, the uid is only a label on the server: pass one no
+person uses there.`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			uid, err := strconv.ParseUint(args[0], 10, 32)
@@ -82,14 +86,14 @@ the uid is only a label on the server: pass one no person uses there.`,
 			if args[1] == "" {
 				return usage("skift admin bootstrap: the organization name must not be empty")
 			}
-			if opts.kind != admin.KindUser && opts.kind != admin.KindAgent {
-				return usage("skift admin bootstrap: --kind %q is not accepted; the accepted values are %q and %q", opts.kind, admin.KindUser, admin.KindAgent)
+			if !slices.Contains(admin.BootstrapKinds, opts.kind) {
+				return usage("skift admin bootstrap: --kind %q is not accepted; the accepted values are %s", opts.kind, strings.Join(admin.BootstrapKinds, ", "))
 			}
 			return runBootstrap(cmd, opts, admin.BootstrapParams{UID: uint32(uid), OrgName: args[1], TailscaleNode: opts.tailscaleNode, Kind: opts.kind})
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&opts.kind, "kind", admin.KindUser, "kind of the principal: user or agent")
+	f.StringVar(&opts.kind, "kind", admin.KindUser, "kind of the principal: user, agent, or orchestrator")
 	f.StringVar(&opts.tailscaleNode, "tailscale-node", "", "stable id of a tailnet node the same principal calls from")
 	f.StringVar(&opts.databaseURL, "database-url", os.Getenv(databaseURLEnv), "PostgreSQL connection URL (default: $"+databaseURLEnv+")")
 	f.StringVar(&opts.logLevel, "log-level", "info", "minimum log level: debug, info, warn, error")

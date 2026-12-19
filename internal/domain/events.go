@@ -31,7 +31,7 @@ var (
 // Every event the patch writes records it verbatim.
 type Actor struct {
 	PrincipalID string
-	// PrincipalKind is `user`, `agent`, or `service`.
+	// PrincipalKind is `user`, `agent`, `orchestrator`, or `service`.
 	PrincipalKind string
 	// IdentityScheme is the transport identity the actor arrived with:
 	// `unix`, `tailscale`, `oidc`, or `token`.

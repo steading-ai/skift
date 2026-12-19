@@ -52,25 +52,30 @@ enum Priority {
 enum AssigneeKind {
   // ASSIGNEE_KIND_UNSPECIFIED is the zero value: the node is agent-eligible.
   ASSIGNEE_KIND_UNSPECIFIED = 0;
-  // ASSIGNEE_KIND_AGENT restricts completion to agent principals.
+  // ASSIGNEE_KIND_AGENT is work for an agent or an orchestrator. A user may
+  // complete it too.
   ASSIGNEE_KIND_AGENT = 1;
   // ASSIGNEE_KIND_USER restricts completion to user principals, making the
   // node a gate that only a person can satisfy.
   ASSIGNEE_KIND_USER = 2;
 }
 
-// PrincipalKind classifies who acts: a person, an agent, or a service.
+// PrincipalKind classifies who acts: a person, an agent, an orchestrator, or
+// a service.
 enum PrincipalKind {
   // PRINCIPAL_KIND_UNSPECIFIED is the zero value and carries no meaning.
   PRINCIPAL_KIND_UNSPECIFIED = 0;
   // PRINCIPAL_KIND_USER is a human.
   PRINCIPAL_KIND_USER = 1;
-  // PRINCIPAL_KIND_AGENT is a model-driven agent or the orchestrator running
-  // one.
+  // PRINCIPAL_KIND_AGENT is a model-driven agent.
   PRINCIPAL_KIND_AGENT = 2;
   // PRINCIPAL_KIND_SERVICE is a non-interactive service such as a notifier or
   // an indexer.
   PRINCIPAL_KIND_SERVICE = 3;
+  // PRINCIPAL_KIND_ORCHESTRATOR is a process that claims work, runs agents on
+  // it, and reports what they cost. It may do what an agent may, and is
+  // refused at a gate or a hold as an agent is.
+  PRINCIPAL_KIND_ORCHESTRATOR = 4;
 }
 
 // EdgeKind names the relation an edge expresses. Only BLOCKS affects

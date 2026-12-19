@@ -18,7 +18,7 @@ The Connect API is the only way in. Agents, humans, orchestrators, the CLI, the 
 
 ## 3. Agents and humans are principals, not roles
 
-A principal is a user, an agent, or a service. All principals use the same API. What differs is authorization policy, evaluated per request from the principal, the action, and the resource. A gate that only a human can pass is an ordinary node plus a policy rule.
+A principal is a user, an agent, an orchestrator, or a service. All principals use the same API. What differs is authorization policy, evaluated per request from the principal, the action, and the resource. A gate that only a human can pass is an ordinary node plus a policy rule.
 
 **Says no to**: An agent-only API and a human-only API. Special-casing "bot" accounts. Workflow features that exist because policy could not express them.
 
