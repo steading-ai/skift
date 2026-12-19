@@ -43,7 +43,7 @@ Each variant row's bounds sit inside `code`'s, so each counterexample is a path 
 | `OpenBoundary`, `OpenRows` | `origin` in `domain/watch.go`, with `SnapshotXMin` and `ListEventPositionsFrom` in `queries/events.sql`. Two statements in one `WithTx` transaction |
 | `ReadBoundary`, `ReadPage` | `read` in `domain/watch.go`, with `SnapshotXMin` and `ListEventsFromPosition`. Two statements again. `BoundaryTakenLate` is only for `boundary-after-rows` |
 | `Delivers` | The `send` of each event in `catchUp`, with the cursor `encodeCursor(w.after(b, i+1))` |
-| `PageDone` | `w.pos = next` where `next` is `w.after(b, len(b.events))`. The model hands out a cursor on every page, even an empty one. The code does so on an empty page only when `refresh` holds, see [Left out](#left-out) |
+| `PageDone` | `w.pos = next` where `next` is `w.after(b, len(b.events))`. The model hands out a cursor on every page, even an empty one. The code does so on an empty page only when `refresh` holds, see [Left out](#bounds) |
 | `Resumes` | `decodeCursor` and `resume = &p` in `WatchEvents` |
 | `Matches`, `Before`, `FirstN` | The `WHERE`, `ORDER BY tx_id, id` and `LIMIT` of `ListEventsFromPosition` |
 | `AfterPos` | `after` in `domain/watch.go` |
