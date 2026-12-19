@@ -6,7 +6,7 @@ A TLA+ model of the order in which skift's writers take locks: every order in wh
 
 Run it with `formal/check.sh locks`, or `formal/check.sh --drift locks` for the digest alone. [The guide to the formal models](../README.md) has the layout, and what to do when the covered code changes.
 
-Last in sync: the commit that moved the lease model to `formal/` (#228), files `afc4ed28c7c3c10aecae523b03accd46e3521565`
+Last in sync: the change that added this model (#231), files `942915c0c4d01986c972079070280a5fcb18ccf7`
 
 ## What it checks
 
@@ -31,7 +31,7 @@ Last in sync: the commit that moved the lease model to `formal/` (#228), files `
 | `patch-expire-early` | A patch releases an expired lease as it fences the node, before it locks the next, instead of last as #212 does | `NoLeaseDeadlock` | A patch releases the lease of node 1, then waits for node 2. A second patch holds node 2 and carries that lease |
 | `heartbeat-lease-first` | A heartbeat writes the lease before it locks the node, the order #201 removed | `NoLeaseDeadlock` | The heartbeat holds the lease and waits for the node. A patch on that node holds it and waits to renew the lease |
 | `claim-lease-first` | `ClaimNode` releases a stale lease before it locks the node, instead of holding no lease while it waits | `NoLeaseDeadlock` | The claim holds the stale lease and waits for the node. A patch on the node holds it and waits to release the same lease |
-| `reaper-lease-first` | The reaper releases the expired leases and then waits for their nodes, as before #201 | `NoLeaseDeadlock` | The reaper holds the lease and waits for the node. A claim holds the node and waits for the lease |
+| `reaper-lease-first` | The reaper releases the expired leases and then waits for their nodes, as before #201 | `NoLeaseDeadlock` | The reaper holds the lease and waits for the node, while a transaction holding that node waits for the lease. TLC's shortest trace has a patch holding the node; a claim holding it reaches the same cycle |
 | `reaper-waits` | The reaper waits for a node instead of skipping it, on top of `sorted-writes` | `NoDeadlock` | The reaper holds node 2 and waits for node 1. A patch holds node 1 and waits for node 2, though it locked its nodes in order |
 
 `patch-lease-early`, `heartbeat-lease-first` and `reaper-lease-first` are the orders #201 removed, and `patch-expire-early` is the order #212 avoided. `claim-lease-first` is not a past bug: the doc says `ClaimNode` "holds no lease while it waits", and this is what happens if it does. Before #201 the wait for the node was the foreign key check of an event insert against a `FOR UPDATE` lock, and the model treats it as the wait for the node that it was.
@@ -40,7 +40,7 @@ Last in sync: the commit that moved the lease model to `formal/` (#228), files `
 
 | Action in `Locks.tla` | Code |
 |---|---|
-| `PatchBegins` | `Apply` in `domain/patch.go`: a patch that writes one or two existing nodes in the order its operations name them, with or without a lease. Filing a child under a node (`createNode`) and adding a blocker to it (`link`) are patches that write that node |
+| `PatchBegins` | `Apply` in `domain/patch.go`, and the operations that fence a node or settle a lease through it, in `domain/complete.go`, `domain/hold.go`, `domain/artifact.go` and `domain/usage.go`: a patch that writes one or two existing nodes in the order its operations name them, with or without a lease. Filing a child under a node (`createNode`) and adding a blocker to it (`link`) are patches that write that node |
 | `GraphLocked` | `mutatesWaits` and `lockOrganization` in `domain/patch.go`, and `LockNamespaced` in `queries/locks.sql` |
 | `PatchLocks` | `fence` in `domain/patch.go`: `LockNode` in `queries/nodes.sql`, then `NodeLiveLease`, then `noteLapsed` |
 | `PatchExpires` | `expireLapsed` in `domain/patch.go` and `ExpireLeases` in `queries/leases.sql` |
@@ -73,6 +73,7 @@ Two nodes, whose leases a claim creates, and no clock. `code` and `sorted-writes
 ## Left out
 
 - **Other rows a writer locks.** The idempotency key, which only a retry of the same request waits for, the project's node number counter, the claim cursor, a blob an artifact is attached to, and a comment. None is taken after a lease row, so none changes `NoLeaseDeadlock`, but a blob or a cursor can add deadlocks of their own to `NoDeadlock`.
+- **The projects lock.** `lockProjects` in `domain/project.go` takes an advisory lock (`skift:projects`) first in project creation, to serialize slug allocation. Project creation locks no node and no lease, so it takes no part in a cycle through one, and the file is covered so that a change to it is read against this model.
 - **`FOR KEY SHARE` against `FOR UPDATE`.** A comment, an edge or an event that references a node waits for `ClaimNext`'s `FOR UPDATE`, and no other lock. `ClaimNext` waits for no node, and the lease row it can wait for is held only by a writer at the end of its transaction, so the wait ends. That is read from the code and not checked. The change of `LockNode` from `FOR UPDATE` to `FOR NO KEY UPDATE` in #201 is checked by `internal/domain/lock_order_test.go` alone.
 - **The statement timeout and `deadlock_timeout`.** A long wait that ends in a timeout is not a deadlock.
 - **Whether a lease's writes are right.** `internal/domain/expired_lease_test.go` and [the lease model](../leases/README.md) cover that: fencing, expiry and reclaiming.

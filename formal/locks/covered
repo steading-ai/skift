@@ -2,9 +2,14 @@ internal/domain/patch.go
 internal/domain/lease.go
 internal/domain/claim_node.go
 internal/domain/reap.go
+internal/domain/complete.go
 internal/store/store.go
 internal/store/ready.go
 internal/store/queries/leases.sql
 internal/store/queries/nodes.sql
 internal/store/queries/locks.sql
+internal/domain/hold.go
+internal/domain/artifact.go
+internal/domain/usage.go
+internal/domain/project.go
 internal/store/migrations/00006_leases.sql
