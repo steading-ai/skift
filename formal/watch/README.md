@@ -4,7 +4,7 @@ A TLA+ model of the change stream's cursor: every order in which up to three con
 
 Run it with `formal/check.sh watch`, or `formal/check.sh --drift watch` for the digest alone. [The guide to the formal models](../README.md) has the layout, and what to do when the covered code changes.
 
-Last in sync: the commit that moved the lease model to `formal/` (05746e1), files `b488c9e172c51a9cb8713be4eb801a325f2f9a31`
+Last in sync: the change that added this model (#232), files `d822f0e216ecbce2b910920453d076f17c1aa625`
 
 ## What it checks
 
@@ -22,7 +22,7 @@ Last in sync: the commit that moved the lease model to `formal/` (05746e1), file
 | Row | What it changes | Breaks | What TLC shows |
 |---|---|---|---|
 | `naive-ulid-cursor` | The cursor is the last event id, and the query is `id > cursor` | `NoSkippedEvent` | One transaction mints id 1 and stalls, another mints id 2 and commits, and the cursor becomes 2. Id 1 is below it when it commits |
-| `last-tx-cursor` | The cursor is the last row's `tx_id`, with no snapshot: the naive cursor in transaction ids | `NoSkippedEvent` | Transaction 1 is open, and transaction 2 commits and is read, so the cursor becomes 2. Transaction 1 is below it when it commits |
+| `last-tx-cursor` | After the first read, the cursor is the last row's `tx_id`, not a boundary taken from a snapshot: the naive cursor in transaction ids | `NoSkippedEvent` | Transaction 1 is open, and transaction 2 commits and is read, so the cursor becomes 2. Transaction 1 is below it when it commits |
 | `xmax-boundary` | The boundary is `pg_snapshot_xmax`, not `pg_snapshot_xmin` | `NoSkippedEvent` | Transaction 1 is open and transaction 2 aborts. The xmax is 3, so the boundary passes transaction 1 |
 | `boundary-after-rows` | `read` takes the boundary after the page, not before | `NoSkippedEvent` | A transaction commits between the page and the boundary. Its rows missed the page, and its id is below the boundary |
 | `past-full-page` | After a full page the boundary moves to the read's | `NoSkippedEvent` | A transaction wrote two events and the page holds one. The other is below the new boundary and unread |
@@ -39,11 +39,11 @@ Each variant row's bounds sit inside `code`'s, so each counterexample is a path 
 
 | Action in `Watch.tla` | Code |
 |---|---|
-| `TakesXid`, `Mints`, `Inserts`, `Commits`, `Aborts` | A transaction that records events: `recorder.event` in `domain/events.go` mints the id with `newULID` and calls `CreateEvent` in `queries/events.sql`. `tx_id` defaults to `pg_current_xact_id()` at the insert, in migration 00016, and the row is visible from the commit |
+| `TakesXid`, `Mints`, `Inserts`, `Commits`, `Aborts` | A transaction that records events: `recorder.event` in `domain/events.go` mints the id with `newULID` and calls `CreateEvent` in `queries/events.sql`. Project creation in `domain/project.go` calls `CreateEvent` the same way. `tx_id` defaults to `pg_current_xact_id()` at the insert, in migration 00016, and the row is visible from the commit |
 | `OpenBoundary`, `OpenRows` | `origin` in `domain/watch.go`, with `SnapshotXMin` and `ListEventPositionsFrom` in `queries/events.sql`. Two statements in one `WithTx` transaction |
 | `ReadBoundary`, `ReadPage` | `read` in `domain/watch.go`, with `SnapshotXMin` and `ListEventsFromPosition`. Two statements again. `BoundaryTakenLate` is only for `boundary-after-rows` |
 | `Delivers` | The `send` of each event in `catchUp`, with the cursor `encodeCursor(w.after(b, i+1))` |
-| `PageDone` | `w.pos = next` where `next` is `w.after(b, len(b.events))`, and the cursor on its own that a quiet stream is handed |
+| `PageDone` | `w.pos = next` where `next` is `w.after(b, len(b.events))`. The model hands out a cursor on every page, even an empty one. The code does so on an empty page only when `refresh` holds, see [Left out](#left-out) |
 | `Resumes` | `decodeCursor` and `resume = &p` in `WatchEvents` |
 | `Matches`, `Before`, `FirstN` | The `WHERE`, `ORDER BY tx_id, id` and `LIMIT` of `ListEventsFromPosition` |
 | `AfterPos` | `after` in `domain/watch.go` |
@@ -73,6 +73,8 @@ For `code`: three transactions, each writing up to two events, four event ids in
 - The replay window and the partitions. A cursor older than the window is refused, and the model lets a consumer resume from any.
 - Several consumers, which share nothing, and subtransactions, prepared transactions and the 32-bit wraparound of transaction ids, which `xid8` avoids.
 - The cursor's encoding and its `At` field.
+- **A restore onto another PostgreSQL cluster.** `tx_id` and a cursor's boundary are transaction ids of one cluster, and the model has one transaction counter. `skift admin restore` keeps `tx_id` as it was, so on a server whose counter is lower, new events sit below a cursor kept from the old one and are never sent. A review reproduced this against PostgreSQL 16. It is a gap in the code, not a rule this model checks.
+- **The quiet-stream refresh.** `refresh` in `catchUp` compares the read time with `w.pos.At`, which `after` sets to the read time on every read, so the two are never an hour apart and the branch cannot fire. The model hands out a cursor on every page, which allows more than the code does, so its result holds.
 
 ## What it found
 

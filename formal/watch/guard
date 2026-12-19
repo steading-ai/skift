@@ -1,5 +1,5 @@
-# pathspec pattern: Go that builds or reads a cursor position, or reads events
-# by an id instead of by position, streams events, so the model has to
-# describe it. SQL that reads or writes the writing transaction's id does too.
-internal/*.go ListEventsFromPosition|ListEventPositionsFrom|ListEventsAfter|SnapshotXMin|encodeCursor|decodeCursor
+# pathspec pattern: Go that builds or reads a cursor position, reads events by
+# an id instead of by position, or writes an event, streams events, so the
+# model has to describe it. SQL that reads or writes the writing transaction's id does too.
+internal/*.go ListEventsFromPosition|ListEventPositionsFrom|ListEventsAfter|CreateEvent|SnapshotXMin|encodeCursor|decodeCursor
 internal/*.sql tx_id|pg_snapshot_xmin|pg_current_snapshot|pg_current_xact_id
