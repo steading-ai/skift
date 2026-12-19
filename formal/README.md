@@ -1,10 +1,12 @@
 # Formal models
 
-Models of skift's concurrency that TLC checks exhaustively inside small bounds. Specs check the interleavings someone thought of; a model checks every one. There is one model today:
+Models of skift's concurrency that TLC checks exhaustively inside small bounds. Specs check the interleavings someone thought of; a model checks every one. There are three models today:
 
 | Model | What it covers | Agents find it through |
 |---|---|---|
 | [leases](leases/README.md) | Claiming, renewing, releasing, expiring and fencing a lease on one node | The lease-fencing skill, `.claude/skills/lease-fencing/SKILL.md` |
+| [locks](locks/README.md) | The order of node, lease and graph locks across two nodes, and whether any writer can deadlock | The lease-fencing skill, `.claude/skills/lease-fencing/SKILL.md` |
+| [watch](watch/README.md) | The change stream cursor: commit order, page size, partial reads and resuming from an old cursor | No skill yet; the model's README names the code it covers |
 
 ## Run them
 
