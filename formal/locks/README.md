@@ -6,7 +6,7 @@ A TLA+ model of the order in which skift's writers take locks: every order in wh
 
 Run it with `formal/check.sh locks`, or `formal/check.sh --drift locks` for the digest alone. [The guide to the formal models](../README.md) has the layout, and what to do when the covered code changes.
 
-Last in sync: the change that added this model (#231), files `942915c0c4d01986c972079070280a5fcb18ccf7`
+Last in sync: the change that added this model (#231), files `ca45c67aa5f1a514c9da9a9ebaf9e2e83c3a6107`
 
 ## What it checks
 
@@ -47,7 +47,7 @@ Last in sync: the change that added this model (#231), files `942915c0c4d01986c9
 | `PatchSettles` | `settleLease` in `domain/patch.go`, with `ExtendLease` and `ReleaseLiveLease` in `queries/leases.sql`. A patch that carries a lease but writes only other nodes reaches it without locking the leased node |
 | `HolderBegins`, `HolderLocks`, `HolderWrites` | `Heartbeat`, `Release` and `leaseOp` in `domain/lease.go`: the lease is read, the node locked, the lease read again, then `RenewLease` or `ReleaseLiveLease` |
 | `ClaimBegins`, `ClaimLocks`, `ClaimExpires` | `ClaimNode` and `claimNodeOnce` in `domain/claim_node.go`, which wait for the node, then `expireOn` and `ExpireLeasesForNode` in `domain/lease.go`. This is the `Claim` RPC |
-| `NextBegins`, `NextSkips`, `ClaimExpires` | `Claim` and `claimOnce` in `domain/lease.go`, which select the node with `LockNextReady` in `store/ready.go`, `FOR UPDATE SKIP LOCKED`, then `expireOn`. This is the `ClaimNext` RPC |
+| `NextBegins`, `NextSkips`, `ClaimExpires` | The domain function `Claim` (behind the `ClaimNext` RPC) and `claimOnce` in `domain/lease.go`, which select the node with `LockNextReady` in `store/ready.go`, `FOR UPDATE SKIP LOCKED`, then `expireOn`. This is the `ClaimNext` RPC |
 | `ReaperBegins`, `ReaperScans`, `ReaperUpdates` | `Reap` in `domain/reap.go` and `ExpireLeases` in `domain/lease.go`: `ListExpiredLeases` in `queries/leases.sql` locks each expired lease's node with `SKIP LOCKED`, then `ExpireLeases` writes the leases |
 | `Expires` | The time a lease's `expires_at` passes, which no statement does |
 | `Commits`, `Crashes` | `WithTx` in `store/store.go`, which commits or rolls back, and every error, cancelled request and statement timeout |
@@ -84,6 +84,6 @@ The doc's promise holds. `docs/domain-model.md` says a transaction that holds a 
 
 The doc's admission is true, with one exception it does not make. Two patches that name the same nodes in opposite orders deadlock each other, with or without a lease: that is `opposite-order` and `opposite-order-leased`. Two `psql` sessions that run the statement of `LockNode` on two rows in opposite orders end with `deadlock detected` on PostgreSQL 16, so the counterexample is not an artifact of the model. That replay does not go through `Apply`. A patch that changes an edge or a parent takes the organization's graph lock before it locks any node, so two such patches take turns and cannot deadlock. `graph-patches` holds. The deadlock needs a patch that changes no edge and no parent, such as `complete_node`, `hold_node`, `drop_node` or an `update_node` that leaves the parent alone, and the other patch can be one that does.
 
-`sorted-writes` is the fix the doc names, and it is enough. Locking a patch's write set in a fixed order before it writes removes every deadlock the model can reach, with the reaper and both claims as they are. It needs the write set before the first write, which the model assumes. A cascade already counts its nodes first in `dropTargets`, but aliases and parents are resolved while a patch runs. `GetNodesForUpdate` in `queries/nodes.sql` sorts by id and has no caller, but it locks `FOR UPDATE`, which is the mode #201 moved off. A fix would want `FOR NO KEY UPDATE`.
+`sorted-writes` is the fix the doc names, and it is enough. Locking a patch's write set in a fixed order before it writes removes every deadlock the model can reach, with the reaper and both claims as they are. It needs the write set before the first write, which the model assumes. A cascade already counts its nodes first in `dropTargets`, but aliases and parents are resolved while a patch runs. A fix would lock the set with `FOR NO KEY UPDATE`, the mode #201 moved the fence to, in id order.
 
 `SKIP LOCKED` in the reaper is needed for `NoDeadlock` as well as for the lease rule. `reaper-waits` deadlocks with patches that lock their nodes in order, since the reaper takes its nodes in expiry order and not in node order.

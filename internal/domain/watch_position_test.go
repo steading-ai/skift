@@ -40,6 +40,12 @@ var _ = Describe("The watch position", Label("unit"), func() {
 		Expect(p.Seen).To(Equal([]domain.SeenEvent{seen(15, "b")}), "c was not consumed, so it is not seen")
 	})
 
+	It("stops at the last consumed row's transaction when a short page was only partly consumed", func() {
+		p := domain.CursorAfter(domain.Position{XMin: 10}, 3, 20, at, []store.Event{ev(12, "a"), ev(15, "b")}, 1)
+		Expect(p.XMin).To(Equal(int64(12)), "b was not consumed, so the boundary cannot pass its transaction even though the page was short")
+		Expect(p.Seen).To(Equal([]domain.SeenEvent{seen(12, "a")}))
+	})
+
 	It("moves to the read's boundary and keeps its seen set when nothing was consumed", func() {
 		from := domain.Position{XMin: 10, Seen: []domain.SeenEvent{seen(20, "p")}}
 		p := domain.CursorAfter(from, 3, 20, at, []store.Event{ev(15, "a")}, 0)

@@ -91,7 +91,7 @@ var _ = Describe("Generated query set", Label("unit"), func() {
 				By("then " + q.name + " contains an org_id predicate in its static SQL")
 				Expect(isOrgScoped(q)).To(BeTrue(), "%s (%s) has no static org_id predicate:\n%s", q.name, q.file, q.sql)
 			}
-			Expect(inspected).To(ContainElements("GetNode", "ListNodes", "CreateEdge", "ListEventsAfter", "ListCommentsForNode"))
+			Expect(inspected).To(ContainElements("GetNode", "ListNodes", "CreateEdge", "ListEventsFromPosition", "ListCommentsForNode"))
 		})
 	})
 

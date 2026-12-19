@@ -28,8 +28,9 @@ import (
 // delivered. Reading from a position delivers every visible event at or
 // above the boundary that is not in that set, and a late commit lands at
 // or above the boundary by construction, so it is delivered when it
-// becomes visible. The set stays small: it is the events of transactions
-// that were in flight when the position was taken.
+// becomes visible. The set holds every event sent at or above the
+// boundary, and is pruned as the boundary advances, so it grows only while
+// the oldest open transaction stays open.
 //
 // PostgreSQL LISTEN/NOTIFY is the wake signal and the events table is the
 // transport: see wake.go. Delivery is at least once; a consumer that

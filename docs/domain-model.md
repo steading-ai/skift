@@ -267,7 +267,7 @@ A transaction that holds a lease's row never then waits for a node's row. Each w
 
 The fence, `Claim`, heartbeat, release and reaper lock a node `FOR NO KEY UPDATE`, the mode an `UPDATE` of the row takes anyway; `ClaimNext` locks it `FOR UPDATE`. A comment, an estimate, an edge or an event that references a node takes `FOR KEY SHARE` on it through the foreign key, which conflicts with `ClaimNext` and with none of the others. So a heartbeat or a `Claim` waits behind a patch, a claim or the reaper on the same node, bounded by the statement timeout, and never behind a comment, an estimate or an edge out of the node. Writes that must not land beside a patch on a node lock the node themselves: filing a child under a node and adding a blocker to it both fence it, and `ClaimNext` skips any node a writer holds.
 
-Patches that write several existing nodes lock them in the order their operations name them, so two patches naming the same nodes in opposite orders can still deadlock each other, with or without a lease.
+Patches that write several existing nodes lock them in the order their operations name them, so two patches naming the same nodes in opposite orders can still deadlock each other, with or without a lease. A patch that changes an edge or a parent takes the organization's graph lock first, so those patches run one at a time and cannot do this to each other. [`formal/locks`](../formal/locks/README.md) checks the lock order, including both cases.
 
 ### Authorization
 
@@ -393,7 +393,7 @@ Immutable, append-only, time-partitioned. Every mutation writes one.
 
 | Field | Notes |
 |---|---|
-| `id` | ULID. Time-ordered, so it doubles as the stream cursor |
+| `id` | ULID. Time-ordered, but minted before commit, so it is not the stream cursor: see [Change stream](#change-stream) |
 | `org_id`, `project_id`, `node_id` | Scope |
 | `principal_id`, `principal_kind` | The actor. Resolved by the transport, never client-supplied |
 | `on_behalf_of` | Optional principal the actor acted for |
@@ -431,7 +431,7 @@ Consumers of skift react to change: the notifier watches for gates, the retrieva
 
 `WatchEvents` takes a cursor and returns events after it, filtered by project and operation, scoped to the caller's organization, and policy-filtered so a consumer sees only what its principal may read. A consumer that dies resumes where it stopped.
 
-The cursor is opaque, and it is **not** simply the last event id. A time-ordered ULID is allocated before commit, so a transaction can take a low id, stall, and commit after a higher id has already been delivered; a consumer that advanced past it would skip it permanently. The cursor therefore has to carry a commit-ordered position, which in PostgreSQL means a snapshot-aware boundary below which every transaction is known to have committed. This is deferred with the stream itself, and it is written down here so the naive version does not get built.
+The cursor is opaque, and it is **not** simply the last event id. A time-ordered ULID is allocated before commit, so a transaction can take a low id, stall, and commit after a higher id has already been delivered; a consumer that advanced past it would skip it permanently. The cursor therefore has to carry a commit-ordered position, which in PostgreSQL means a snapshot-aware boundary below which every transaction is known to have finished. `WatchEvents` carries that position, and [`formal/watch`](../formal/watch/README.md) checks it against the cursors that lose events, so the naive version does not get built.
 
 PostgreSQL `LISTEN`/`NOTIFY` is the wake signal, not the transport. The notification says something changed in an organization; the consumer then reads from the events table by cursor. Payload limits and dropped notifications on reconnect make `NOTIFY` unreliable as a carrier, and this arrangement is durable and replayable regardless. Delivery is at-least-once and consumers deduplicate by event id.
 
