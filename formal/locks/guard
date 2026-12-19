@@ -1,0 +1,5 @@
+# pathspec pattern: Go that takes a node's row or the organization's graph
+# lock, and SQL that locks a row, takes locks in an order the model has to
+# describe.
+internal/*.go (LockNode|LockNextReady|lockOrganization)\(
+internal/store/queries/*.sql FOR (NO KEY )?UPDATE|SKIP LOCKED|FOR (KEY )?SHARE|pg_advisory
