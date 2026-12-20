@@ -29,3 +29,32 @@ fi
 export MISE_LOCKFILE=false
 mise trust --quiet
 mise install
+
+# Docker Hub answers anonymous pulls from a cloud machine's shared address with
+# 429 now and then. Fetch what the tests need from Google's mirror of Hub's
+# images and tag it as the Hub name, so the tests find it locally. Best effort:
+# a miss falls back to pulling from Hub.
+if command -v dockerd > /dev/null; then
+  if ! docker info > /dev/null 2>&1; then
+    setsid nohup dockerd > /dev/null 2>&1 &
+    dockerd_pid=$!
+    for _ in $(seq 30); do
+      docker info > /dev/null 2>&1 && break
+      sleep 1
+    done
+  fi
+  mirror_pull() { # <name the tests use> <mirror reference>
+    docker pull -q "$2" > /dev/null && docker tag "$2" "$1" || echo "setup: could not mirror $1"
+  }
+  # By digest, read from the pin the specs use, so the bytes are the ones they name.
+  pinned="$(grep -o 'docker.io/library/postgres:[^"]*@sha256:[0-9a-f]*' internal/testsupport/postgres.go | head -1)"
+  mirror_pull "${pinned%@*}" "mirror.gcr.io/library/postgres@${pinned#*@}"
+  # testcontainers-go's cleanup sidecar, at the version its module pins.
+  mirror_pull docker.io/testcontainers/ryuk:0.14.0 mirror.gcr.io/testcontainers/ryuk:0.14.0
+  # Stop only the daemon started above, and wait for it, so the session's hook
+  # does not find it half shut down.
+  if [ -n "${dockerd_pid:-}" ]; then
+    kill "$dockerd_pid"
+    wait "$dockerd_pid" || true
+  fi
+fi
