@@ -1,0 +1,11 @@
+# Hosts this repo's cloud setup reaches beyond the platform's defaults
+# (GitHub, crates.io, proxy.golang.org, Docker Hub, ghcr.io, Ubuntu mirrors).
+# Claude Code on the web cannot read this file. The environment's network
+# allowlist lives in the account, so keep it in step with the union of these.
+mise.jdx.dev
+mise-versions.jdx.dev
+tuf-repo-cdn.sigstore.dev
+tuf-repo.github.com
+dl.google.com
+mise-java.jdx.dev
+downloads.sqlc.dev
