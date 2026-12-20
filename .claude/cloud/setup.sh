@@ -25,8 +25,9 @@ if ! command -v mise > /dev/null; then
   rm -f "$installer"
 fi
 
-# Installing must not rewrite the committed mise.lock (mise adds platform notes to it).
-export MISE_LOCKFILE=false
+# Neither this install nor any later mise command in the session may rewrite the
+# committed mise.lock (mise adds platform notes to it), so turn that off for good.
+mise settings set lockfile false
 mise trust --quiet
 mise install
 
