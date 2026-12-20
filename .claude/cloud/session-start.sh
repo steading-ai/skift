@@ -1,17 +1,24 @@
 #!/usr/bin/env bash
-# SessionStart hook. Serves podman's API for this session: a cloud microVM has
-# no systemd to socket-activate it, and a service started by setup.sh would not
-# outlive the build. Root's own socket is where `podman compose` looks; the
-# /run/user/<uid> link is where the specs' testcontainers harness looks. Does
-# nothing outside Claude Code on the web, or without podman.
+# SessionStart hook. Starts Docker's daemon and points this session at it,
+# as CI does with DOCKER_HOST. A cloud microVM has no systemd, so nothing
+# starts a container engine for us, and Ubuntu's podman 4.9 cannot stand in:
+# it runs no healthchecks without systemd timers, and its API reports
+# published ports late, which fails testcontainers-rs. podman stays installed
+# because `podman compose` hands DOCKER_HOST to docker-compose. Does nothing
+# outside Claude Code on the web, or without Docker.
 set -euo pipefail
 
-[ "${CLAUDE_CODE_REMOTE:-}" = true ] && command -v podman > /dev/null || exit 0
-pgrep -f 'podman system service' > /dev/null && exit 0
+[ "${CLAUDE_CODE_REMOTE:-}" = true ] && command -v dockerd > /dev/null || exit 0
 
-sock="$(podman info --format '{{.Host.RemoteSocket.Path}}')"
-user_sock="/run/user/$(id -u)/podman/podman.sock"
-mkdir -p "$(dirname "$sock")" "$(dirname "$user_sock")"
-rm -f "$sock"
-ln -sf "$sock" "$user_sock"
-setsid nohup podman system service --time=0 "unix://$sock" > /dev/null 2>&1 &
+if ! docker info > /dev/null 2>&1; then
+  setsid nohup dockerd > /dev/null 2>&1 &
+  for _ in $(seq 30); do
+    docker info > /dev/null 2>&1 && break
+    sleep 1
+  done
+fi
+
+# Later commands in the session read it from here.
+if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
+  echo "export DOCKER_HOST=unix:///var/run/docker.sock" >> "$CLAUDE_ENV_FILE"
+fi
