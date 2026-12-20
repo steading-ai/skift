@@ -13,6 +13,18 @@ if ! command -v podman > /dev/null; then
   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq podman
 fi
 
+# Stand alone: bootstrap mise when nothing else (the dotfiles install, say) has.
+export PATH="$HOME/.local/bin:$PATH"
+if ! command -v mise > /dev/null; then
+  installer="$(mktemp)"
+  curl -fsSL https://mise.run -o "$installer"
+  (
+    export MISE_VERSION=v2026.12.13 MISE_INSTALL_FROM_GITHUB=1
+    sh "$installer"
+  )
+  rm -f "$installer"
+fi
+
 # Installing must not rewrite the committed mise.lock (mise adds platform notes to it).
 export MISE_LOCKFILE=false
 mise trust --quiet
