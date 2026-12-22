@@ -38,7 +38,7 @@ A predecessor still open is not an input — it is what the node is waiting on, 
 
 **Read the comments when the claim says there are some.** The body is what the node was filed with; comments are what people and agents said since — corrections, a recommendation left on a gate, a warning about a trap. `claim` never carries them, only `comments.unresolved` and `comments.latest_at`. When `unresolved` is above zero, `show_node` returns them before you start. The same hint rides on `show_node` as `comments_hint`, under every view.
 
-**`complete` carries the lease and a result body, and that body is the point of finishing.** The agents that depend on this node assemble their context from it, so say what was produced and where it lives. A result of "done" throws that away.
+**`complete` carries the lease and a result body, and that body is the point of finishing.** The agents that depend on this node assemble their context from it, so say what was produced and where it lives. A result of "done" throws that away. It is refused while a blocker or gate on the node is unsatisfied, your lease notwithstanding: if a gate is the reason, release with reason `gate`.
 
 ## The model
 

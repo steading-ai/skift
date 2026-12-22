@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/steading-ai/skift/internal/store"
 )
@@ -21,10 +23,15 @@ var (
 	// ErrResultRequired: a completion carries a result body, since the
 	// result is what downstream reads.
 	ErrResultRequired = errors.New("a completion needs a result body")
+	// ErrBlocked: a node is not done while a `blocks` edge into it is
+	// unsatisfied. The error wrapping it names the node and its blockers.
+	ErrBlocked = errors.New("an unsatisfied blocker keeps the node open")
 )
 
 // CompleteNode moves an open node to done with the result it produced.
-// The node must be open. A held node is fenced like any other write: the
+// The node must be open with every `blocks` edge into it satisfied, whoever
+// asks: holding the lease does not let a worker finish past its own gate. A
+// leased node is fenced like any other write: the
 // patch must carry the node's current lease, so a worker whose lease was
 // reclaimed cannot land a late result.
 type CompleteNode struct {
@@ -94,6 +101,9 @@ func (a *applier) completeNode(ctx context.Context, op *CompleteNode) error {
 	if before.Status != "open" {
 		return fmt.Errorf("node %s is %s: %w", op.Node, before.Status, ErrStatusConflict)
 	}
+	if err := a.unblocked(ctx, before.ID, op.Node); err != nil {
+		return err
+	}
 	if err := a.uniqueArtifactNames(ctx, before.ID, op.Result.Artifacts); err != nil {
 		return err
 	}
@@ -124,4 +134,26 @@ func (a *applier) completeNode(ctx context.Context, op *CompleteNode) error {
 	// expiry.
 	a.releaseLease(after, ReleaseComplete)
 	return nil
+}
+
+// unblocked rejects the completion of a node that still waits on a
+// predecessor. It reads the edges as the patch has left them, so one patch
+// may complete a blocker and then the node it blocked.
+func (a *applier) unblocked(ctx context.Context, nodeID, ref string) error {
+	blockers, err := a.tx.UnsatisfiedBlockersOf(ctx, a.orgID, nodeID)
+	if err != nil {
+		return err
+	}
+	if len(blockers) == 0 {
+		return nil
+	}
+	why := make([]string, len(blockers))
+	for i := range blockers {
+		why[i] = blockedBy(&blockers[i]).String()
+	}
+	next := ""
+	if a.lease != nil && slices.ContainsFunc(blockers, func(b store.Node) bool { return blockedBy(&b).Gate }) {
+		next = "; comment what you need on it and release your lease with reason gate"
+	}
+	return fmt.Errorf("node %s cannot be completed: %s%s: %w", ref, strings.Join(why, "; "), next, ErrBlocked)
 }

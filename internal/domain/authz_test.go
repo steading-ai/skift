@@ -148,7 +148,7 @@ var _ = Describe("Authorization", Label(testsupport.DBLabel), func() {
 
 			By("then the operation is denied")
 			Expect(err).To(BeDeniedAt(0))
-			Expect(err).To(MatchError(ContainSubstring("filed gate " + g.id("#9") + " may not drop it")))
+			Expect(err).To(MatchError(ContainSubstring("only a user may drop gate " + g.id("#9"))))
 			Expect(g.getNode(ctx, "#9").Status).To(Equal("open"))
 
 			By("and when agent A reassigns, reclassifies, or unlinks node 9")

@@ -37,11 +37,11 @@ The shipped set:
 |---|---|
 | Only a user principal completes a gate | every non-user principal. Without it `assignee_kind: user` is a label |
 | An agent may not claim a gate | every agent. A claimed gate leaves the ready set and its lease renews itself, so a headless agent holding one hides it from the person it is waiting for |
-| The filer may not complete or drop its gate | non-user principals only |
-| The filer may not change its gate's `assignee`, `assignee_kind`, or `kind` | non-user principals only. This is the silent escape: flipping `assignee_kind` defeats the gate with no error |
-| The filer may not unlink its gate | non-user principals only. Removing the edge routes around the gate just as silently |
+| An agent may not drop a gate | every non-user principal, whoever filed it. Completing one is the first row |
+| An agent may not change a gate's `assignee`, `assignee_kind`, or `kind` | every non-user principal, whoever filed it. This is the silent escape: flipping `assignee_kind` defeats the gate with no error |
+| An agent may not unlink a gate | every non-user principal, whoever filed it. Removing the edge routes around the gate just as silently |
 
-Net effect: a user principal has full control of the gates it files. An agent principal cannot complete, claim, reclassify, or unlink any gate, whether or not it filed it. An organization wanting approval separated between two humans re-adds the unscoped filer rules in its own Rego, which is what embedded policy is for.
+Net effect: a user principal has full control of the gates it files. An agent principal cannot complete, claim, drop, reclassify, or unlink any gate, whether or not it filed it. An organization wanting approval separated between two humans adds rules scoped to the filer, without the principal kind, in its own Rego, which is what embedded policy is for.
 
 Every gate veto states why and what to do instead, because a refusal an agent reads is the next prompt it acts on: `only a user may complete gate 01J…: a person completes it; comment your recommendation on it and release your lease with reason gate`.
 
@@ -70,3 +70,5 @@ A user principal records a revocable, expiring grant to an agent principal; poli
 ## More Information
 
 Decided on gate `dagger#13`, whose comment records the decision as taken. Related: [ADR-006](006-provenance-not-authority.md) for the trust zone as the delegation mechanism, [ADR-004](004-embedded-opa-authorization.md) for where the policy lives and how an organization overrides it, [ADR-002](002-connect-rpc-is-the-only-door.md) for transport-resolved identity. Revisit when a deployment has agents that are neither a user's own processes nor their own trust zone — an ephemeral sandbox uid is the first such case.
+
+Widened on 2026-12-22 ([#262](https://github.com/steading-ai/skift/issues/262)). The drop, reclassify and unlink vetoes matched only the gate the agent had filed, so an agent could unlink a person's gate from work the agent filed. They now match every gate, which is what the net effect above already said.

@@ -135,6 +135,7 @@ var _ = Describe("Completion, results, drop, and reopen", Label(testsupport.DBLa
 
 			By("then it is refused, naming the gate, and nothing changes")
 			Expect(err).To(MatchError(ContainSubstring("blocked by open gate #2")))
+			Expect(err).To(MatchError(ContainSubstring("release your lease with reason gate")))
 			Expect(g.statuses(ctx, "#1", "#2")).To(Equal([]string{"open", "open"}))
 			Expect(g.results(ctx, "#1")).To(BeEmpty())
 			Expect(g.getLease(ctx, held.Lease.ID).ReleasedAt).To(BeNil())

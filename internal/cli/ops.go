@@ -400,7 +400,8 @@ func (a *app) completeCommand() *cobra.Command {
 		Long: `Complete a node. The result body is what downstream agents assemble their
 context from, so it should say what was produced and where. A node under a
 live lease can only be completed by the lease holder, carrying the lease id
-as the fencing token; the lease is released as part of the same patch.`,
+as the fencing token; the lease is released as part of the same patch. It
+is refused while a blocker or gate on the node is unsatisfied.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ref, err := parseRef(args[0])
