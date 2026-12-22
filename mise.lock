@@ -50,86 +50,86 @@ url = "https://github.com/pressly/goose/releases/download/v3.30.2/goose_windows_
 url_api = "https://api.github.com/repos/pressly/goose/releases/assets/792805470"
 
 [[tools.buf]]
-version = "1.75.0"
+version = "1.76.0"
 backend = "aqua:bufbuild/buf"
-specifiers = ["1.75.0"]
+specifiers = ["1.76.0"]
 
 [tools.buf."platforms.linux-arm64"]
-checksum = "sha256:0fe2cf43cff973e27a09219e611d98101cb22b0fee398f10f2be2256dd7f892e"
-url = "https://github.com/bufbuild/buf/releases/download/v1.75.0/buf-Linux-aarch64.tar.gz"
-url_api = "https://api.github.com/repos/bufbuild/buf/releases/assets/664187585"
+checksum = "sha256:bf15ce48679360f6294238e62d2414ae6144d95f73ccc76e2b48c2edc3c10595"
+url = "https://github.com/bufbuild/buf/releases/download/v1.76.0/buf-Linux-aarch64.tar.gz"
+url_api = "https://api.github.com/repos/bufbuild/buf/releases/assets/828462631"
 provenance = "minisign"
 
 [tools.buf."platforms.linux-arm64-musl"]
-checksum = "sha256:0fe2cf43cff973e27a09219e611d98101cb22b0fee398f10f2be2256dd7f892e"
-url = "https://github.com/bufbuild/buf/releases/download/v1.75.0/buf-Linux-aarch64.tar.gz"
-url_api = "https://api.github.com/repos/bufbuild/buf/releases/assets/664187585"
+checksum = "sha256:bf15ce48679360f6294238e62d2414ae6144d95f73ccc76e2b48c2edc3c10595"
+url = "https://github.com/bufbuild/buf/releases/download/v1.76.0/buf-Linux-aarch64.tar.gz"
+url_api = "https://api.github.com/repos/bufbuild/buf/releases/assets/828462631"
 provenance = "minisign"
 
 [tools.buf."platforms.linux-x64"]
-checksum = "sha256:7168a06e29bd5eb8d1530848f242264f7a86b9b8af3b2e811570fbea0c929a30"
-url = "https://github.com/bufbuild/buf/releases/download/v1.75.0/buf-Linux-x86_64.tar.gz"
-url_api = "https://api.github.com/repos/bufbuild/buf/releases/assets/664187730"
+checksum = "sha256:438d5cb18211b3109897eeb2b5665c4e34a649613cbec305f3088417a4e07f1d"
+url = "https://github.com/bufbuild/buf/releases/download/v1.76.0/buf-Linux-x86_64.tar.gz"
+url_api = "https://api.github.com/repos/bufbuild/buf/releases/assets/828462891"
 provenance = "minisign"
 
 [tools.buf."platforms.linux-x64-musl"]
-checksum = "sha256:7168a06e29bd5eb8d1530848f242264f7a86b9b8af3b2e811570fbea0c929a30"
-url = "https://github.com/bufbuild/buf/releases/download/v1.75.0/buf-Linux-x86_64.tar.gz"
-url_api = "https://api.github.com/repos/bufbuild/buf/releases/assets/664187730"
+checksum = "sha256:438d5cb18211b3109897eeb2b5665c4e34a649613cbec305f3088417a4e07f1d"
+url = "https://github.com/bufbuild/buf/releases/download/v1.76.0/buf-Linux-x86_64.tar.gz"
+url_api = "https://api.github.com/repos/bufbuild/buf/releases/assets/828462891"
 provenance = "minisign"
 
 [tools.buf."platforms.macos-arm64"]
-checksum = "sha256:5478531c4645c5b80866e87d76d73f0e8bf5a35644b12c92cbdcc408e7c8b9d3"
-url = "https://github.com/bufbuild/buf/releases/download/v1.75.0/buf-Darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/bufbuild/buf/releases/assets/664187486"
+checksum = "sha256:07731b0eb0043094255d25ebc984993ad893ce7fd3f6fad6d3a30a3bab9f2c13"
+url = "https://github.com/bufbuild/buf/releases/download/v1.76.0/buf-Darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/bufbuild/buf/releases/assets/828462367"
 provenance = "minisign"
 
 [tools.buf."platforms.macos-x64"]
-checksum = "sha256:d04292081e76c19c613d2411b2d0b3619d6d49d54ce6cbcf9e12f72edce0532b"
-url = "https://github.com/bufbuild/buf/releases/download/v1.75.0/buf-Darwin-x86_64.tar.gz"
-url_api = "https://api.github.com/repos/bufbuild/buf/releases/assets/664187490"
+checksum = "sha256:48fa91fba8f3c252ddc8d36ccda57c7e3521eff496a9ef1d63ecc4e869982415"
+url = "https://github.com/bufbuild/buf/releases/download/v1.76.0/buf-Darwin-x86_64.tar.gz"
+url_api = "https://api.github.com/repos/bufbuild/buf/releases/assets/828462371"
 provenance = "minisign"
 
 [tools.buf."platforms.windows-x64"]
-checksum = "sha256:3d580339622823a2ea48ec1f0a401b8c5686144ef51f88d19ce17af7c54588fc"
-url = "https://github.com/bufbuild/buf/releases/download/v1.75.0/buf-Windows-x86_64.zip"
-url_api = "https://api.github.com/repos/bufbuild/buf/releases/assets/664187857"
+checksum = "sha256:383ed15e8687fc8fded6632923c29472380f075c1812691e86c30743a74cc2f7"
+url = "https://github.com/bufbuild/buf/releases/download/v1.76.0/buf-Windows-x86_64.zip"
+url_api = "https://api.github.com/repos/bufbuild/buf/releases/assets/828463100"
 provenance = "minisign"
 
 [[tools.communique]]
-version = "1.9.0"
+version = "1.11.0"
 backend = "packslip:github.com/jdx/communique"
-specifiers = ["1.9.0"]
+specifiers = ["1.11.0"]
 unsupported_platforms = ["macos-x64"]
 
 [tools.communique."platforms.linux-arm64"]
-checksum = "sha256:7294bbc92bfc8e130ec2b41f5eb56615fa5f12094d5d25ab884aeede4d022bd8"
-url = "https://github.com/jdx/communique/releases/download/v1.9.0/communique-aarch64-unknown-linux-gnu.tar.gz"
+checksum = "sha256:2b79b090b7f14c448271799192f0e17bb3d3a16a6b249636302799cc932850bd"
+url = "https://github.com/jdx/communique/releases/download/v1.11.0/communique-aarch64-unknown-linux-gnu.tar.gz"
 signer = "sigstore-oidc:https://github.com/jdx/communique/.github/workflows/release.yml"
 
 [tools.communique."platforms.linux-arm64-musl"]
-checksum = "sha256:d1e4f0b3f359587af1da328afcc676179f4afb5232e1b83071b5301e695b9ec2"
-url = "https://github.com/jdx/communique/releases/download/v1.9.0/communique-aarch64-unknown-linux-musl.tar.gz"
+checksum = "sha256:e59d9481c572fdbfd315862c0ac90375c1ebf842911184165dcc4f1815394047"
+url = "https://github.com/jdx/communique/releases/download/v1.11.0/communique-aarch64-unknown-linux-musl.tar.gz"
 signer = "sigstore-oidc:https://github.com/jdx/communique/.github/workflows/release.yml"
 
 [tools.communique."platforms.linux-x64"]
-checksum = "sha256:70f62b13c0cd7470bf4967675a497c94cf571eaadea164fdce3b78592a79cceb"
-url = "https://github.com/jdx/communique/releases/download/v1.9.0/communique-x86_64-unknown-linux-gnu.tar.gz"
+checksum = "sha256:bbad8db6a98e6307fb4542fc3b942181bf3c458cbf38000fab3ed86087fb3296"
+url = "https://github.com/jdx/communique/releases/download/v1.11.0/communique-x86_64-unknown-linux-gnu.tar.gz"
 signer = "sigstore-oidc:https://github.com/jdx/communique/.github/workflows/release.yml"
 
 [tools.communique."platforms.linux-x64-musl"]
-checksum = "sha256:0682f073dce94bc91769cc5e4e51c79d44ae9c41e6fd5da591013619834264cf"
-url = "https://github.com/jdx/communique/releases/download/v1.9.0/communique-x86_64-unknown-linux-musl.tar.gz"
+checksum = "sha256:d3e0ced35545223c2feb01bb0bd8cb90f0246d6addb6dfe47b9f05f80b32f9a0"
+url = "https://github.com/jdx/communique/releases/download/v1.11.0/communique-x86_64-unknown-linux-musl.tar.gz"
 signer = "sigstore-oidc:https://github.com/jdx/communique/.github/workflows/release.yml"
 
 [tools.communique."platforms.macos-arm64"]
-checksum = "sha256:df8841de8cb883c21d3334894294d678b11320b11be8958fae7c7494b5f5d013"
-url = "https://github.com/jdx/communique/releases/download/v1.9.0/communique-aarch64-apple-darwin.tar.gz"
+checksum = "sha256:cd104f524c4bfdd260487cddb519ce69ce8feaca45633880adf4adc96b337433"
+url = "https://github.com/jdx/communique/releases/download/v1.11.0/communique-aarch64-apple-darwin.tar.gz"
 signer = "sigstore-oidc:https://github.com/jdx/communique/.github/workflows/release.yml"
 
 [tools.communique."platforms.windows-x64"]
-checksum = "sha256:d7f59523ca33459bef5fa229ba82ff4c94ef7a38ade9531f4ddcd3bb94865133"
-url = "https://github.com/jdx/communique/releases/download/v1.9.0/communique-x86_64-pc-windows-msvc.zip"
+checksum = "sha256:ef61fcf085985e78671472961d4694fa1d4029b50eefdfc4c5cafd94d879e22b"
+url = "https://github.com/jdx/communique/releases/download/v1.11.0/communique-x86_64-pc-windows-msvc.zip"
 signer = "sigstore-oidc:https://github.com/jdx/communique/.github/workflows/release.yml"
 
 [[tools.crane]]
@@ -226,51 +226,51 @@ url = "https://github.com/docker/compose/releases/download/v5.8.1/docker-compose
 url_api = "https://api.github.com/repos/docker/compose/releases/assets/800558413"
 
 [[tools."github:sbdchd/squawk"]]
-version = "2.74.0"
+version = "2.75.0"
 backend = "github:sbdchd/squawk"
-specifiers = ["2.74.0"]
+specifiers = ["2.75.0"]
 
 [tools."github:sbdchd/squawk"."platforms.linux-arm64"]
-checksum = "sha256:89aacf30e03ab578b4c750a111fbfc9eb9077ea5a485b22cc5d8f8be03aa815d"
+checksum = "sha256:75deab7c0b2982f6806fdde1ba03d7505d06d5c906e34793d985177351d48b77"
 checksum_source = "mise-versions"
-url = "https://github.com/sbdchd/squawk/releases/download/v2.74.0/squawk-linux-arm64"
-url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/780924358"
+url = "https://github.com/sbdchd/squawk/releases/download/v2.75.0/squawk-linux-arm64"
+url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/843990685"
 
 [tools."github:sbdchd/squawk"."platforms.linux-arm64-musl"]
-checksum = "sha256:02950a4dd427f99c1efdd447e9a87c4f7512994795c6350f5c206225d4d8a703"
+checksum = "sha256:a41d3d0d4ef76ff2408e03723c90bdd2ee413f51f1103fc0ec2c1f59eee632c0"
 checksum_source = "mise-versions"
-url = "https://github.com/sbdchd/squawk/releases/download/v2.74.0/squawk-linux-musl-arm64"
-url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/780924460"
+url = "https://github.com/sbdchd/squawk/releases/download/v2.75.0/squawk-linux-musl-arm64"
+url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/843991653"
 
 [tools."github:sbdchd/squawk"."platforms.linux-x64"]
-checksum = "sha256:62e2df12169cfdc77bb5f151261cdce419db9b72c49816d6fbcc421314bf1083"
+checksum = "sha256:def514307e277cb4cd3a9de2c5c7b8eb1b600d02466afe45266b55737a2d6cc0"
 checksum_source = "mise-versions"
-url = "https://github.com/sbdchd/squawk/releases/download/v2.74.0/squawk-linux-x64"
-url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/780925631"
+url = "https://github.com/sbdchd/squawk/releases/download/v2.75.0/squawk-linux-x64"
+url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/843985906"
 
 [tools."github:sbdchd/squawk"."platforms.linux-x64-musl"]
-checksum = "sha256:ad69ad8c5dc3791a2cf30b8682ae80d626530e2842279ef4ec4fd75f0d104b69"
+checksum = "sha256:52aca7f94616f2fee276d6815ed96d34f307e74227166a20ff3f7318d56369ca"
 checksum_source = "mise-versions"
-url = "https://github.com/sbdchd/squawk/releases/download/v2.74.0/squawk-linux-musl-x64"
-url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/780922230"
+url = "https://github.com/sbdchd/squawk/releases/download/v2.75.0/squawk-linux-musl-x64"
+url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/843985635"
 
 [tools."github:sbdchd/squawk"."platforms.macos-arm64"]
-checksum = "sha256:026890261715b55cd5bbc591ce763b485d72fff5252a5bf2bd035b9f8ea54f09"
+checksum = "sha256:7bf59e81ba20e523cf31bfad4cb2664fec300456bf9014b35cba6d49e5d5c5aa"
 checksum_source = "mise-versions"
-url = "https://github.com/sbdchd/squawk/releases/download/v2.74.0/squawk-darwin-arm64"
-url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/780940832"
+url = "https://github.com/sbdchd/squawk/releases/download/v2.75.0/squawk-darwin-arm64"
+url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/843986732"
 
 [tools."github:sbdchd/squawk"."platforms.macos-x64"]
-checksum = "sha256:3f296928f6e33b1c0384fa5e34600b6e35f3f571d336b15e040dd50305d15fd7"
+checksum = "sha256:d688d4940b29f08a138ffe5a133e781593d790c2b5f8f301865ddbcc4c90fc2f"
 checksum_source = "mise-versions"
-url = "https://github.com/sbdchd/squawk/releases/download/v2.74.0/squawk-darwin-x64"
-url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/780931572"
+url = "https://github.com/sbdchd/squawk/releases/download/v2.75.0/squawk-darwin-x64"
+url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/843981528"
 
 [tools."github:sbdchd/squawk"."platforms.windows-x64"]
-checksum = "sha256:70af7e77b585c5bceff9aa3d96725779f78f3c85345087134bba5d7201e3bb1b"
+checksum = "sha256:5fcc08221ea16a1cca8747c7b2f806898150f07588e680682f829711d85ea249"
 checksum_source = "mise-versions"
-url = "https://github.com/sbdchd/squawk/releases/download/v2.74.0/squawk-windows-x64.exe"
-url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/780917960"
+url = "https://github.com/sbdchd/squawk/releases/download/v2.75.0/squawk-windows-x64.exe"
+url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/843987722"
 
 [[tools.go]]
 version = "1.27.5"
@@ -358,273 +358,339 @@ url_api = "https://api.github.com/repos/golangci/golangci-lint/releases/assets/6
 provenance = "github-attestations"
 
 [[tools.goreleaser]]
-version = "2.20.5"
+version = "2.20.6"
 backend = "aqua:goreleaser/goreleaser"
-specifiers = ["2.20.5"]
+specifiers = ["2.20.6"]
 
 [tools.goreleaser."platforms.linux-arm64"]
-checksum = "sha256:c2abfb9d843cf9883274678ad169633c3c27889c531d72c814241b1032026eb3"
-url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.5/goreleaser_Linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/839764708"
+checksum = "sha256:c2186d626995175f51927d895e2a596dd2cf9da3be076349a39a20e7e0562b1b"
+url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.6/goreleaser_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/860397597"
 provenance = "github-attestations"
 
 [tools.goreleaser."platforms.linux-arm64-musl"]
-checksum = "sha256:c2abfb9d843cf9883274678ad169633c3c27889c531d72c814241b1032026eb3"
-url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.5/goreleaser_Linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/839764708"
+checksum = "sha256:c2186d626995175f51927d895e2a596dd2cf9da3be076349a39a20e7e0562b1b"
+url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.6/goreleaser_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/860397597"
 provenance = "github-attestations"
 
 [tools.goreleaser."platforms.linux-x64"]
-checksum = "sha256:ec0820f23721d75a7ab89286ef21d5bcc4693c499c8a4e2872de34bc7289fa7f"
-url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.5/goreleaser_Linux_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/839764710"
+checksum = "sha256:73322553fcadde34cb79b8f889d97f08065d9eb33d54aa99a14500fd3c3def02"
+url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.6/goreleaser_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/860397604"
 provenance = "github-attestations"
 
 [tools.goreleaser."platforms.linux-x64-musl"]
-checksum = "sha256:ec0820f23721d75a7ab89286ef21d5bcc4693c499c8a4e2872de34bc7289fa7f"
-url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.5/goreleaser_Linux_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/839764710"
+checksum = "sha256:73322553fcadde34cb79b8f889d97f08065d9eb33d54aa99a14500fd3c3def02"
+url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.6/goreleaser_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/860397604"
 provenance = "github-attestations"
 
 [tools.goreleaser."platforms.macos-arm64"]
-checksum = "sha256:0f0cf62d90b6ad40cce3f7fe8b7511cbfa9bd19c43db33c132032659a2c280b0"
-url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.5/goreleaser_Darwin_all.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/839764775"
+checksum = "sha256:626cb204a85e69f8863fc46379a741b6ac95316280a275a36c11003ca742a1ad"
+url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.6/goreleaser_Darwin_all.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/860397800"
 provenance = "github-attestations"
 
 [tools.goreleaser."platforms.macos-x64"]
-checksum = "sha256:0f0cf62d90b6ad40cce3f7fe8b7511cbfa9bd19c43db33c132032659a2c280b0"
-url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.5/goreleaser_Darwin_all.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/839764775"
+checksum = "sha256:626cb204a85e69f8863fc46379a741b6ac95316280a275a36c11003ca742a1ad"
+url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.6/goreleaser_Darwin_all.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/860397800"
 provenance = "github-attestations"
 
 [tools.goreleaser."platforms.windows-x64"]
-checksum = "sha256:0fc5d2d9b4d4fb28c624a6f3b046b56c452506338ba2db5f616ce839994c9fb8"
-url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.5/goreleaser_Windows_x86_64.zip"
-url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/839764561"
+checksum = "sha256:1c0a7e20eda1e5c03218fc115b4da21044f1657281b1b459dc36fa2fd5b787b2"
+url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.6/goreleaser_Windows_x86_64.zip"
+url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/860398016"
 provenance = "github-attestations"
 
 [[tools.hk]]
-version = "2.14.0"
+version = "2.17.0"
 backend = "aqua:jdx/hk"
-specifiers = ["2.14.0"]
+specifiers = ["2.17.0"]
 unsupported_platforms = ["macos-x64"]
 
 [tools.hk."platforms.linux-arm64"]
-checksum = "sha256:a5503bc4a6cef77697aed92c966f7b444b3fdea4b62b63d9fb0b2b1af7f08c83"
-checksum_source = "mise-versions"
-url = "https://github.com/jdx/hk/releases/download/v2.14.0/hk-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/jdx/hk/releases/assets/784834059"
+checksum = "sha256:4047c05417dc301a932798982522f14f72a78cdc860eeb599b89bcf077c93e8a"
+url = "https://github.com/jdx/hk/releases/download/v2.17.0/hk-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/jdx/hk/releases/assets/883913137"
+provenance = "github-attestations"
 
 [tools.hk."platforms.linux-arm64-musl"]
-checksum = "sha256:a5503bc4a6cef77697aed92c966f7b444b3fdea4b62b63d9fb0b2b1af7f08c83"
-checksum_source = "mise-versions"
-url = "https://github.com/jdx/hk/releases/download/v2.14.0/hk-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/jdx/hk/releases/assets/784834059"
+checksum = "sha256:4047c05417dc301a932798982522f14f72a78cdc860eeb599b89bcf077c93e8a"
+url = "https://github.com/jdx/hk/releases/download/v2.17.0/hk-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/jdx/hk/releases/assets/883913137"
+provenance = "github-attestations"
 
 [tools.hk."platforms.linux-x64"]
-checksum = "sha256:230e89eaa3bf78aea23ac1584c8de9dd49141487f6067083003d8bdb38fa6c34"
-checksum_source = "mise-versions"
-url = "https://github.com/jdx/hk/releases/download/v2.14.0/hk-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/jdx/hk/releases/assets/784834077"
+checksum = "sha256:4b26bcfcd51d96dbaa40ef0e879a3c2bb85afdc8a02a5d0557b16a81d1de6ea8"
+url = "https://github.com/jdx/hk/releases/download/v2.17.0/hk-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/jdx/hk/releases/assets/883913197"
+provenance = "github-attestations"
 
 [tools.hk."platforms.linux-x64-musl"]
-checksum = "sha256:230e89eaa3bf78aea23ac1584c8de9dd49141487f6067083003d8bdb38fa6c34"
-checksum_source = "mise-versions"
-url = "https://github.com/jdx/hk/releases/download/v2.14.0/hk-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/jdx/hk/releases/assets/784834077"
+checksum = "sha256:4b26bcfcd51d96dbaa40ef0e879a3c2bb85afdc8a02a5d0557b16a81d1de6ea8"
+url = "https://github.com/jdx/hk/releases/download/v2.17.0/hk-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/jdx/hk/releases/assets/883913197"
+provenance = "github-attestations"
 
 [tools.hk."platforms.macos-arm64"]
-checksum = "sha256:82a6ceb4a69bcf9667502f5bdf487a7d1a3aa5078197e981cf0538086d90b778"
-checksum_source = "mise-versions"
-url = "https://github.com/jdx/hk/releases/download/v2.14.0/hk-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/jdx/hk/releases/assets/784834058"
+checksum = "sha256:94db40b99a4d05aed3050790f97338401302f29f161f354aee1e79bcd4a3389a"
+url = "https://github.com/jdx/hk/releases/download/v2.17.0/hk-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/jdx/hk/releases/assets/883913140"
+provenance = "github-attestations"
 
 [tools.hk."platforms.windows-x64"]
-checksum = "sha256:750e1ccaca97b4c33f9b709e4beea9da5de98c7bb3f175cbbe59c05b5a6e365b"
-checksum_source = "mise-versions"
-url = "https://github.com/jdx/hk/releases/download/v2.14.0/hk-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/jdx/hk/releases/assets/784834057"
+checksum = "sha256:9da1c6ba2225b7e8f0677cfcab94073a0d16cc5587e31a30e58340513636fda8"
+url = "https://github.com/jdx/hk/releases/download/v2.17.0/hk-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/jdx/hk/releases/assets/883913154"
+provenance = "github-attestations"
+
+[[tools."http:tla2tools"]]
+version = "1.7.4"
+backend = "http:tla2tools"
+specifiers = ["1.7.4"]
+
+[tools."http:tla2tools"."platforms.linux-arm64"]
+checksum = "sha256:936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+url = "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar"
+
+[tools."http:tla2tools"."platforms.linux-arm64-musl"]
+checksum = "sha256:936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+url = "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar"
+
+[tools."http:tla2tools"."platforms.linux-x64"]
+checksum = "sha256:936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+url = "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar"
+
+[tools."http:tla2tools"."platforms.linux-x64-musl"]
+checksum = "sha256:936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+url = "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar"
+
+[tools."http:tla2tools"."platforms.macos-arm64"]
+checksum = "sha256:936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+url = "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar"
+
+[tools."http:tla2tools"."platforms.macos-x64"]
+checksum = "sha256:936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+url = "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar"
+
+[tools."http:tla2tools"."platforms.windows-x64"]
+checksum = "sha256:936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+url = "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar"
 
 [[tools.jactionlint]]
-version = "2.6.0"
+version = "2.7.2"
 backend = "packslip:github.com/jdx/jactionlint"
-specifiers = ["2.6.0"]
+specifiers = ["2.7.2"]
 
 [tools.jactionlint."platforms.linux-arm64"]
-checksum = "sha256:c726185a85f26d09aa94ea556509a19827979074b35d65f357f3a4947573e934"
-url = "https://github.com/jdx/jactionlint/releases/download/v2.6.0/jactionlint_2.6.0_linux_arm64.tar.gz"
+checksum = "sha256:f12a21e1cee09c399eb74be4f949c046efe8a4662af872e2ef95e432611eaf0f"
+url = "https://github.com/jdx/jactionlint/releases/download/v2.7.2/jactionlint_2.7.2_linux_arm64.tar.gz"
 signer = "sigstore-oidc:https://github.com/jdx/jactionlint/.github/workflows/release.yaml"
 
 [tools.jactionlint."platforms.linux-arm64-musl"]
-checksum = "sha256:c726185a85f26d09aa94ea556509a19827979074b35d65f357f3a4947573e934"
-url = "https://github.com/jdx/jactionlint/releases/download/v2.6.0/jactionlint_2.6.0_linux_arm64.tar.gz"
+checksum = "sha256:f12a21e1cee09c399eb74be4f949c046efe8a4662af872e2ef95e432611eaf0f"
+url = "https://github.com/jdx/jactionlint/releases/download/v2.7.2/jactionlint_2.7.2_linux_arm64.tar.gz"
 signer = "sigstore-oidc:https://github.com/jdx/jactionlint/.github/workflows/release.yaml"
 
 [tools.jactionlint."platforms.linux-x64"]
-checksum = "sha256:d5400967b8f0d3a5ae9a4cee21f56400a50eb3f05d0cbb4ef17184f17f0760c8"
-url = "https://github.com/jdx/jactionlint/releases/download/v2.6.0/jactionlint_2.6.0_linux_amd64.tar.gz"
+checksum = "sha256:6b5a37621126f35ff232f1f05fe1967e737e54365f1e76dd57a6016df1dd55fa"
+url = "https://github.com/jdx/jactionlint/releases/download/v2.7.2/jactionlint_2.7.2_linux_amd64.tar.gz"
 signer = "sigstore-oidc:https://github.com/jdx/jactionlint/.github/workflows/release.yaml"
 
 [tools.jactionlint."platforms.linux-x64-musl"]
-checksum = "sha256:d5400967b8f0d3a5ae9a4cee21f56400a50eb3f05d0cbb4ef17184f17f0760c8"
-url = "https://github.com/jdx/jactionlint/releases/download/v2.6.0/jactionlint_2.6.0_linux_amd64.tar.gz"
+checksum = "sha256:6b5a37621126f35ff232f1f05fe1967e737e54365f1e76dd57a6016df1dd55fa"
+url = "https://github.com/jdx/jactionlint/releases/download/v2.7.2/jactionlint_2.7.2_linux_amd64.tar.gz"
 signer = "sigstore-oidc:https://github.com/jdx/jactionlint/.github/workflows/release.yaml"
 
 [tools.jactionlint."platforms.macos-arm64"]
-checksum = "sha256:c3f373c7eac668aacb390b9c802cf4b5e2ad1a11b0b0c0aea6b04ca0cfa0c018"
-url = "https://github.com/jdx/jactionlint/releases/download/v2.6.0/jactionlint_2.6.0_darwin_arm64.tar.gz"
+checksum = "sha256:f7bc3de68558806d455a986b453a5c8a00181320199aff81e1888b2baddb6f08"
+url = "https://github.com/jdx/jactionlint/releases/download/v2.7.2/jactionlint_2.7.2_darwin_arm64.tar.gz"
 signer = "sigstore-oidc:https://github.com/jdx/jactionlint/.github/workflows/release.yaml"
 
 [tools.jactionlint."platforms.macos-x64"]
-checksum = "sha256:aa89c49ad5c9530f2308f18333166050f97f14d420f478a8225d043bef1e2cab"
-url = "https://github.com/jdx/jactionlint/releases/download/v2.6.0/jactionlint_2.6.0_darwin_amd64.tar.gz"
+checksum = "sha256:2e9052986882cdb738c82835ad55ae1f960099efc8c455d8bb659e6a53565742"
+url = "https://github.com/jdx/jactionlint/releases/download/v2.7.2/jactionlint_2.7.2_darwin_amd64.tar.gz"
 signer = "sigstore-oidc:https://github.com/jdx/jactionlint/.github/workflows/release.yaml"
 
 [tools.jactionlint."platforms.windows-x64"]
-checksum = "sha256:e939dd8c0eeeb620e70d30aa9aa21c671be078876660a831a82d07e372f0fa4d"
-url = "https://github.com/jdx/jactionlint/releases/download/v2.6.0/jactionlint_2.6.0_windows_amd64.zip"
+checksum = "sha256:157653fd89b3e00dd147bfe5bd668d9f9adf77106a71b66df41cddcbb10a13ec"
+url = "https://github.com/jdx/jactionlint/releases/download/v2.7.2/jactionlint_2.7.2_windows_amd64.zip"
 signer = "sigstore-oidc:https://github.com/jdx/jactionlint/.github/workflows/release.yaml"
 
+[[tools.java]]
+version = "temurin-25.0.5.1+2.0.LTS"
+backend = "core:java"
+specifiers = ["temurin-25.0.5.1+2.0.LTS"]
+
+[tools.java."platforms.linux-arm64"]
+checksum = "sha256:c37879e0d08eeb1baa69fcbb7758cd455b7b1c0ceab1e2a136ccb1713c530984"
+url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_aarch64_linux_hotspot_25.0.5.1_2.tar.gz"
+
+[tools.java."platforms.linux-arm64-musl"]
+checksum = "sha256:0501ef55ea9ec19b14987def7a73e044cd1748f7f3b97237b49007d387a84a1a"
+url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_aarch64_alpine-linux_hotspot_25.0.5.1_2.tar.gz"
+
+[tools.java."platforms.linux-x64"]
+checksum = "sha256:760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0"
+url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz"
+
+[tools.java."platforms.linux-x64-musl"]
+checksum = "sha256:dbd75c6332ad995d20b6e25624b84652ef332d6babee4e9ddac3f36ee38d57be"
+url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_alpine-linux_hotspot_25.0.5.1_2.tar.gz"
+
+[tools.java."platforms.macos-arm64"]
+checksum = "sha256:248353ea41be39d5d2c1c67c7ce0ae4d1668966aacd0c5308464bc1be42f677b"
+url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_aarch64_mac_hotspot_25.0.5.1_2.tar.gz"
+
+[tools.java."platforms.macos-x64"]
+checksum = "sha256:b4b96fb7b9babd1b4faab1238e1835d0d7dd77b0690d220643c749a9ac00db36"
+url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_mac_hotspot_25.0.5.1_2.tar.gz"
+
+[tools.java."platforms.windows-x64"]
+checksum = "sha256:849d380ab0a64d9098e7d3a2de28beb73841c3b255c8284f019ccd8748c5eb5b"
+url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_windows_hotspot_25.0.5.1_2.zip"
+
 [[tools.nfpm]]
-version = "2.49.0"
+version = "2.49.2"
 backend = "aqua:goreleaser/nfpm"
-specifiers = ["2.49.0"]
+specifiers = ["2.49.2"]
 
 [tools.nfpm."platforms.linux-arm64"]
-checksum = "sha256:d4eee71839e92c68cbd3b101640bad32d2856fc551acae0635be9118e48c9d9c"
-url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/737715189"
+checksum = "sha256:c8fbda66464c76d0dff238ac6edbca5d818c14b333a10611f7dd9a492b7cefde"
+url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/868455024"
 provenance = "cosign"
 
 [tools.nfpm."platforms.linux-arm64-musl"]
-checksum = "sha256:d4eee71839e92c68cbd3b101640bad32d2856fc551acae0635be9118e48c9d9c"
-url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/737715189"
+checksum = "sha256:c8fbda66464c76d0dff238ac6edbca5d818c14b333a10611f7dd9a492b7cefde"
+url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/868455024"
 provenance = "cosign"
 
 [tools.nfpm."platforms.linux-x64"]
-checksum = "sha256:2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7"
-url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/737715191"
+checksum = "sha256:494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15"
+url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/868454970"
 provenance = "cosign"
 
 [tools.nfpm."platforms.linux-x64-musl"]
-checksum = "sha256:2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7"
-url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/737715191"
+checksum = "sha256:494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15"
+url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/868454970"
 provenance = "cosign"
 
 [tools.nfpm."platforms.macos-arm64"]
-checksum = "sha256:27728af45782962ab59a8ff13ae041c7d955fe51dd94ab7883d9c5966a233f5d"
-url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Darwin_arm64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/737715239"
+checksum = "sha256:fefbb37d38ab236eb467d01ae231354e87bdeca49556fab0a3799d75de1900c5"
+url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/868455028"
 provenance = "cosign"
 
 [tools.nfpm."platforms.macos-x64"]
-checksum = "sha256:182ba6c5ded85c87bf276dd80c0ecfd8a2f8b25f7db6ac5fb999557c5b4258ce"
-url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Darwin_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/737715192"
+checksum = "sha256:9d1da4552d61985a234904fb09323b0df334392e439f5957e3bff85408e71d1e"
+url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Darwin_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/868455022"
 provenance = "cosign"
 
 [tools.nfpm."platforms.windows-x64"]
-checksum = "sha256:e410472f50b580c05087acc9a8e62bbe617a9e17226aff274f207c3b1bd31c5f"
-url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Windows_x86_64.zip"
-url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/737715267"
+checksum = "sha256:bff0281ea31e9606b203809750309073b7a721bac09e6d866b9b917125c73aa0"
+url = "https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Windows_x86_64.zip"
+url_api = "https://api.github.com/repos/goreleaser/nfpm/releases/assets/868455025"
 provenance = "cosign"
 
 [[tools.opa]]
-version = "1.23.0"
+version = "1.23.3"
 backend = "aqua:open-policy-agent/opa"
-specifiers = ["1.23.0"]
+specifiers = ["1.23.3"]
 
 [tools.opa."platforms.linux-arm64"]
-checksum = "sha256:488a597d39a09eb2909663f75d6ab918bcf38cd31a67c4475eb73313938fbd6b"
+checksum = "sha256:74ebcc877967025eefbf609436ae620470ddb6a504547d577b717c5610fc85c5"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_linux_arm64_static"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797118247"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_linux_arm64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/892011608"
 
 [tools.opa."platforms.linux-arm64-musl"]
-checksum = "sha256:488a597d39a09eb2909663f75d6ab918bcf38cd31a67c4475eb73313938fbd6b"
+checksum = "sha256:74ebcc877967025eefbf609436ae620470ddb6a504547d577b717c5610fc85c5"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_linux_arm64_static"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797118247"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_linux_arm64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/892011608"
 
 [tools.opa."platforms.linux-x64"]
-checksum = "sha256:5a3fe2aee94c370a5cdf59acca2101e2a48ae17d2cf911d45f0af6cdd3fe4e6a"
+checksum = "sha256:eb9f15fa31dcef64b0becae753dbd3e27ec6fe7641748614d4ea7903af50bd1c"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_linux_amd64_static"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797118114"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_linux_amd64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/892011436"
 
 [tools.opa."platforms.linux-x64-musl"]
-checksum = "sha256:5a3fe2aee94c370a5cdf59acca2101e2a48ae17d2cf911d45f0af6cdd3fe4e6a"
+checksum = "sha256:eb9f15fa31dcef64b0becae753dbd3e27ec6fe7641748614d4ea7903af50bd1c"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_linux_amd64_static"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797118114"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_linux_amd64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/892011436"
 
 [tools.opa."platforms.macos-arm64"]
-checksum = "sha256:d20ed65d9aefffa419eb59a270f95f00104d98177649c292eb2761eaa1e03651"
+checksum = "sha256:25bb390076004088c21f5f8ecf99ff75f3d7510a208217301d8d009bc7d384f1"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_darwin_arm64_static"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797117966"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_darwin_arm64_static"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/892011265"
 
 [tools.opa."platforms.macos-x64"]
-checksum = "sha256:d62067007a9473aa9d7efc5936e901d7ef49afffdbcdadf23f5daa95045f9903"
+checksum = "sha256:dd9596c39197c7aed6d828c96e44dab7014897f0dc50de1cb2f9c62a7fb8198d"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_darwin_amd64"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797117959"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_darwin_amd64"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/892011269"
 
 [tools.opa."platforms.windows-x64"]
-checksum = "sha256:ceac79fc9f9ee73a27429e8f291f8841d6638768db2e93be2bab277f5fdfaf1c"
+checksum = "sha256:1e437b6baad831479e3a87a269095cfd2886c1e0c2fe50b017137e25beee650e"
 checksum_source = "mise-versions"
-url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.0/opa_windows_amd64.exe"
-url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/797118270"
+url = "https://github.com/open-policy-agent/opa/releases/download/v1.23.3/opa_windows_amd64.exe"
+url_api = "https://api.github.com/repos/open-policy-agent/opa/releases/assets/892011647"
 
 [[tools.rumdl]]
-version = "0.3.11"
+version = "0.4.2"
 backend = "aqua:rvben/rumdl"
-specifiers = ["0.3.11"]
+specifiers = ["0.4.2"]
 
 [tools.rumdl."platforms.linux-arm64"]
-checksum = "sha256:a785d3541031cda8deda474c757ca04ae5d21ea1011a56379317adc4c7278811"
-url = "https://github.com/rvben/rumdl/releases/download/v0.3.11/rumdl-v0.3.11-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/835890609"
+checksum = "sha256:3e5ba8a7dca71787cb3e1154e13957bc115f07e2254c7b1f755ac0bf37216291"
+url = "https://github.com/rvben/rumdl/releases/download/v0.4.2/rumdl-v0.4.2-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/864681910"
 provenance = "github-attestations"
 
 [tools.rumdl."platforms.linux-arm64-musl"]
-checksum = "sha256:a913ae97ed93c3e6a9423d2b97238230c5d13131ac7811e7c94d66ad0b33fdf1"
-url = "https://github.com/rvben/rumdl/releases/download/v0.3.11/rumdl-v0.3.11-aarch64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/835890607"
+checksum = "sha256:a38b39d67e650c1e8133df66a0eed2406a7ed441aec0cd12e4e1381ef8b4c810"
+url = "https://github.com/rvben/rumdl/releases/download/v0.4.2/rumdl-v0.4.2-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/864681781"
 provenance = "github-attestations"
 
 [tools.rumdl."platforms.linux-x64"]
-checksum = "sha256:5b384eb1de11941f7c4cf4fa2bb79596ecdb61e6d5cb52b1ff5efdb3efef346e"
-url = "https://github.com/rvben/rumdl/releases/download/v0.3.11/rumdl-v0.3.11-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/835890606"
+checksum = "sha256:7aca5b15811abc34ce1a235d73b0936900a37dd09b639604f874f7d350610a92"
+url = "https://github.com/rvben/rumdl/releases/download/v0.4.2/rumdl-v0.4.2-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/864681790"
 provenance = "github-attestations"
 
 [tools.rumdl."platforms.linux-x64-musl"]
-checksum = "sha256:a6964aad640961f979b13df9a48dff7466ad8ccb38e1838ad76e303564c71f97"
-url = "https://github.com/rvben/rumdl/releases/download/v0.3.11/rumdl-v0.3.11-x86_64-unknown-linux-musl.tar.gz"
-url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/835890608"
+checksum = "sha256:0e095a6c1f26f59fb9afbd5e330ace2fb6a389f8b04faa808d562d02bd95ea35"
+url = "https://github.com/rvben/rumdl/releases/download/v0.4.2/rumdl-v0.4.2-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/864681787"
 provenance = "github-attestations"
 
 [tools.rumdl."platforms.macos-arm64"]
-checksum = "sha256:8543fef547f3a7482b12c54d4f5bc270f59f452f142a1acca6c8d6ed38265fc8"
-url = "https://github.com/rvben/rumdl/releases/download/v0.3.11/rumdl-v0.3.11-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/835890612"
+checksum = "sha256:955132f6a20e44fcfb1bac4b1ae53996e463b00679ee27fb752f4f70c70531b6"
+url = "https://github.com/rvben/rumdl/releases/download/v0.4.2/rumdl-v0.4.2-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/864681794"
 provenance = "github-attestations"
 
 [tools.rumdl."platforms.macos-x64"]
-checksum = "sha256:938f1101045e5ffb5e6d1429d293217230f7a9bad59b00ae347bb0257aa0ff85"
-url = "https://github.com/rvben/rumdl/releases/download/v0.3.11/rumdl-v0.3.11-x86_64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/835890610"
+checksum = "sha256:d3791b32dfd07b471e38d2a560a520009e641e074adc84960ae999efba75093d"
+url = "https://github.com/rvben/rumdl/releases/download/v0.4.2/rumdl-v0.4.2-x86_64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/864681783"
 provenance = "github-attestations"
 
 [tools.rumdl."platforms.windows-x64"]
-checksum = "sha256:a25fe364ad7745f230b9146301a8d92f2e6934f3e890744f83918175e748525c"
-url = "https://github.com/rvben/rumdl/releases/download/v0.3.11/rumdl-v0.3.11-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/835890614"
+checksum = "sha256:c11b9f638c954cdc8701276519f95d8eee8a753cfb243c824e108e14d3a4915c"
+url = "https://github.com/rvben/rumdl/releases/download/v0.4.2/rumdl-v0.4.2-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/864681795"
 provenance = "github-attestations"
 
 [[tools.shellcheck]]

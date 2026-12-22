@@ -11,12 +11,6 @@ WHERE org_id = $1 AND id = $2;
 SELECT * FROM nodes
 WHERE org_id = $1 AND project_id = $2 AND number = $3;
 
--- name: GetNodesForUpdate :many
-SELECT * FROM nodes
-WHERE org_id = $1 AND id = ANY(sqlc.arg(ids)::text[])
-ORDER BY id
-FOR UPDATE;
-
 -- name: ListNodes :many
 SELECT * FROM nodes
 WHERE org_id = $1 AND project_id = $2

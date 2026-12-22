@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sort"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -334,6 +335,30 @@ var _ = Describe("Event emission", Label(testsupport.DBLabel), func() {
 
 			Expect(g.humanTouched(ctx, "#3")).To(BeTrue(), "the waiting side is what changed")
 			Expect(g.humanTouched(ctx, "#2")).To(BeFalse())
+		})
+
+		It("does not count an expired lease a user's write released", func(ctx SpecContext) {
+			By("given an epic an agent created, whose lease on it has expired")
+			agent := g.agent(ctx)
+			_, err := g.apply(ctx, agent, "epic", create("e", "Epic"))
+			Expect(err).NotTo(HaveOccurred())
+			lease := g.mustClaim(ctx, agent, claimReq("claim", time.Hour)).Lease
+			g.age(ctx, lease.ID, 2*time.Hour, -time.Minute)
+
+			By("when a user files a child under it, which releases the lease")
+			g.mustApply(ctx, actor, "file", childOf("c", "Child", "#1"))
+			Expect(ops(g.eventsFor(ctx, "file"))).To(ContainElement(domain.OpExpireLease))
+
+			By("then the user has written to the child and not to the epic")
+			Expect(g.humanTouched(ctx, "#1")).To(BeFalse())
+			Expect(g.humanTouched(ctx, "#2")).To(BeTrue())
+			Expect(g.s.WithTx(ctx, func(ctx context.Context, tx store.Tx) error {
+				rows, err := tx.DeriveNodes(ctx, g.org, []string{g.id("#1")})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(rows).To(HaveLen(1))
+				Expect(rows[0].HumanTouched).To(BeFalse(), "the flag on the node agrees")
+				return nil
+			})).To(Succeed())
 		})
 	})
 })

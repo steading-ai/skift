@@ -1,0 +1,18 @@
+# name                    | expect          | states  | constants                                                   | invariants
+# `code` is the code as it stands. Every other row changes one thing and must
+# break something, which shows the rules can fail. The variants are described
+# in README.md and in Locks.tla. `sorted-writes` is the fix for the one rule
+# the code breaks, so the rows that are about a node deadlock build on it.
+code                    | holds           | 1182536 | Txs = {t1, t2, t3} Gens = 1 Variant = "code"                | NoLeaseDeadlock NoNodeWaitUnderLease
+reclaim                 | holds           | 196612  | Txs = {t1, t2} Gens = 2 Variant = "code"                    | NoLeaseDeadlock NoNodeWaitUnderLease OneLeasePerNode
+lease-waits             | NoLeaseWait     | -       | Txs = {t1, t2} Gens = 1 Variant = "code"                    | NoLeaseWait
+opposite-order          | NoDeadlock      | -       | Txs = {t1, t2} Gens = 1 Variant = "code"                    | NoDeadlock
+opposite-order-leased   | NoDeadlock      | -       | Txs = {t1, t2} Gens = 1 Variant = "leased-patches"          | NoDeadlock
+sorted-writes           | holds           | 891647  | Txs = {t1, t2, t3} Gens = 1 Variant = "sorted-writes"       | NoDeadlock NoLeaseDeadlock NoNodeWaitUnderLease
+graph-patches           | holds           | 51470   | Txs = {t1, t2} Gens = 1 Variant = "graph-patches"           | NoDeadlock NoLeaseDeadlock NoNodeWaitUnderLease
+patch-lease-early       | NoLeaseDeadlock | -       | Txs = {t1, t2} Gens = 1 Variant = "patch-lease-early"       | NoLeaseDeadlock
+patch-expire-early      | NoLeaseDeadlock | -       | Txs = {t1, t2} Gens = 1 Variant = "patch-expire-early"      | NoLeaseDeadlock
+heartbeat-lease-first   | NoLeaseDeadlock | -       | Txs = {t1, t2} Gens = 1 Variant = "heartbeat-lease-first"   | NoLeaseDeadlock
+claim-lease-first       | NoLeaseDeadlock | -       | Txs = {t1, t2} Gens = 1 Variant = "claim-lease-first"       | NoLeaseDeadlock
+reaper-lease-first      | NoLeaseDeadlock | -       | Txs = {t1, t2} Gens = 1 Variant = "reaper-lease-first"      | NoLeaseDeadlock
+reaper-waits            | NoDeadlock      | -       | Txs = {t1, t2} Gens = 1 Variant = "reaper-waits"            | NoDeadlock

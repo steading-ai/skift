@@ -205,6 +205,10 @@ The contract between skift and whatever executes work.
 
 Without this, checking only the holder principal is not enough: an orchestrator whose lease expired and was reclaimed shares a principal across both attempts, so a late `Complete` from the abandoned attempt would succeed against work someone else now owns. The failure is silent and produces a wrong result, which is why the token exists from the first migration rather than later.
 
+The server judges a lease by the time the transaction began, so a holder's write that began before the expiry still passes while the lease is unreleased. Whoever acts on the expiry therefore releases the lease: a claim, the reaper, or a patch without that lease, which releases it as `expired` in the same transaction. A released lease never passes again.
+
+A TLA+ model of this locking checks every order in which three concurrent transactions can claim, write, expire and crash around one node, and `make lint` fails when the code it covers changes without the model being confirmed. [The lease-fencing skill](../.claude/skills/lease-fencing/SKILL.md) says how to run it.
+
 TTL is requested by the client and bounded by the server, because an unbounded TTL defeats expiry entirely.
 
 Any write to the node by the holder renews the lease. `Heartbeat` renews explicitly. A systemd timer expires stale leases; expiry is an event and the node returns to the ready set. A node accumulates many leases over its life, one per attempt. Every attempt shares the node's context id, so a retry or a re-dispatch after review feedback resumes the prior session rather than starting over. A fresh slate is a new node.
@@ -255,7 +259,7 @@ A transaction that holds a lease's row never then waits for a node's row. Each w
 
 | Writer | Order |
 |---|---|
-| Patch | Locks each existing node it writes as it fences it, then writes the node, its events and usage. Its lease is written last: the release a `complete_node` asked for, or else the renewal. A patch that carries a lease but writes only other nodes renews the lease without locking its node |
+| Patch | Locks each existing node it writes as it fences it, then writes the node, its events and usage. Leases are written last: first any expired lease on a node it wrote is released, and the patch is rejected if the holder renewed that lease meanwhile. Then its own: the release a `complete_node` asked for, or else the renewal. A patch that carries a lease but writes only other nodes renews the lease without locking its node |
 | `ClaimNext` | Locks the node it selects with `SKIP LOCKED`, expires a stale lease on it, then creates the new lease |
 | `Claim` | Locks the node it names, waiting for it, then does as `ClaimNext` does. It holds no lease while it waits |
 | Heartbeat and release | Read the lease to find its node, lock the node, then read the lease again, since a patch that held the node may have renewed or released it meanwhile, and write it |
@@ -263,7 +267,7 @@ A transaction that holds a lease's row never then waits for a node's row. Each w
 
 The fence, `Claim`, heartbeat, release and reaper lock a node `FOR NO KEY UPDATE`, the mode an `UPDATE` of the row takes anyway; `ClaimNext` locks it `FOR UPDATE`. A comment, an estimate, an edge or an event that references a node takes `FOR KEY SHARE` on it through the foreign key, which conflicts with `ClaimNext` and with none of the others. So a heartbeat or a `Claim` waits behind a patch, a claim or the reaper on the same node, bounded by the statement timeout, and never behind a comment, an estimate or an edge out of the node. Writes that must not land beside a patch on a node lock the node themselves: filing a child under a node and adding a blocker to it both fence it, and `ClaimNext` skips any node a writer holds.
 
-Patches that write several existing nodes lock them in the order their operations name them, so two patches naming the same nodes in opposite orders can still deadlock each other, with or without a lease.
+Patches that write several existing nodes lock them in the order their operations name them, so two patches naming the same nodes in opposite orders can still deadlock each other, with or without a lease. A patch that changes an edge or a parent takes the organization's graph lock first, so those patches run one at a time and cannot do this to each other. [`formal/locks`](../formal/locks/README.md) checks the lock order, including both cases.
 
 ### Authorization
 
@@ -391,7 +395,7 @@ Immutable, append-only, time-partitioned. Every mutation writes one.
 
 | Field | Notes |
 |---|---|
-| `id` | ULID. Time-ordered, so it doubles as the stream cursor |
+| `id` | ULID. Time-ordered, but minted before commit, so it is not the stream cursor: see [Change stream](#change-stream) |
 | `org_id`, `project_id`, `node_id` | Scope |
 | `principal_id`, `principal_kind` | The actor. Resolved by the transport, never client-supplied |
 | `on_behalf_of` | Optional principal the actor acted for |
@@ -402,7 +406,7 @@ Immutable, append-only, time-partitioned. Every mutation writes one.
 | `before`, `after` | The change |
 | `occurred_at` | |
 
-Serves audit, agent context recovery, and the change notification stream. Whether a human principal has ever written to a node is derived from its events and exposed on the node.
+Serves audit, agent context recovery, and the change notification stream. Whether a human principal has ever written to a node is derived from its events and exposed on the node. An `expire_lease` event does not count: it names whoever's write released the lease, and filing a child under a node releases an expired lease on it without writing to it.
 
 ## Comment
 
@@ -429,7 +433,7 @@ Consumers of skift react to change: the notifier watches for gates, the retrieva
 
 `WatchEvents` takes a cursor and returns events after it, filtered by project and operation, scoped to the caller's organization, and policy-filtered so a consumer sees only what its principal may read. A consumer that dies resumes where it stopped.
 
-The cursor is opaque, and it is **not** simply the last event id. A time-ordered ULID is allocated before commit, so a transaction can take a low id, stall, and commit after a higher id has already been delivered; a consumer that advanced past it would skip it permanently. The cursor therefore has to carry a commit-ordered position, which in PostgreSQL means a snapshot-aware boundary below which every transaction is known to have committed. This is deferred with the stream itself, and it is written down here so the naive version does not get built.
+The cursor is opaque, and it is **not** simply the last event id. A time-ordered ULID is allocated before commit, so a transaction can take a low id, stall, and commit after a higher id has already been delivered; a consumer that advanced past it would skip it permanently. The cursor therefore has to carry a commit-ordered position, which in PostgreSQL means a snapshot-aware boundary below which every transaction is known to have finished. `WatchEvents` carries that position, and [`formal/watch`](../formal/watch/README.md) checks it against the cursors that lose events, so the naive version does not get built.
 
 PostgreSQL `LISTEN`/`NOTIFY` is the wake signal, not the transport. The notification says something changed in an organization; the consumer then reads from the events table by cursor. Payload limits and dropped notifications on reconnect make `NOTIFY` unreliable as a carrier, and this arrangement is durable and replayable regardless. Delivery is at-least-once and consumers deduplicate by event id.
 

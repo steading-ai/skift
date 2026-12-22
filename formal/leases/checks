@@ -1,0 +1,10 @@
+# name           | expect              | states | constants                              | invariants
+# `code` is the code as it stands. Every other row changes one thing and must
+# break a rule, which shows the rules can fail. The variants are described in
+# README.md and in Leases.tla.
+code             | holds               | 3765649 | Txs = {t1, t2, t3} Variant = "code"            | OneLeasePerNode NoWriteAfterReclaim ExpiryIsFinal
+no-recheck       | OneLeasePerNode     | -      | Txs = {t1, t2} Variant = "no-recheck"          | OneLeasePerNode NoWriteAfterReclaim ExpiryIsFinal
+no-node-lock     | OneLeasePerNode     | -      | Txs = {t1, t2} Variant = "no-node-lock"        | OneLeasePerNode NoWriteAfterReclaim ExpiryIsFinal
+no-lease-fence   | NoWriteAfterReclaim | -      | Txs = {t1, t2} Variant = "no-lease-fence"      | OneLeasePerNode NoWriteAfterReclaim
+clock-timestamp  | OneLeasePerNode     | -      | Txs = {t1, t2} Variant = "clock-timestamp"     | OneLeasePerNode
+keep-expired     | ExpiryIsFinal       | -      | Txs = {t1, t2} Variant = "keep-expired"        | OneLeasePerNode NoWriteAfterReclaim ExpiryIsFinal

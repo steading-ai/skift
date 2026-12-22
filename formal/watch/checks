@@ -1,0 +1,18 @@
+# name                | expect                | states  | constants                                                                                       | invariants
+# `code` is the code as it stands. Every other row changes one thing and must
+# break a rule, which shows the rules can fail. The variants are described in
+# README.md and in Watch.tla. `seen-comment` and `late-low-id` run the code
+# itself, with a ghost variable on, and expect what they say: that the comment
+# on position is wrong, and that the late commit the cursor exists for happens.
+code                | holds                 | 2214531 | Writers = {w1, w2, w3} MaxRows = 2 MaxEvents = 4 PageSizes = {1, 2, 3} Variant = "code"         | NoSkippedEvent ResumeLosesNothing NoRedelivery SeenAboveBoundary BoundaryNeverRetreats
+naive-ulid-cursor   | NoSkippedEvent        | -       | Writers = {w1, w2} MaxRows = 2 MaxEvents = 3 PageSizes = {1, 2} Variant = "naive-ulid-cursor"   | NoSkippedEvent
+last-tx-cursor      | NoSkippedEvent        | -       | Writers = {w1, w2} MaxRows = 2 MaxEvents = 3 PageSizes = {1, 2} Variant = "last-tx-cursor"      | NoSkippedEvent
+xmax-boundary       | NoSkippedEvent        | -       | Writers = {w1, w2} MaxRows = 2 MaxEvents = 3 PageSizes = {1, 2} Variant = "xmax-boundary"       | NoSkippedEvent
+boundary-after-rows | NoSkippedEvent        | -       | Writers = {w1, w2} MaxRows = 2 MaxEvents = 3 PageSizes = {1, 2} Variant = "boundary-after-rows" | NoSkippedEvent
+past-full-page      | NoSkippedEvent        | -       | Writers = {w1, w2} MaxRows = 2 MaxEvents = 3 PageSizes = {1, 2} Variant = "past-full-page"      | NoSkippedEvent
+ignore-partial      | ResumeLosesNothing    | -       | Writers = {w1, w2} MaxRows = 2 MaxEvents = 3 PageSizes = {3} Variant = "ignore-partial"         | ResumeLosesNothing
+drop-seen           | NoRedelivery          | -       | Writers = {w1, w2} MaxRows = 2 MaxEvents = 3 PageSizes = {1, 2} Variant = "drop-seen"           | NoRedelivery
+no-prune            | SeenAboveBoundary     | -       | Writers = {w1, w2} MaxRows = 2 MaxEvents = 3 PageSizes = {1, 2} Variant = "no-prune"            | SeenAboveBoundary
+no-boundary-filter  | BoundaryNeverRetreats | -       | Writers = {w1, w2} MaxRows = 2 MaxEvents = 3 PageSizes = {1, 2} Variant = "no-boundary-filter"  | BoundaryNeverRetreats
+seen-comment        | SeenOnlyInFlight      | -       | Writers = {w1, w2} MaxRows = 2 MaxEvents = 3 PageSizes = {1, 2} Variant = "seen-comment"        | SeenOnlyInFlight
+late-low-id         | NoLateLowId           | -       | Writers = {w1, w2} MaxRows = 2 MaxEvents = 3 PageSizes = {1, 2} Variant = "late-low-id"         | NoLateLowId

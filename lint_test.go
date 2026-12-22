@@ -64,6 +64,50 @@ var _ = Describe("Lint and package boundaries", Label("unit", "slow"), func() {
 		Expect(makeLint(checkout())).To(gexec.Exit(0))
 	})
 
+	It("A change to code the lease model covers fails lint until the model is confirmed", func() {
+		By("given a copy of the tree, where the formal step passes")
+		dir := checkout()
+		Expect(hkStep(dir, "formal")).To(gexec.Exit(0))
+
+		By("when a comment is appended to internal/domain/patch.go")
+		appendToFile(dir, "internal/domain/patch.go", "\n// A change the lease model has not been checked against.\n")
+		session := hkStep(dir, "formal")
+
+		By("then the step fails, sending the reader to the steps for a change")
+		Expect(session).NotTo(gexec.Exit(0))
+		Expect(string(session.Out.Contents()) + string(session.Err.Contents())).To(ContainSubstring(`Follow formal/README.md, "When the covered code changes", for formal/leases.`))
+	})
+
+	It("Renaming a file the lease model covers fails lint, naming the file", func() {
+		By("given a copy of the tree")
+		dir := checkout()
+
+		By("when internal/domain/claim_node.go is renamed")
+		Expect(os.Rename(filepath.Join(dir, "internal/domain/claim_node.go"), filepath.Join(dir, "internal/domain/claim_one.go"))).To(Succeed())
+		session := hkStep(dir, "formal")
+
+		By("then the step fails, naming the missing file and sending the reader to the steps for a change")
+		Expect(session).NotTo(gexec.Exit(0))
+		out := string(session.Out.Contents()) + string(session.Err.Contents())
+		Expect(out).To(ContainSubstring("internal/domain/claim_node.go"))
+		Expect(out).To(ContainSubstring(`Follow formal/README.md, "When the covered code changes", for formal/leases.`))
+	})
+
+	It("Lease code in a file the lease model does not cover fails lint, naming the file", func() {
+		By("given a copy of the tree")
+		dir := checkout()
+
+		By("when a new file in internal/domain builds the parameters of a lease query")
+		writeFile(dir, "internal/domain/reap_more.go", "package domain\n\nimport \"github.com/steading-ai/skift/internal/store\"\n\nvar _ = store.ExpireLeasesParams{}\n")
+		session := hkStep(dir, "formal")
+
+		By("then the step fails, naming the file and saying to cover it")
+		Expect(session).NotTo(gexec.Exit(0))
+		out := string(session.Out.Contents()) + string(session.Err.Contents())
+		Expect(out).To(ContainSubstring("internal/domain/reap_more.go matches the guard"))
+		Expect(out).To(ContainSubstring("add it to formal/leases/covered"))
+	})
+
 	It("A template injection in a workflow fails lint", func() {
 		By("given a workflow whose run step interpolates the pull request's title")
 		dir := checkout()
@@ -214,12 +258,12 @@ message Stale {
 SELECT count(*) FROM nodes WHERE org_id = $1;
 `)
 
-		By(`when I run "make lint"`)
-		session := makeLint(dir)
+		By("when I run the generated step alone, since the formal step rejects the same edit")
+		session := hkStep(dir, "generated")
 
-		By("then the build fails saying generated code is stale")
+		By("then the step fails saying generated code is stale")
 		Expect(session).NotTo(gexec.Exit(0))
-		Expect(string(session.Out.Contents())).To(ContainSubstring("generated code is stale relative to internal/store/queries/"))
+		Expect(string(session.Out.Contents()) + string(session.Err.Contents())).To(ContainSubstring("generated code is stale relative to internal/store/queries/"))
 	})
 
 	It("A hard-wrapped paragraph fails lint", func() {
@@ -380,6 +424,32 @@ SELECT count(*) FROM nodes WHERE org_id = $1;
 		Expect(session).NotTo(gexec.Exit(0))
 		Expect(string(session.Out.Contents()) + string(session.Err.Contents())).To(ContainSubstring(
 			"internal/store/migrations/00099_raise_floor.sql:2: raises the floor to migration 99, which no release carries yet"))
+	})
+
+	It("A reworded proto comment with no explanation fails the model-change step", func() {
+		By("given a copy of the tree committed, with origin/main at that commit")
+		dir := checkout()
+		git(dir, "init", "--quiet")
+		git(dir, "add", "--all")
+		git(dir, "commit", "--quiet", "--message", "the base")
+		git(dir, "remote", "add", "origin", "https://example.invalid/skift.git")
+		git(dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+		By("and a proto comment reworded since, uncommitted")
+		path := filepath.Join(dir, "proto/skift/v1/skift.proto")
+		proto, err := os.ReadFile(path)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(proto)).To(ContainSubstring("PRINCIPAL_KIND_USER is a human."))
+		Expect(os.WriteFile(path, []byte(strings.Replace(string(proto),
+			"PRINCIPAL_KIND_USER is a human.", "PRINCIPAL_KIND_USER is a person.", 1)), 0o644)).To(Succeed())
+
+		By("when the model-change step runs")
+		session := hkStep(dir, "model-change")
+
+		By("then it fails naming the proto and the line")
+		Expect(session).NotTo(gexec.Exit(0))
+		Expect(string(session.Out.Contents()) + string(session.Err.Contents())).To(ContainSubstring(
+			"proto/skift/v1/skift.proto:66: // PRINCIPAL_KIND_USER is a human."))
 	})
 
 	It("Specs stay in Ginkgo", func() {

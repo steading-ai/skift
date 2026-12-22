@@ -32,7 +32,7 @@ This is the first milestone where the vision's human-escalation story actually w
 
 ## M3 — Distribution
 
-Agents on other machines. Adds tsnet, the change stream with a commit-ordered cursor, and the retrieval service as its first consumer. Cross-project work becomes ordinary.
+Agents on other machines. Adds tsnet and the retrieval service, the change stream's first consumer. Cross-project work becomes ordinary.
 
 **Done when** an agent on a laptop and an agent on a server work the same graph without either knowing where the other is.
 

@@ -145,58 +145,6 @@ func (q *Queries) GetNodeByNumber(ctx context.Context, arg GetNodeByNumberParams
 	return i, err
 }
 
-const getNodesForUpdate = `-- name: GetNodesForUpdate :many
-SELECT id, number, org_id, project_id, parent_id, kind, title, body, status, priority, assignee_kind, assignee, labels, context_id, created_at, held_at, held_by, held_reason, hold_group FROM nodes
-WHERE org_id = $1 AND id = ANY($2::text[])
-ORDER BY id
-FOR UPDATE
-`
-
-type GetNodesForUpdateParams struct {
-	OrgID string   `db:"org_id"`
-	Ids   []string `db:"ids"`
-}
-
-func (q *Queries) GetNodesForUpdate(ctx context.Context, arg GetNodesForUpdateParams) ([]Node, error) {
-	rows, err := q.db.Query(ctx, getNodesForUpdate, arg.OrgID, arg.Ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []Node{}
-	for rows.Next() {
-		var i Node
-		if err := rows.Scan(
-			&i.ID,
-			&i.Number,
-			&i.OrgID,
-			&i.ProjectID,
-			&i.ParentID,
-			&i.Kind,
-			&i.Title,
-			&i.Body,
-			&i.Status,
-			&i.Priority,
-			&i.AssigneeKind,
-			&i.Assignee,
-			&i.Labels,
-			&i.ContextID,
-			&i.CreatedAt,
-			&i.HeldAt,
-			&i.HeldBy,
-			&i.HeldReason,
-			&i.HoldGroup,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const holdNode = `-- name: HoldNode :one
 UPDATE nodes
 SET held_at = now(), held_by = $3, held_reason = $4

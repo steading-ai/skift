@@ -1,5 +1,11 @@
-amends "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Config.pkl"
-import "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Builtins.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.17.0/hk@2.17.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.17.0/hk@2.17.0#/Builtins.pkl"
+
+// The files each formal model covers, one path per line, shared with
+// formal/check.sh.
+local leaseModel = read("formal/leases/covered").text.trim().split("\n").toList()
+local lockModel = read("formal/locks/covered").text.trim().split("\n").toList()
+local watchModel = read("formal/watch/covered").text.trim().split("\n").toList()
 
 // One step per check tool, so hk runs them concurrently and runs each only
 // when a file it covers is selected. `make lint` is `hk check --all`, which
@@ -97,6 +103,20 @@ local linters = new Mapping<String, Step> {
             effect = "read"
         }
     }
+    // A change may not remove, reword or extend a line of the data model's contract
+    // (the proto, the domain model and core principles, the ADRs, the policy,
+    // the migrations and queries) until a model-changes/<slug>.md in the
+    // same change quotes the line and says why. It compares the working tree
+    // with the merge base of HEAD and origin/main, so it fails, not skips,
+    // where that base is missing; internal/tools/modelchange lists the
+    // surface this glob repeats.
+    ["model-change"] {
+        glob = List("proto/**/*.proto", "docs/domain-model.md", "docs/core-principles.md", "docs/adrs/*.md", "policy/*.rego", "internal/store/migrations/*.sql", "internal/store/queries/*.sql", "model-changes/**")
+        check = new CommandSpec {
+            command = "go run ./internal/tools/modelchange"
+            effect = "read"
+        }
+    }
     // Generated code is committed, so the proto, the queries, the migrations
     // sqlc reads, and the generator configuration are each a reason to check
     // that the generated tree is current.
@@ -104,6 +124,18 @@ local linters = new Mapping<String, Step> {
         glob = List("proto/**", "gen/**", "internal/store/**/*.sql", "internal/store/**/*.gen.go", "internal/protodoc/descriptors.binpb", "sqlc.yaml", "buf.yaml", "buf.gen.yaml", "buf.lock")
         check = new CommandSpec {
             command = "make --no-print-directory check-generated"
+            effect = "read"
+        }
+    }
+    // A change to the code a formal model covers has to be confirmed
+    // against the model (formal/README.md, "When the covered code changes").
+    // The step runs only the digest comparison and each model's guard, which
+    // looks through all of internal/ for lease code outside `covered`. The
+    // models themselves run in check.yml's `model` job.
+    ["formal"] {
+        glob = leaseModel + lockModel + watchModel + List("formal/**", "internal/**/*.go", "internal/**/*.sql")
+        check = new CommandSpec {
+            command = "formal/check.sh --drift"
             effect = "read"
         }
     }

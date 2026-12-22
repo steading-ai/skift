@@ -145,57 +145,6 @@ func (q *Queries) ListEventPositionsFrom(ctx context.Context, arg ListEventPosit
 	return items, nil
 }
 
-const listEventsAfter = `-- name: ListEventsAfter :many
-SELECT id, org_id, project_id, node_id, principal_id, principal_kind, on_behalf_of, identity_scheme, request_id, op, reason, before, after, occurred_at, policy_version, tx_id FROM events
-WHERE org_id = $1 AND id > $2
-ORDER BY id
-LIMIT $3
-`
-
-type ListEventsAfterParams struct {
-	OrgID    string `db:"org_id"`
-	AfterID  string `db:"after_id"`
-	PageSize int32  `db:"page_size"`
-}
-
-// The stream: everything in an organization after a cursor, oldest first.
-func (q *Queries) ListEventsAfter(ctx context.Context, arg ListEventsAfterParams) ([]Event, error) {
-	rows, err := q.db.Query(ctx, listEventsAfter, arg.OrgID, arg.AfterID, arg.PageSize)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []Event{}
-	for rows.Next() {
-		var i Event
-		if err := rows.Scan(
-			&i.ID,
-			&i.OrgID,
-			&i.ProjectID,
-			&i.NodeID,
-			&i.PrincipalID,
-			&i.PrincipalKind,
-			&i.OnBehalfOf,
-			&i.IdentityScheme,
-			&i.RequestID,
-			&i.Op,
-			&i.Reason,
-			&i.Before,
-			&i.After,
-			&i.OccurredAt,
-			&i.PolicyVersion,
-			&i.TxID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listEventsForNode = `-- name: ListEventsForNode :many
 SELECT id, org_id, project_id, node_id, principal_id, principal_kind, on_behalf_of, identity_scheme, request_id, op, reason, before, after, occurred_at, policy_version, tx_id FROM events
 WHERE org_id = $1 AND node_id = $2
@@ -379,7 +328,7 @@ func (q *Queries) ListEventsFromPosition(ctx context.Context, arg ListEventsFrom
 const nodeHumanTouched = `-- name: NodeHumanTouched :one
 SELECT EXISTS (
     SELECT 1 FROM events
-    WHERE org_id = $1 AND node_id = $2 AND principal_kind = 'user'
+    WHERE org_id = $1 AND node_id = $2 AND principal_kind = 'user' AND op <> 'expire_lease'
 )::boolean AS human_touched
 `
 
@@ -390,6 +339,8 @@ type NodeHumanTouchedParams struct {
 
 // Whether a user principal has ever written to a node. Derived from the
 // log, never stored: see the Event section of docs/domain-model.md.
+// An expire_lease event names whoever's write released the lease, who need
+// not have written to the node itself, so it does not count.
 func (q *Queries) NodeHumanTouched(ctx context.Context, arg NodeHumanTouchedParams) (bool, error) {
 	row := q.db.QueryRow(ctx, nodeHumanTouched, arg.OrgID, arg.NodeID)
 	var human_touched bool
