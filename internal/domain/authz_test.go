@@ -166,6 +166,44 @@ var _ = Describe("Authorization", Label(testsupport.DBLabel), func() {
 			Expect(g.explain(ctx, "#7").Reasons).To(ContainElement(SatisfyAll(BeReason(domain.ReasonBlocked, 9), HaveField("Gate", true))))
 		})
 
+		It("An agent cannot unlink a person's gate from work it filed", func(ctx SpecContext) {
+			By("given agent A filed work, and a user filed a gate blocking it")
+			work := g.mustApply(ctx, agentA, "work", create("work", "Agent's own work")).Aliases["work"]
+			gate := g.mustApply(ctx, user, "gate", rootGate("gate", "Approve the spend"), addEdge("gate", work)).Aliases["gate"]
+
+			By("when A, holding no lease on it, removes the edge")
+			_, err := g.apply(ctx, agentA, "unlink", domain.Op{RemoveEdge: &domain.RemoveEdge{From: gate, To: work}})
+
+			By("then it is refused and the work still waits")
+			Expect(err).To(BeDeniedAt(0))
+			Expect(err).To(tellsWhatToDo(g.id(gate)))
+			Expect(g.hasEdge(ctx, gate, work)).To(BeTrue())
+		})
+
+		It("An agent cannot dispose of a gate it did not file", func(ctx SpecContext) {
+			By("given agent A handed its leased node 7, which a user filed, to a person")
+			person := domain.AssigneeUser
+			_, err := g.applyWithLease(ctx, agentA, "hand-off", lease.ID, domain.Op{UpdateNode: &domain.UpdateNode{Node: "#7", AssigneeKind: &person}})
+			Expect(err).NotTo(HaveOccurred())
+
+			By("when A drops or reclassifies it")
+			agent, kind := domain.AssigneeAgent, "chore"
+			attempts := map[string]domain.Op{
+				"theirs-drop":       drop("#7", domain.DropNoLongerRelevant),
+				"theirs-reassign":   {UpdateNode: &domain.UpdateNode{Node: "#7", AssigneeKind: &agent}},
+				"theirs-reclassify": {UpdateNode: &domain.UpdateNode{Node: "#7", Kind: &kind}},
+			}
+
+			By("then each is refused")
+			for request, op := range attempts {
+				_, err := g.applyWithLease(ctx, agentA, request, lease.ID, op)
+				Expect(err).To(BeDeniedAt(0), request)
+				Expect(err).To(tellsWhatToDo(g.id("#7")), request)
+			}
+			Expect(g.getNode(ctx, "#7").Status).To(Equal("open"))
+			Expect(g.getNode(ctx, "#7").AssigneeKind).To(HaveValue(Equal(domain.AssigneeUser)))
+		})
+
 		It("A dropped gate is not approval", func(ctx SpecContext) {
 			By("given agent A filed gate node 9 blocking node 7")
 			fileGate(ctx)

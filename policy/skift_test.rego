@@ -246,6 +246,28 @@ test_gate_vetoes_say_what_to_do_instead if {
 	"an agent may not claim gate n9: a person performs it; do the preparation in a node of your own that the gate depends on, and leave the gate ready for a person" in claimed.reasons
 }
 
+# A person's gate is as closed to an agent as one the agent filed.
+
+persons_gate := object.union(node("g1", null, "U", []), {"assignee_kind": "user"})
+
+agents_node := node("n20", null, "A", [])
+
+theirs := object.union(node("n15", "n7", "A", node7.lineage), {"assignee_kind": "user", "created_by": "U"})
+
+test_agent_cannot_unlink_a_persons_gate if {
+	d := authz.decision with input as remove_edge(agent_a, edge(persons_gate, agents_node), null)
+	not d.allow
+	"only a user may unlink gate g1: work waits on it until a person completes it; comment what you need on it and release your lease with reason gate" in d.reasons
+	authz.allow with input as remove_edge(user, edge(persons_gate, agents_node), null)
+}
+
+test_agent_cannot_drop_or_reclassify_a_persons_gate if {
+	not authz.allow with input as node_op(agent_a, "drop_node", theirs, object.union(theirs, {"status": "dropped"}), lease_a)
+	not authz.allow with input as node_op(agent_a, "update_node", theirs, object.union(theirs, {"assignee_kind": "agent"}), lease_a)
+	not authz.allow with input as node_op(agent_a, "update_node", theirs, object.union(theirs, {"kind": "chore"}), lease_a)
+	not authz.allow with input as node_op(agent_a, "update_node", theirs, object.union(theirs, {"assignee": "A"}), lease_a)
+}
+
 # Leases.
 
 test_holder_renews_and_releases_its_lease if {
