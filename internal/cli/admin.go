@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"os"
 	"os/signal"
 	"strconv"
 	"syscall"
@@ -91,7 +90,7 @@ the uid is only a label on the server: pass one no person uses there.`,
 	f := cmd.Flags()
 	f.StringVar(&opts.kind, "kind", admin.KindUser, "kind of the principal: user or agent")
 	f.StringVar(&opts.tailscaleNode, "tailscale-node", "", "stable id of a tailnet node the same principal calls from")
-	f.StringVar(&opts.databaseURL, "database-url", os.Getenv(databaseURLEnv), "PostgreSQL connection URL (default: $"+databaseURLEnv+")")
+	envStringVar(f, &opts.databaseURL, "database-url", databaseURLEnv, "PostgreSQL connection URL (default: $"+databaseURLEnv+")")
 	f.StringVar(&opts.logLevel, "log-level", "info", "minimum log level: debug, info, warn, error")
 	return cmd
 }

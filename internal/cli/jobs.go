@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"os"
 	"os/signal"
 	"syscall"
 	"time"
@@ -49,7 +48,7 @@ takes the same path as a scheduled one.`,
 
 func jobsFlags(cmd *cobra.Command, opts *jobsOptions) {
 	f := cmd.Flags()
-	f.StringVar(&opts.databaseURL, "database-url", os.Getenv(databaseURLEnv), "PostgreSQL connection URL (default: $"+databaseURLEnv+")")
+	envStringVar(f, &opts.databaseURL, "database-url", databaseURLEnv, "PostgreSQL connection URL (default: $"+databaseURLEnv+")")
 	f.StringVar(&opts.logLevel, "log-level", "info", "minimum log level: debug, info, warn, error")
 }
 

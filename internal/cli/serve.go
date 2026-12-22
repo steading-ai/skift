@@ -16,6 +16,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/steading-ai/skift/gen/skift/v1/skiftv1connect"
 	"github.com/steading-ai/skift/internal/admin"
@@ -134,12 +135,12 @@ process exits.`,
 	f.StringVar(&opts.socket, "socket", defaultSocketPath(), "path of the unix socket to listen on")
 	f.StringVar(&opts.socketMode, "socket-mode", fmt.Sprintf("%04o", server.DefaultSocketMode), "octal permissions of the socket")
 	f.StringVar(&opts.socketGroup, "socket-group", "", "group that owns the socket, by name or id (default: the process's group)")
-	f.StringVar(&opts.databaseURL, "database-url", os.Getenv(databaseURLEnv), "PostgreSQL connection URL (default: $"+databaseURLEnv+")")
+	envStringVar(f, &opts.databaseURL, "database-url", databaseURLEnv, "PostgreSQL connection URL (default: $"+databaseURLEnv+")")
 	f.BoolVar(&opts.noMigrate, "no-migrate", false, "apply no migrations at start, and refuse a database that is behind the schema")
 	f.DurationVar(&opts.shutdownTimeout, "shutdown-timeout", server.DefaultShutdownTimeout, "how long to wait for in-flight requests on shutdown")
 	f.StringVar(&opts.logLevel, "log-level", "info", "minimum log level: debug, info, warn, error")
 	f.StringVar(&opts.tailnet.Hostname, "tailnet-hostname", os.Getenv(tailnetHostnameEnv), "also serve on the tailnet as a node with this name (default: $"+tailnetHostnameEnv+")")
-	f.StringVar(&opts.tailnet.AuthKey, "tailnet-auth-key", os.Getenv(tailnetAuthKeyEnv), "auth key that enrols the tailnet node on first start (default: $"+tailnetAuthKeyEnv+")")
+	envStringVar(f, &opts.tailnet.AuthKey, "tailnet-auth-key", tailnetAuthKeyEnv, "auth key that enrols the tailnet node on first start (default: $"+tailnetAuthKeyEnv+")")
 	f.StringSliceVar(&opts.tailnet.Tags, "tailnet-tag", defaultTailnetTags(), "ACL tag the tailnet node advertises, as tag:name; repeatable (default: $"+tailnetTagsEnv+", comma separated)")
 	f.StringVar(&opts.tailnet.StateDir, "tailnet-state-dir", defaultTailnetStateDir(), "directory the tailnet node keeps its state in (default: $"+tailnetStateDirEnv+", else tailnet/ under the unit's $"+stateDirectoryEnv+", else tsnet's choice under the user config directory)")
 	f.Uint16Var(&opts.tailnet.Port, "tailnet-port", transport.DefaultTailnetPort, "tailnet port to serve on")
@@ -163,6 +164,14 @@ process exits.`,
 		return nil
 	}
 	return cmd
+}
+
+// envStringVar registers a string flag that takes env's value when the flag is
+// not passed. The value is never the flag's default, because --help prints
+// defaults and these variables hold secrets.
+func envStringVar(f *pflag.FlagSet, p *string, name, env, usage string) {
+	f.StringVar(p, name, "", usage)
+	*p = os.Getenv(env)
 }
 
 // tailnetTransport builds the tailnet transport when one is configured, and

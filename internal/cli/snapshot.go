@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"log/slog"
-	"os"
 	"os/signal"
 	"syscall"
 
@@ -62,7 +61,7 @@ whatever version it holds.`,
 	f.StringVar(&opts.dir, "dir", admin.DefaultSnapshotDir(), "directory to write the snapshot to ($STATE_DIRECTORY/backups when set)")
 	f.IntVar(&opts.keep, "keep", admin.DefaultSnapshotKeep, "how many snapshots to keep in --dir, this one included")
 	f.Int64Var(&opts.ifBehind, "if-behind", 0, "take a snapshot only if the database's schema version is below this one")
-	f.StringVar(&opts.databaseURL, "database-url", os.Getenv(databaseURLEnv), "PostgreSQL connection URL (default: $"+databaseURLEnv+")")
+	envStringVar(f, &opts.databaseURL, "database-url", databaseURLEnv, "PostgreSQL connection URL (default: $"+databaseURLEnv+")")
 	f.StringVar(&opts.logLevel, "log-level", "info", "minimum log level: debug, info, warn, error")
 	return cmd
 }
