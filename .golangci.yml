@@ -18,6 +18,10 @@ linters:
     - unconvert
     - unparam
   settings:
+    misspell:
+      # arbitre is the workflow linter, not a misspelled arbiter.
+      ignore-rules:
+        - arbitre
     # Handlers reach the database through the domain layer, never around it.
     # The admin package operates the deployment (migrations, bootstrap,
     # opening the database, background jobs) and reaches the store directly;
