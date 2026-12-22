@@ -7,11 +7,13 @@
 #
 #   principal  {id, kind}                      kind is user, agent, or service
 #   action     one of the action names below
-#   resource   {node, edge, lease, comment}    what the action is applied to,
+#   resource   {node, edge, lease, comment,    what the action is applied to,
+#               entry}
 #                                              as it stands before; a search
 #                                              or an inputs read carries the
 #                                              node it would show
-#   after      {node, edge, comment, usage}    the proposed post-state; absent
+#   after      {node, edge, comment, usage,    the proposed post-state; absent
+#               entry}
 #                                              for actions that remove
 #   lease      {id, node_id, holder}           the lease the request carries
 #
@@ -22,7 +24,10 @@
 # author, in_reply_to, and resolved, and travels with the node it is on,
 # which a comment action leaves as it stands. A usage record carries
 # node_id, lease_id, principal, and kind, and travels with its node the
-# same way.
+# same way. An entry carries node_id, namespace, key, and written_by, the
+# principal that wrote the value it holds, and travels with its node too:
+# the resource's entry is absent when the key holds none yet, and the
+# after's when the entry is removed. Its value is never policy's input.
 #
 # The decision is `allow` with the `reasons` it was refused for. Nothing here
 # reads outside `input`, so evaluation is a pure function of the request.
@@ -72,6 +77,10 @@ comment_actions := {"add_comment", "edit_comment", "resolve_comment"}
 # record without changing the node.
 usage_actions := {"report_usage", "estimate_node"}
 
+# Setting and removing an entry keep a consumer's structured data on a
+# node without changing the node. See ADR-019.
+entry_actions := {"set_entry", "remove_entry"}
+
 # A project is an authorization scope, not a unit that requires a grant,
 # and it is free to create: a user or an agent opens one without ceremony.
 # Archiving is a deliberate lifecycle act, and what a project says about
@@ -107,6 +116,11 @@ permitted if {
 permitted if {
 	input.principal.kind == "user"
 	input.action in usage_actions
+}
+
+permitted if {
+	input.principal.kind == "user"
+	input.action in entry_actions
 }
 
 permitted if {
@@ -191,6 +205,23 @@ permitted if {
 	input.principal.kind == "agent"
 	input.action in usage_actions
 	own(input.after.node)
+}
+
+# Adding an entry is not mutation, any more than filing is: an agent
+# votes on a report it did not file, holding no lease. What an entry
+# holds once written is its writer's, so an agent replaces or removes only
+# the entries it wrote. Changing what another principal recorded is that
+# principal's to do, or a user's.
+permitted if {
+	input.principal.kind == "agent"
+	input.action == "set_entry"
+	not input.resource.entry
+}
+
+permitted if {
+	input.principal.kind == "agent"
+	input.action in entry_actions
+	input.resource.entry.written_by == input.principal.id
 }
 
 # A lease holder may block its own node on anything it can see.

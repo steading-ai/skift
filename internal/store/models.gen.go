@@ -6,6 +6,7 @@ package store
 
 import (
 	"database/sql/driver"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -127,6 +128,16 @@ type Edge struct {
 	ToNode    string    `db:"to_node"`
 	Kind      string    `db:"kind"`
 	CreatedAt time.Time `db:"created_at"`
+}
+
+type Entry struct {
+	OrgID     string          `db:"org_id"`
+	NodeID    string          `db:"node_id"`
+	Namespace string          `db:"namespace"`
+	Key       string          `db:"key"`
+	Value     json.RawMessage `db:"value"`
+	WrittenBy string          `db:"written_by"`
+	WrittenAt time.Time       `db:"written_at"`
 }
 
 type Event struct {

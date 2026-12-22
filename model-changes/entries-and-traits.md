@@ -9,3 +9,11 @@ It also carries one annotation that is none of the four: the URL of the reposito
 ```
 
 A project still is exactly the four things this paragraph names, and the repository URL is still an annotation skift never reads. Traits are a second annotation of the same kind: a project's declaration of what its namespaces of entries mean, which skift uses only to check an entry's shape and never to decide readiness, rollups or lifecycle. [ADR-019](../docs/adrs/019-entries-and-traits.md) decides it.
+
+### policy/skift.rego
+
+```
+principal {id, kind} kind is user, agent, or service action one of the action names below resource {node, edge, lease, comment} what the action is applied to, as it stands before; a search or an inputs read carries the node it would show after {node, edge, comment, usage} the proposed post-state; absent for actions that remove lease {id, node_id, holder} the lease the request carries
+```
+
+The input document still has the same five fields with the same meanings. `resource` and `after` each gain an `entry`, the entry as it stands before a `set_entry` or `remove_entry` and as it would stand after, so the policy can let an agent change only the entries it wrote. An entry's value is never part of the input. [ADR-019](../docs/adrs/019-entries-and-traits.md) decides who may write an entry.

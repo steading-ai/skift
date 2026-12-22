@@ -248,10 +248,42 @@ func (r *recorder) policyInput(ctx context.Context, op, nodeID string, before, a
 		// what is added.
 		in.Resource.Node = info
 		in.After = &policy.Resource{Node: info, Usage: usageInfo(usage)}
+	case OpSetEntry, OpRemoveEntry:
+		// An entry changes nothing about its node, so the node stands the
+		// same before and after. The entry as it stood is the resource,
+		// absent when set_entry adds a key; the entry as it would stand is
+		// the after, absent when remove_entry takes it away.
+		node, err := r.tx.GetNode(ctx, store.GetNodeParams{OrgID: r.orgID, ID: nodeID})
+		if err != nil {
+			return in, fmt.Errorf("read node %s: %w", nodeID, err)
+		}
+		info, err := r.nodeInfo(ctx, node)
+		if err != nil {
+			return in, err
+		}
+		in.Resource.Node = info
+		if op == OpRemoveEntry || before != nil {
+			prior, err := as[store.Entry](before)
+			if err != nil {
+				return in, err
+			}
+			in.Resource.Entry = entryInfo(prior)
+		}
+		if op == OpSetEntry {
+			next, err := as[store.Entry](after)
+			if err != nil {
+				return in, err
+			}
+			in.After = &policy.Resource{Node: info, Entry: entryInfo(next)}
+		}
 	default:
 		return in, fmt.Errorf("operation %q has no policy shape", op)
 	}
 	return in, nil
+}
+
+func entryInfo(e store.Entry) *policy.Entry {
+	return &policy.Entry{NodeID: e.NodeID, Namespace: e.Namespace, Key: e.Key, WrittenBy: e.WrittenBy}
 }
 
 func usageInfo(u store.Usage) *policy.Usage {

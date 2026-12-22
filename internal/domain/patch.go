@@ -82,6 +82,9 @@ type Op struct {
 
 	HoldNode   *HoldNode   `json:"hold_node,omitempty"`
 	UnholdNode *UnholdNode `json:"unhold_node,omitempty"`
+
+	SetEntry    *SetEntry    `json:"set_entry,omitempty"`
+	RemoveEntry *RemoveEntry `json:"remove_entry,omitempty"`
 }
 
 // Name is the operation's name as events record it, or empty when no
@@ -118,6 +121,10 @@ func (o Op) Name() string {
 		return OpHoldNode
 	case o.UnholdNode != nil:
 		return OpUnholdNode
+	case o.SetEntry != nil:
+		return OpSetEntry
+	case o.RemoveEntry != nil:
+		return OpRemoveEntry
 	}
 	return ""
 }
@@ -153,6 +160,10 @@ func (o Op) validate(l Limits) error {
 		return ErrReasonRequired
 	case o.UnholdNode != nil && o.UnholdNode.Reason == "":
 		return ErrReasonRequired
+	case o.SetEntry != nil:
+		return o.SetEntry.validate(l)
+	case o.RemoveEntry != nil:
+		return o.RemoveEntry.validate()
 	}
 	return nil
 }
@@ -167,7 +178,8 @@ const (
 	OpAddEdge      = "add_edge"
 	OpRemoveEdge   = "remove_edge"
 	// The attach_artifact operation is named in artifact.go, comment
-	// operations in comment.go, and usage operations in usage.go.
+	// operations in comment.go, usage operations in usage.go, and entry
+	// operations in entry.go.
 )
 
 // CreateNode creates a node. The server assigns its id and number; later
@@ -910,6 +922,10 @@ func (a *applier) apply(ctx context.Context, op Op) error {
 		return a.holdNode(ctx, op.HoldNode)
 	case op.UnholdNode != nil:
 		return a.unholdNode(ctx, op.UnholdNode)
+	case op.SetEntry != nil:
+		return a.setEntry(ctx, op.SetEntry)
+	case op.RemoveEntry != nil:
+		return a.removeEntry(ctx, op.RemoveEntry)
 	}
 	return ErrEmptyOperation
 }
