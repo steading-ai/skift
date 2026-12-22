@@ -35,6 +35,12 @@ SET vcs_url = $3
 WHERE org_id = $1 AND id = $2
 RETURNING *;
 
+-- name: SetProjectTraits :one
+UPDATE projects
+SET traits = $3
+WHERE org_id = $1 AND id = $2 AND traits IS DISTINCT FROM $3
+RETURNING *;
+
 -- name: ArchiveProject :one
 UPDATE projects
 SET archived_at = coalesce(archived_at, now())

@@ -271,7 +271,11 @@ func (g *GraphService) GetProject(ctx context.Context, req *skiftv1.GetProjectRe
 	if err != nil {
 		return nil, connectError(err)
 	}
-	return &skiftv1.GetProjectResponse{Project: toProject(*project)}, nil
+	whole, err := toWholeProject(*project)
+	if err != nil {
+		return nil, connectError(err)
+	}
+	return &skiftv1.GetProjectResponse{Project: whole}, nil
 }
 
 // ListProjects implements skiftv1connect.GraphServiceHandler.
@@ -306,15 +310,24 @@ func (g *GraphService) UpdateProject(ctx context.Context, req *skiftv1.UpdatePro
 	if err != nil {
 		return nil, err
 	}
+	traits, err := fromTraits(req.GetTraits())
+	if err != nil {
+		return nil, connectError(err)
+	}
 	project, err := g.svc.UpdateProject(ctx, orgID, actor, domain.UpdateProject{
 		RequestID: req.GetRequestId(),
 		Project:   req.GetProject(),
 		VCSURL:    req.VcsUrl,
+		Traits:    traits,
 	})
 	if err != nil {
 		return nil, connectError(err)
 	}
-	return &skiftv1.UpdateProjectResponse{Project: toProject(*project)}, nil
+	whole, err := toWholeProject(*project)
+	if err != nil {
+		return nil, connectError(err)
+	}
+	return &skiftv1.UpdateProjectResponse{Project: whole}, nil
 }
 
 // ArchiveProject implements skiftv1connect.GraphServiceHandler.

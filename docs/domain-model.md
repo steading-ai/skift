@@ -428,7 +428,7 @@ A reply is its own comment and is resolved on its own: resolving the comment it 
 
 ## Entries
 
-Structured data a consumer keeps on a node: a map from a namespace and a key to a JSON value. Votes on a report, a deadline on an initiative, and the record a system filed a node from are each entries in a namespace of their own. Skift stores and attributes them and never interprets them. See [ADR-019](adrs/019-entries-and-traits.md).
+Structured data a consumer keeps on a node: a map from a namespace and a key to a JSON value. Votes on a report, a deadline on an initiative, and the record a system filed a node from are each entries in a namespace of their own. Skift stores and attributes them and never interprets them. See [ADR-019](adrs/019-entries-and-traits.md); [Entries and traits](traits.md) explains them, and [Trait examples](traits-examples.md) puts them to work.
 
 | Field | Notes |
 |---|---|
@@ -461,7 +461,7 @@ A project's declaration of what a namespace of entries means. A trait is optiona
 
 A trait with a schema checks every `set_entry` in its namespace on the project's nodes. The schema is applied to `{"key": <key>, "value": <value>}`, so one schema can constrain the keys a namespace allows and type each of them. A value that does not match is refused, naming the trait, the key and what failed. A schema that does not compile is refused when it is declared, and changing a trait never rechecks the entries already stored.
 
-Only a user sets traits, through `UpdateProject`, because a guide reaches agents as instructions. `skift project show` lists a project's traits, and the MCP server names each trait of the session's current project in its instructions.
+Only a user sets traits, through `UpdateProject`, because a guide reaches agents as instructions. `GetProject` and `UpdateProject` answer with each trait whole, and every other response that carries a project, a claim's included, with each trait's namespace and summary. `skift project show` lists a project's traits, and the MCP server names each trait of the session's current project in its instructions.
 
 Traits are not a workflow. Flow control is holds, gates, and edges; a namespace holding a stage is a consumer's convention that skift neither sees nor enforces.
 

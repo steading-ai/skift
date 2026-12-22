@@ -34,6 +34,11 @@ var _ = Describe("skift mcp argument diagnostics", Label("unit"), func() {
 	It("refuses a bad argument by name, with what it takes, and sends nothing", func() {
 		m := startMCP("--socket", socket, "--project", "platform")
 		m.initialize()
+		// Initialize reads the current project, for its traits.
+		Expect(s.requests).To(HaveExactElements(BeAssignableToTypeOf(&skiftv1.GetProjectRequest{})))
+		s.mu.Lock()
+		s.requests = nil
+		s.mu.Unlock()
 
 		for _, c := range []struct {
 			tool string

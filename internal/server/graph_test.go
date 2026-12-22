@@ -11,6 +11,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/structpb"
 
@@ -781,6 +782,84 @@ var _ = Describe("GraphService", Label(testsupport.DBLabel), func() {
 				RequestId: newID(), Project: "platform", VcsUrl: ptr("https://gitlab.example/x/y.git"),
 			})
 			Expect(connect.CodeOf(err)).To(Equal(connect.CodePermissionDenied), "an agent may not change a project's repository")
+		})
+	})
+
+	Describe("traits", func() {
+		declare := func(ctx SpecContext, traits ...*skiftv1.Trait) (*skiftv1.UpdateProjectResponse, error) {
+			return f.graph().UpdateProject(ctx, &skiftv1.UpdateProjectRequest{
+				RequestId: newID(), Project: "platform", Traits: &skiftv1.Traits{Traits: traits},
+			})
+		}
+		schema := func(raw string) *structpb.Value {
+			GinkgoHelper()
+			v := &structpb.Value{}
+			Expect(v.UnmarshalJSON([]byte(raw))).To(Succeed())
+			return v
+		}
+		// equalTraits matches traits as protos, in order.
+		equalTraits := func(want ...*skiftv1.Trait) OmegaMatcher {
+			return WithTransform(func(got []*skiftv1.Trait) bool {
+				if len(got) != len(want) {
+					return false
+				}
+				for i := range got {
+					if !proto.Equal(got[i], want[i]) {
+						return false
+					}
+				}
+				return true
+			}, BeTrue())
+		}
+		votes := func() *skiftv1.Trait {
+			return &skiftv1.Trait{
+				Namespace: "stead.ing/votes", Summary: "One vote per voter.", Guide: "Vote with your session id as the key.",
+				Schema: schema(`{"properties": {"value": {"const": true}}}`),
+			}
+		}
+
+		BeforeEach(func(ctx SpecContext) { f.project(ctx, "Platform") })
+
+		It("answers a project's reads with whole traits, and every other response with their summaries", func(ctx SpecContext) {
+			set, err := declare(ctx, votes())
+			Expect(err).NotTo(HaveOccurred())
+			Expect(set.GetProject().GetTraits()).To(equalTraits(votes()))
+
+			got, err := f.graph().GetProject(ctx, &skiftv1.GetProjectRequest{Project: "platform"})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(got.GetProject().GetTraits()).To(equalTraits(votes()))
+
+			listed, err := f.graph().ListProjects(ctx, &skiftv1.ListProjectsRequest{})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(listed.GetProjects()[0].GetTraits()).To(equalTraits(&skiftv1.Trait{Namespace: "stead.ing/votes", Summary: "One vote per voter."}))
+
+			By("and an update that leaves traits unset leaves them alone, while an empty list clears them")
+			same, err := f.graph().UpdateProject(ctx, &skiftv1.UpdateProjectRequest{RequestId: newID(), Project: "platform"})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(same.GetProject().GetTraits()).To(HaveLen(1))
+			cleared, err := declare(ctx)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(cleared.GetProject().GetTraits()).To(BeEmpty())
+		})
+
+		It("refuses a declaration that does not compile, an agent's declaration and an entry its schema refuses, by their codes", func(ctx SpecContext) {
+			_, err := declare(ctx, &skiftv1.Trait{Namespace: "stead.ing/votes", Summary: "Votes.", Schema: schema(`{"pattern": "("}`)})
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodeInvalidArgument))
+			Expect(err.Error()).To(ContainSubstring("stead.ing/votes"))
+
+			f.as(f.agent)
+			_, err = declare(ctx, votes())
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodePermissionDenied))
+
+			f.as(f.user)
+			_, err = declare(ctx, votes())
+			Expect(err).NotTo(HaveOccurred())
+			f.mustApply(ctx, createOp("a", "Feedback"))
+			_, err = f.apply(ctx, "platform", &skiftv1.PatchOp{Op: &skiftv1.PatchOp_SetEntry{SetEntry: &skiftv1.SetEntryOp{
+				Node: "#1", Namespace: "stead.ing/votes", Key: "s1", Value: structpb.NewNumberValue(3),
+			}}})
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodeInvalidArgument))
+			Expect(err.Error()).To(SatisfyAll(ContainSubstring("stead.ing/votes"), ContainSubstring(`"s1"`)))
 		})
 	})
 

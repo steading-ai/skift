@@ -4093,7 +4093,10 @@ type UpdateProjectRequest struct {
 	Project string `protobuf:"bytes,2,opt,name=project,proto3" json:"project,omitempty"`
 	// New clone URL of the repository the project delivers to: an absolute
 	// URL, or the empty string to clear it.
-	VcsUrl        *string `protobuf:"bytes,3,opt,name=vcs_url,json=vcsUrl,proto3,oneof" json:"vcs_url,omitempty"`
+	VcsUrl *string `protobuf:"bytes,3,opt,name=vcs_url,json=vcsUrl,proto3,oneof" json:"vcs_url,omitempty"`
+	// The project's traits, replacing those it declares; an empty list
+	// clears them. Unset leaves them alone.
+	Traits        *Traits `protobuf:"bytes,4,opt,name=traits,proto3" json:"traits,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4149,6 +4152,60 @@ func (x *UpdateProjectRequest) GetVcsUrl() string {
 	return ""
 }
 
+func (x *UpdateProjectRequest) GetTraits() *Traits {
+	if x != nil {
+		return x.Traits
+	}
+	return nil
+}
+
+// Traits is a project's whole list of traits, so that an update can tell
+// an empty list from none.
+type Traits struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The traits.
+	Traits        []*Trait `protobuf:"bytes,1,rep,name=traits,proto3" json:"traits,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Traits) Reset() {
+	*x = Traits{}
+	mi := &file_skift_v1_service_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Traits) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Traits) ProtoMessage() {}
+
+func (x *Traits) ProtoReflect() protoreflect.Message {
+	mi := &file_skift_v1_service_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Traits.ProtoReflect.Descriptor instead.
+func (*Traits) Descriptor() ([]byte, []int) {
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *Traits) GetTraits() []*Trait {
+	if x != nil {
+		return x.Traits
+	}
+	return nil
+}
+
 // UpdateProjectResponse is the project as it now stands.
 type UpdateProjectResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -4160,7 +4217,7 @@ type UpdateProjectResponse struct {
 
 func (x *UpdateProjectResponse) Reset() {
 	*x = UpdateProjectResponse{}
-	mi := &file_skift_v1_service_proto_msgTypes[55]
+	mi := &file_skift_v1_service_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4172,7 +4229,7 @@ func (x *UpdateProjectResponse) String() string {
 func (*UpdateProjectResponse) ProtoMessage() {}
 
 func (x *UpdateProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[55]
+	mi := &file_skift_v1_service_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4185,7 +4242,7 @@ func (x *UpdateProjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProjectResponse.ProtoReflect.Descriptor instead.
 func (*UpdateProjectResponse) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{55}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *UpdateProjectResponse) GetProject() *Project {
@@ -4211,7 +4268,7 @@ type HoldProjectRequest struct {
 
 func (x *HoldProjectRequest) Reset() {
 	*x = HoldProjectRequest{}
-	mi := &file_skift_v1_service_proto_msgTypes[56]
+	mi := &file_skift_v1_service_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4223,7 +4280,7 @@ func (x *HoldProjectRequest) String() string {
 func (*HoldProjectRequest) ProtoMessage() {}
 
 func (x *HoldProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[56]
+	mi := &file_skift_v1_service_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4236,7 +4293,7 @@ func (x *HoldProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HoldProjectRequest.ProtoReflect.Descriptor instead.
 func (*HoldProjectRequest) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{56}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *HoldProjectRequest) GetRequestId() string {
@@ -4273,7 +4330,7 @@ type HoldProjectResponse struct {
 
 func (x *HoldProjectResponse) Reset() {
 	*x = HoldProjectResponse{}
-	mi := &file_skift_v1_service_proto_msgTypes[57]
+	mi := &file_skift_v1_service_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4285,7 +4342,7 @@ func (x *HoldProjectResponse) String() string {
 func (*HoldProjectResponse) ProtoMessage() {}
 
 func (x *HoldProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[57]
+	mi := &file_skift_v1_service_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4298,7 +4355,7 @@ func (x *HoldProjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HoldProjectResponse.ProtoReflect.Descriptor instead.
 func (*HoldProjectResponse) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{57}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *HoldProjectResponse) GetProject() *Project {
@@ -4330,7 +4387,7 @@ type UnholdProjectRequest struct {
 
 func (x *UnholdProjectRequest) Reset() {
 	*x = UnholdProjectRequest{}
-	mi := &file_skift_v1_service_proto_msgTypes[58]
+	mi := &file_skift_v1_service_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4342,7 +4399,7 @@ func (x *UnholdProjectRequest) String() string {
 func (*UnholdProjectRequest) ProtoMessage() {}
 
 func (x *UnholdProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[58]
+	mi := &file_skift_v1_service_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4355,7 +4412,7 @@ func (x *UnholdProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnholdProjectRequest.ProtoReflect.Descriptor instead.
 func (*UnholdProjectRequest) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{58}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *UnholdProjectRequest) GetRequestId() string {
@@ -4390,7 +4447,7 @@ type UnholdProjectResponse struct {
 
 func (x *UnholdProjectResponse) Reset() {
 	*x = UnholdProjectResponse{}
-	mi := &file_skift_v1_service_proto_msgTypes[59]
+	mi := &file_skift_v1_service_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4402,7 +4459,7 @@ func (x *UnholdProjectResponse) String() string {
 func (*UnholdProjectResponse) ProtoMessage() {}
 
 func (x *UnholdProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[59]
+	mi := &file_skift_v1_service_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4415,7 +4472,7 @@ func (x *UnholdProjectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnholdProjectResponse.ProtoReflect.Descriptor instead.
 func (*UnholdProjectResponse) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{59}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *UnholdProjectResponse) GetProject() *Project {
@@ -4447,7 +4504,7 @@ type FocusRequest struct {
 
 func (x *FocusRequest) Reset() {
 	*x = FocusRequest{}
-	mi := &file_skift_v1_service_proto_msgTypes[60]
+	mi := &file_skift_v1_service_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4459,7 +4516,7 @@ func (x *FocusRequest) String() string {
 func (*FocusRequest) ProtoMessage() {}
 
 func (x *FocusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[60]
+	mi := &file_skift_v1_service_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4472,7 +4529,7 @@ func (x *FocusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FocusRequest.ProtoReflect.Descriptor instead.
 func (*FocusRequest) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{60}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *FocusRequest) GetRequestId() string {
@@ -4519,7 +4576,7 @@ type FocusResponse struct {
 
 func (x *FocusResponse) Reset() {
 	*x = FocusResponse{}
-	mi := &file_skift_v1_service_proto_msgTypes[61]
+	mi := &file_skift_v1_service_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4531,7 +4588,7 @@ func (x *FocusResponse) String() string {
 func (*FocusResponse) ProtoMessage() {}
 
 func (x *FocusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[61]
+	mi := &file_skift_v1_service_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4544,7 +4601,7 @@ func (x *FocusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FocusResponse.ProtoReflect.Descriptor instead.
 func (*FocusResponse) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{61}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *FocusResponse) GetGroup() string {
@@ -4587,7 +4644,7 @@ type ClearFocusRequest struct {
 
 func (x *ClearFocusRequest) Reset() {
 	*x = ClearFocusRequest{}
-	mi := &file_skift_v1_service_proto_msgTypes[62]
+	mi := &file_skift_v1_service_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4599,7 +4656,7 @@ func (x *ClearFocusRequest) String() string {
 func (*ClearFocusRequest) ProtoMessage() {}
 
 func (x *ClearFocusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[62]
+	mi := &file_skift_v1_service_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4612,7 +4669,7 @@ func (x *ClearFocusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearFocusRequest.ProtoReflect.Descriptor instead.
 func (*ClearFocusRequest) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{62}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *ClearFocusRequest) GetRequestId() string {
@@ -4654,7 +4711,7 @@ type ClearFocusResponse struct {
 
 func (x *ClearFocusResponse) Reset() {
 	*x = ClearFocusResponse{}
-	mi := &file_skift_v1_service_proto_msgTypes[63]
+	mi := &file_skift_v1_service_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4666,7 +4723,7 @@ func (x *ClearFocusResponse) String() string {
 func (*ClearFocusResponse) ProtoMessage() {}
 
 func (x *ClearFocusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[63]
+	mi := &file_skift_v1_service_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4679,7 +4736,7 @@ func (x *ClearFocusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearFocusResponse.ProtoReflect.Descriptor instead.
 func (*ClearFocusResponse) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{63}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ClearFocusResponse) GetReleasedCount() int32 {
@@ -4713,7 +4770,7 @@ type ReadyRequest struct {
 
 func (x *ReadyRequest) Reset() {
 	*x = ReadyRequest{}
-	mi := &file_skift_v1_service_proto_msgTypes[64]
+	mi := &file_skift_v1_service_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4725,7 +4782,7 @@ func (x *ReadyRequest) String() string {
 func (*ReadyRequest) ProtoMessage() {}
 
 func (x *ReadyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[64]
+	mi := &file_skift_v1_service_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4738,7 +4795,7 @@ func (x *ReadyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadyRequest.ProtoReflect.Descriptor instead.
 func (*ReadyRequest) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{64}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *ReadyRequest) GetFilter() *NodeFilter {
@@ -4790,7 +4847,7 @@ type ReadyResponse struct {
 
 func (x *ReadyResponse) Reset() {
 	*x = ReadyResponse{}
-	mi := &file_skift_v1_service_proto_msgTypes[65]
+	mi := &file_skift_v1_service_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4802,7 +4859,7 @@ func (x *ReadyResponse) String() string {
 func (*ReadyResponse) ProtoMessage() {}
 
 func (x *ReadyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[65]
+	mi := &file_skift_v1_service_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4815,7 +4872,7 @@ func (x *ReadyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadyResponse.ProtoReflect.Descriptor instead.
 func (*ReadyResponse) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{65}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *ReadyResponse) GetNodes() []*Node {
@@ -4871,7 +4928,7 @@ type ReadyHoldBlocker struct {
 
 func (x *ReadyHoldBlocker) Reset() {
 	*x = ReadyHoldBlocker{}
-	mi := &file_skift_v1_service_proto_msgTypes[66]
+	mi := &file_skift_v1_service_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4883,7 +4940,7 @@ func (x *ReadyHoldBlocker) String() string {
 func (*ReadyHoldBlocker) ProtoMessage() {}
 
 func (x *ReadyHoldBlocker) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[66]
+	mi := &file_skift_v1_service_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4896,7 +4953,7 @@ func (x *ReadyHoldBlocker) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadyHoldBlocker.ProtoReflect.Descriptor instead.
 func (*ReadyHoldBlocker) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{66}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *ReadyHoldBlocker) GetReference() string {
@@ -4960,7 +5017,7 @@ type ClaimNextRequest struct {
 
 func (x *ClaimNextRequest) Reset() {
 	*x = ClaimNextRequest{}
-	mi := &file_skift_v1_service_proto_msgTypes[67]
+	mi := &file_skift_v1_service_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4972,7 +5029,7 @@ func (x *ClaimNextRequest) String() string {
 func (*ClaimNextRequest) ProtoMessage() {}
 
 func (x *ClaimNextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[67]
+	mi := &file_skift_v1_service_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4985,7 +5042,7 @@ func (x *ClaimNextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClaimNextRequest.ProtoReflect.Descriptor instead.
 func (*ClaimNextRequest) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{67}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *ClaimNextRequest) GetRequestId() string {
@@ -5061,7 +5118,7 @@ type ClaimNextResponse struct {
 
 func (x *ClaimNextResponse) Reset() {
 	*x = ClaimNextResponse{}
-	mi := &file_skift_v1_service_proto_msgTypes[68]
+	mi := &file_skift_v1_service_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5073,7 +5130,7 @@ func (x *ClaimNextResponse) String() string {
 func (*ClaimNextResponse) ProtoMessage() {}
 
 func (x *ClaimNextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[68]
+	mi := &file_skift_v1_service_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5086,7 +5143,7 @@ func (x *ClaimNextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClaimNextResponse.ProtoReflect.Descriptor instead.
 func (*ClaimNextResponse) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{68}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *ClaimNextResponse) GetNode() *Node {
@@ -5155,7 +5212,7 @@ type ClaimRequest struct {
 
 func (x *ClaimRequest) Reset() {
 	*x = ClaimRequest{}
-	mi := &file_skift_v1_service_proto_msgTypes[69]
+	mi := &file_skift_v1_service_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5167,7 +5224,7 @@ func (x *ClaimRequest) String() string {
 func (*ClaimRequest) ProtoMessage() {}
 
 func (x *ClaimRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[69]
+	mi := &file_skift_v1_service_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5180,7 +5237,7 @@ func (x *ClaimRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClaimRequest.ProtoReflect.Descriptor instead.
 func (*ClaimRequest) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{69}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *ClaimRequest) GetRequestId() string {
@@ -5254,7 +5311,7 @@ type ClaimResponse struct {
 
 func (x *ClaimResponse) Reset() {
 	*x = ClaimResponse{}
-	mi := &file_skift_v1_service_proto_msgTypes[70]
+	mi := &file_skift_v1_service_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5266,7 +5323,7 @@ func (x *ClaimResponse) String() string {
 func (*ClaimResponse) ProtoMessage() {}
 
 func (x *ClaimResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[70]
+	mi := &file_skift_v1_service_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5279,7 +5336,7 @@ func (x *ClaimResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClaimResponse.ProtoReflect.Descriptor instead.
 func (*ClaimResponse) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{70}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *ClaimResponse) GetNode() *Node {
@@ -5333,7 +5390,7 @@ type HeartbeatRequest struct {
 
 func (x *HeartbeatRequest) Reset() {
 	*x = HeartbeatRequest{}
-	mi := &file_skift_v1_service_proto_msgTypes[71]
+	mi := &file_skift_v1_service_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5345,7 +5402,7 @@ func (x *HeartbeatRequest) String() string {
 func (*HeartbeatRequest) ProtoMessage() {}
 
 func (x *HeartbeatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[71]
+	mi := &file_skift_v1_service_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5358,7 +5415,7 @@ func (x *HeartbeatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeartbeatRequest.ProtoReflect.Descriptor instead.
 func (*HeartbeatRequest) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{71}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *HeartbeatRequest) GetRequestId() string {
@@ -5393,7 +5450,7 @@ type HeartbeatResponse struct {
 
 func (x *HeartbeatResponse) Reset() {
 	*x = HeartbeatResponse{}
-	mi := &file_skift_v1_service_proto_msgTypes[72]
+	mi := &file_skift_v1_service_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5405,7 +5462,7 @@ func (x *HeartbeatResponse) String() string {
 func (*HeartbeatResponse) ProtoMessage() {}
 
 func (x *HeartbeatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[72]
+	mi := &file_skift_v1_service_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5418,7 +5475,7 @@ func (x *HeartbeatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeartbeatResponse.ProtoReflect.Descriptor instead.
 func (*HeartbeatResponse) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{72}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *HeartbeatResponse) GetLease() *Lease {
@@ -5446,7 +5503,7 @@ type ReleaseRequest struct {
 
 func (x *ReleaseRequest) Reset() {
 	*x = ReleaseRequest{}
-	mi := &file_skift_v1_service_proto_msgTypes[73]
+	mi := &file_skift_v1_service_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5458,7 +5515,7 @@ func (x *ReleaseRequest) String() string {
 func (*ReleaseRequest) ProtoMessage() {}
 
 func (x *ReleaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[73]
+	mi := &file_skift_v1_service_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5471,7 +5528,7 @@ func (x *ReleaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseRequest.ProtoReflect.Descriptor instead.
 func (*ReleaseRequest) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{73}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *ReleaseRequest) GetRequestId() string {
@@ -5513,7 +5570,7 @@ type ReleaseResponse struct {
 
 func (x *ReleaseResponse) Reset() {
 	*x = ReleaseResponse{}
-	mi := &file_skift_v1_service_proto_msgTypes[74]
+	mi := &file_skift_v1_service_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5525,7 +5582,7 @@ func (x *ReleaseResponse) String() string {
 func (*ReleaseResponse) ProtoMessage() {}
 
 func (x *ReleaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[74]
+	mi := &file_skift_v1_service_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5538,7 +5595,7 @@ func (x *ReleaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseResponse.ProtoReflect.Descriptor instead.
 func (*ReleaseResponse) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{74}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *ReleaseResponse) GetLease() *Lease {
@@ -5583,7 +5640,7 @@ type ReportUsageRequest struct {
 
 func (x *ReportUsageRequest) Reset() {
 	*x = ReportUsageRequest{}
-	mi := &file_skift_v1_service_proto_msgTypes[75]
+	mi := &file_skift_v1_service_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5595,7 +5652,7 @@ func (x *ReportUsageRequest) String() string {
 func (*ReportUsageRequest) ProtoMessage() {}
 
 func (x *ReportUsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[75]
+	mi := &file_skift_v1_service_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5608,7 +5665,7 @@ func (x *ReportUsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportUsageRequest.ProtoReflect.Descriptor instead.
 func (*ReportUsageRequest) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{75}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *ReportUsageRequest) GetRequestId() string {
@@ -5685,7 +5742,7 @@ type ReportUsageResponse struct {
 
 func (x *ReportUsageResponse) Reset() {
 	*x = ReportUsageResponse{}
-	mi := &file_skift_v1_service_proto_msgTypes[76]
+	mi := &file_skift_v1_service_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5697,7 +5754,7 @@ func (x *ReportUsageResponse) String() string {
 func (*ReportUsageResponse) ProtoMessage() {}
 
 func (x *ReportUsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[76]
+	mi := &file_skift_v1_service_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5710,7 +5767,7 @@ func (x *ReportUsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportUsageResponse.ProtoReflect.Descriptor instead.
 func (*ReportUsageResponse) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{76}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *ReportUsageResponse) GetUsage() *Usage {
@@ -5739,7 +5796,7 @@ type WatchEventsRequest struct {
 
 func (x *WatchEventsRequest) Reset() {
 	*x = WatchEventsRequest{}
-	mi := &file_skift_v1_service_proto_msgTypes[77]
+	mi := &file_skift_v1_service_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5751,7 +5808,7 @@ func (x *WatchEventsRequest) String() string {
 func (*WatchEventsRequest) ProtoMessage() {}
 
 func (x *WatchEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[77]
+	mi := &file_skift_v1_service_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5764,7 +5821,7 @@ func (x *WatchEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchEventsRequest.ProtoReflect.Descriptor instead.
 func (*WatchEventsRequest) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{77}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *WatchEventsRequest) GetCursor() string {
@@ -5807,7 +5864,7 @@ type WatchEventsResponse struct {
 
 func (x *WatchEventsResponse) Reset() {
 	*x = WatchEventsResponse{}
-	mi := &file_skift_v1_service_proto_msgTypes[78]
+	mi := &file_skift_v1_service_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5819,7 +5876,7 @@ func (x *WatchEventsResponse) String() string {
 func (*WatchEventsResponse) ProtoMessage() {}
 
 func (x *WatchEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_skift_v1_service_proto_msgTypes[78]
+	mi := &file_skift_v1_service_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5832,7 +5889,7 @@ func (x *WatchEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchEventsResponse.ProtoReflect.Descriptor instead.
 func (*WatchEventsResponse) Descriptor() ([]byte, []int) {
-	return file_skift_v1_service_proto_rawDescGZIP(), []int{78}
+	return file_skift_v1_service_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *WatchEventsResponse) GetEvent() *Event {
@@ -6133,14 +6190,17 @@ const file_skift_v1_service_proto_rawDesc = "" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x18\n" +
 	"\aproject\x18\x02 \x01(\tR\aproject\"E\n" +
 	"\x16ArchiveProjectResponse\x12+\n" +
-	"\aproject\x18\x01 \x01(\v2\x11.skift.v1.ProjectR\aproject\"y\n" +
+	"\aproject\x18\x01 \x01(\v2\x11.skift.v1.ProjectR\aproject\"\xa3\x01\n" +
 	"\x14UpdateProjectRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x18\n" +
 	"\aproject\x18\x02 \x01(\tR\aproject\x12\x1c\n" +
-	"\avcs_url\x18\x03 \x01(\tH\x00R\x06vcsUrl\x88\x01\x01B\n" +
+	"\avcs_url\x18\x03 \x01(\tH\x00R\x06vcsUrl\x88\x01\x01\x12(\n" +
+	"\x06traits\x18\x04 \x01(\v2\x10.skift.v1.TraitsR\x06traitsB\n" +
 	"\n" +
-	"\b_vcs_url\"D\n" +
+	"\b_vcs_url\"1\n" +
+	"\x06Traits\x12'\n" +
+	"\x06traits\x18\x01 \x03(\v2\x0f.skift.v1.TraitR\x06traits\"D\n" +
 	"\x15UpdateProjectResponse\x12+\n" +
 	"\aproject\x18\x01 \x01(\v2\x11.skift.v1.ProjectR\aproject\"e\n" +
 	"\x12HoldProjectRequest\x12\x1d\n" +
@@ -6312,7 +6372,7 @@ func file_skift_v1_service_proto_rawDescGZIP() []byte {
 }
 
 var file_skift_v1_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_skift_v1_service_proto_msgTypes = make([]protoimpl.MessageInfo, 80)
+var file_skift_v1_service_proto_msgTypes = make([]protoimpl.MessageInfo, 81)
 var file_skift_v1_service_proto_goTypes = []any{
 	(View)(0),                      // 0: skift.v1.View
 	(*ApplyPatchRequest)(nil),      // 1: skift.v1.ApplyPatchRequest
@@ -6370,59 +6430,61 @@ var file_skift_v1_service_proto_goTypes = []any{
 	(*ArchiveProjectRequest)(nil),  // 53: skift.v1.ArchiveProjectRequest
 	(*ArchiveProjectResponse)(nil), // 54: skift.v1.ArchiveProjectResponse
 	(*UpdateProjectRequest)(nil),   // 55: skift.v1.UpdateProjectRequest
-	(*UpdateProjectResponse)(nil),  // 56: skift.v1.UpdateProjectResponse
-	(*HoldProjectRequest)(nil),     // 57: skift.v1.HoldProjectRequest
-	(*HoldProjectResponse)(nil),    // 58: skift.v1.HoldProjectResponse
-	(*UnholdProjectRequest)(nil),   // 59: skift.v1.UnholdProjectRequest
-	(*UnholdProjectResponse)(nil),  // 60: skift.v1.UnholdProjectResponse
-	(*FocusRequest)(nil),           // 61: skift.v1.FocusRequest
-	(*FocusResponse)(nil),          // 62: skift.v1.FocusResponse
-	(*ClearFocusRequest)(nil),      // 63: skift.v1.ClearFocusRequest
-	(*ClearFocusResponse)(nil),     // 64: skift.v1.ClearFocusResponse
-	(*ReadyRequest)(nil),           // 65: skift.v1.ReadyRequest
-	(*ReadyResponse)(nil),          // 66: skift.v1.ReadyResponse
-	(*ReadyHoldBlocker)(nil),       // 67: skift.v1.ReadyHoldBlocker
-	(*ClaimNextRequest)(nil),       // 68: skift.v1.ClaimNextRequest
-	(*ClaimNextResponse)(nil),      // 69: skift.v1.ClaimNextResponse
-	(*ClaimRequest)(nil),           // 70: skift.v1.ClaimRequest
-	(*ClaimResponse)(nil),          // 71: skift.v1.ClaimResponse
-	(*HeartbeatRequest)(nil),       // 72: skift.v1.HeartbeatRequest
-	(*HeartbeatResponse)(nil),      // 73: skift.v1.HeartbeatResponse
-	(*ReleaseRequest)(nil),         // 74: skift.v1.ReleaseRequest
-	(*ReleaseResponse)(nil),        // 75: skift.v1.ReleaseResponse
-	(*ReportUsageRequest)(nil),     // 76: skift.v1.ReportUsageRequest
-	(*ReportUsageResponse)(nil),    // 77: skift.v1.ReportUsageResponse
-	(*WatchEventsRequest)(nil),     // 78: skift.v1.WatchEventsRequest
-	(*WatchEventsResponse)(nil),    // 79: skift.v1.WatchEventsResponse
-	nil,                            // 80: skift.v1.ApplyPatchResponse.AliasesEntry
-	(*Node)(nil),                   // 81: skift.v1.Node
-	(*Event)(nil),                  // 82: skift.v1.Event
-	(Priority)(0),                  // 83: skift.v1.Priority
-	(AssigneeKind)(0),              // 84: skift.v1.AssigneeKind
-	(DropReason)(0),                // 85: skift.v1.DropReason
-	(*Result)(nil),                 // 86: skift.v1.Result
-	(EdgeKind)(0),                  // 87: skift.v1.EdgeKind
-	(*Artifact)(nil),               // 88: skift.v1.Artifact
-	(*structpb.Value)(nil),         // 89: google.protobuf.Value
-	(*Edge)(nil),                   // 90: skift.v1.Edge
-	(*Lease)(nil),                  // 91: skift.v1.Lease
-	(*Comment)(nil),                // 92: skift.v1.Comment
-	(*Usage)(nil),                  // 93: skift.v1.Usage
-	(*Rollup)(nil),                 // 94: skift.v1.Rollup
-	(*timestamppb.Timestamp)(nil),  // 95: google.protobuf.Timestamp
-	(Status)(0),                    // 96: skift.v1.Status
-	(*Entry)(nil),                  // 97: skift.v1.Entry
-	(*Project)(nil),                // 98: skift.v1.Project
-	(*Hold)(nil),                   // 99: skift.v1.Hold
-	(*durationpb.Duration)(nil),    // 100: google.protobuf.Duration
-	(ReleaseReason)(0),             // 101: skift.v1.ReleaseReason
+	(*Traits)(nil),                 // 56: skift.v1.Traits
+	(*UpdateProjectResponse)(nil),  // 57: skift.v1.UpdateProjectResponse
+	(*HoldProjectRequest)(nil),     // 58: skift.v1.HoldProjectRequest
+	(*HoldProjectResponse)(nil),    // 59: skift.v1.HoldProjectResponse
+	(*UnholdProjectRequest)(nil),   // 60: skift.v1.UnholdProjectRequest
+	(*UnholdProjectResponse)(nil),  // 61: skift.v1.UnholdProjectResponse
+	(*FocusRequest)(nil),           // 62: skift.v1.FocusRequest
+	(*FocusResponse)(nil),          // 63: skift.v1.FocusResponse
+	(*ClearFocusRequest)(nil),      // 64: skift.v1.ClearFocusRequest
+	(*ClearFocusResponse)(nil),     // 65: skift.v1.ClearFocusResponse
+	(*ReadyRequest)(nil),           // 66: skift.v1.ReadyRequest
+	(*ReadyResponse)(nil),          // 67: skift.v1.ReadyResponse
+	(*ReadyHoldBlocker)(nil),       // 68: skift.v1.ReadyHoldBlocker
+	(*ClaimNextRequest)(nil),       // 69: skift.v1.ClaimNextRequest
+	(*ClaimNextResponse)(nil),      // 70: skift.v1.ClaimNextResponse
+	(*ClaimRequest)(nil),           // 71: skift.v1.ClaimRequest
+	(*ClaimResponse)(nil),          // 72: skift.v1.ClaimResponse
+	(*HeartbeatRequest)(nil),       // 73: skift.v1.HeartbeatRequest
+	(*HeartbeatResponse)(nil),      // 74: skift.v1.HeartbeatResponse
+	(*ReleaseRequest)(nil),         // 75: skift.v1.ReleaseRequest
+	(*ReleaseResponse)(nil),        // 76: skift.v1.ReleaseResponse
+	(*ReportUsageRequest)(nil),     // 77: skift.v1.ReportUsageRequest
+	(*ReportUsageResponse)(nil),    // 78: skift.v1.ReportUsageResponse
+	(*WatchEventsRequest)(nil),     // 79: skift.v1.WatchEventsRequest
+	(*WatchEventsResponse)(nil),    // 80: skift.v1.WatchEventsResponse
+	nil,                            // 81: skift.v1.ApplyPatchResponse.AliasesEntry
+	(*Node)(nil),                   // 82: skift.v1.Node
+	(*Event)(nil),                  // 83: skift.v1.Event
+	(Priority)(0),                  // 84: skift.v1.Priority
+	(AssigneeKind)(0),              // 85: skift.v1.AssigneeKind
+	(DropReason)(0),                // 86: skift.v1.DropReason
+	(*Result)(nil),                 // 87: skift.v1.Result
+	(EdgeKind)(0),                  // 88: skift.v1.EdgeKind
+	(*Artifact)(nil),               // 89: skift.v1.Artifact
+	(*structpb.Value)(nil),         // 90: google.protobuf.Value
+	(*Edge)(nil),                   // 91: skift.v1.Edge
+	(*Lease)(nil),                  // 92: skift.v1.Lease
+	(*Comment)(nil),                // 93: skift.v1.Comment
+	(*Usage)(nil),                  // 94: skift.v1.Usage
+	(*Rollup)(nil),                 // 95: skift.v1.Rollup
+	(*timestamppb.Timestamp)(nil),  // 96: google.protobuf.Timestamp
+	(Status)(0),                    // 97: skift.v1.Status
+	(*Entry)(nil),                  // 98: skift.v1.Entry
+	(*Project)(nil),                // 99: skift.v1.Project
+	(*Hold)(nil),                   // 100: skift.v1.Hold
+	(*Trait)(nil),                  // 101: skift.v1.Trait
+	(*durationpb.Duration)(nil),    // 102: google.protobuf.Duration
+	(ReleaseReason)(0),             // 103: skift.v1.ReleaseReason
 }
 var file_skift_v1_service_proto_depIdxs = []int32{
 	3,   // 0: skift.v1.ApplyPatchRequest.ops:type_name -> skift.v1.PatchOp
 	0,   // 1: skift.v1.ApplyPatchRequest.view:type_name -> skift.v1.View
-	81,  // 2: skift.v1.ApplyPatchResponse.nodes:type_name -> skift.v1.Node
-	80,  // 3: skift.v1.ApplyPatchResponse.aliases:type_name -> skift.v1.ApplyPatchResponse.AliasesEntry
-	82,  // 4: skift.v1.ApplyPatchResponse.events:type_name -> skift.v1.Event
+	82,  // 2: skift.v1.ApplyPatchResponse.nodes:type_name -> skift.v1.Node
+	81,  // 3: skift.v1.ApplyPatchResponse.aliases:type_name -> skift.v1.ApplyPatchResponse.AliasesEntry
+	83,  // 4: skift.v1.ApplyPatchResponse.events:type_name -> skift.v1.Event
 	4,   // 5: skift.v1.PatchOp.create_node:type_name -> skift.v1.CreateNodeOp
 	5,   // 6: skift.v1.PatchOp.update_node:type_name -> skift.v1.UpdateNodeOp
 	7,   // 7: skift.v1.PatchOp.drop_node:type_name -> skift.v1.DropNodeOp
@@ -6439,42 +6501,42 @@ var file_skift_v1_service_proto_depIdxs = []int32{
 	19,  // 18: skift.v1.PatchOp.unhold_node:type_name -> skift.v1.UnholdNodeOp
 	20,  // 19: skift.v1.PatchOp.set_entry:type_name -> skift.v1.SetEntryOp
 	21,  // 20: skift.v1.PatchOp.remove_entry:type_name -> skift.v1.RemoveEntryOp
-	83,  // 21: skift.v1.CreateNodeOp.priority:type_name -> skift.v1.Priority
-	84,  // 22: skift.v1.CreateNodeOp.assignee_kind:type_name -> skift.v1.AssigneeKind
-	83,  // 23: skift.v1.UpdateNodeOp.priority:type_name -> skift.v1.Priority
-	84,  // 24: skift.v1.UpdateNodeOp.assignee_kind:type_name -> skift.v1.AssigneeKind
+	84,  // 21: skift.v1.CreateNodeOp.priority:type_name -> skift.v1.Priority
+	85,  // 22: skift.v1.CreateNodeOp.assignee_kind:type_name -> skift.v1.AssigneeKind
+	84,  // 23: skift.v1.UpdateNodeOp.priority:type_name -> skift.v1.Priority
+	85,  // 24: skift.v1.UpdateNodeOp.assignee_kind:type_name -> skift.v1.AssigneeKind
 	6,   // 25: skift.v1.UpdateNodeOp.labels:type_name -> skift.v1.Labels
-	85,  // 26: skift.v1.DropNodeOp.reason:type_name -> skift.v1.DropReason
+	86,  // 26: skift.v1.DropNodeOp.reason:type_name -> skift.v1.DropReason
 	8,   // 27: skift.v1.DropNodeOp.cascade:type_name -> skift.v1.Cascade
-	86,  // 28: skift.v1.CompleteNodeOp.result:type_name -> skift.v1.Result
-	87,  // 29: skift.v1.AddEdgeOp.kind:type_name -> skift.v1.EdgeKind
-	87,  // 30: skift.v1.RemoveEdgeOp.kind:type_name -> skift.v1.EdgeKind
-	88,  // 31: skift.v1.AttachArtifactOp.artifact:type_name -> skift.v1.Artifact
-	89,  // 32: skift.v1.SetEntryOp.value:type_name -> google.protobuf.Value
+	87,  // 28: skift.v1.CompleteNodeOp.result:type_name -> skift.v1.Result
+	88,  // 29: skift.v1.AddEdgeOp.kind:type_name -> skift.v1.EdgeKind
+	88,  // 30: skift.v1.RemoveEdgeOp.kind:type_name -> skift.v1.EdgeKind
+	89,  // 31: skift.v1.AttachArtifactOp.artifact:type_name -> skift.v1.Artifact
+	90,  // 32: skift.v1.SetEntryOp.value:type_name -> google.protobuf.Value
 	0,   // 33: skift.v1.GetNodeRequest.view:type_name -> skift.v1.View
-	81,  // 34: skift.v1.GetNodeResponse.node:type_name -> skift.v1.Node
-	90,  // 35: skift.v1.GetNodeResponse.edges:type_name -> skift.v1.Edge
-	86,  // 36: skift.v1.GetNodeResponse.result:type_name -> skift.v1.Result
-	91,  // 37: skift.v1.GetNodeResponse.lease:type_name -> skift.v1.Lease
-	88,  // 38: skift.v1.GetNodeResponse.artifacts:type_name -> skift.v1.Artifact
-	92,  // 39: skift.v1.GetNodeResponse.comments:type_name -> skift.v1.Comment
+	82,  // 34: skift.v1.GetNodeResponse.node:type_name -> skift.v1.Node
+	91,  // 35: skift.v1.GetNodeResponse.edges:type_name -> skift.v1.Edge
+	87,  // 36: skift.v1.GetNodeResponse.result:type_name -> skift.v1.Result
+	92,  // 37: skift.v1.GetNodeResponse.lease:type_name -> skift.v1.Lease
+	89,  // 38: skift.v1.GetNodeResponse.artifacts:type_name -> skift.v1.Artifact
+	93,  // 39: skift.v1.GetNodeResponse.comments:type_name -> skift.v1.Comment
 	27,  // 40: skift.v1.GetNodeResponse.inputs:type_name -> skift.v1.InputsHint
-	93,  // 41: skift.v1.GetNodeResponse.estimate:type_name -> skift.v1.Usage
-	94,  // 42: skift.v1.GetNodeResponse.usage:type_name -> skift.v1.Rollup
+	94,  // 41: skift.v1.GetNodeResponse.estimate:type_name -> skift.v1.Usage
+	95,  // 42: skift.v1.GetNodeResponse.usage:type_name -> skift.v1.Rollup
 	28,  // 43: skift.v1.GetNodeResponse.comments_hint:type_name -> skift.v1.CommentsHint
 	0,   // 44: skift.v1.GetInputsRequest.view:type_name -> skift.v1.View
 	26,  // 45: skift.v1.GetInputsResponse.inputs:type_name -> skift.v1.Input
-	81,  // 46: skift.v1.Input.node:type_name -> skift.v1.Node
-	86,  // 47: skift.v1.Input.result:type_name -> skift.v1.Result
-	95,  // 48: skift.v1.CommentsHint.latest_at:type_name -> google.protobuf.Timestamp
-	84,  // 49: skift.v1.NodeFilter.assignee_kind:type_name -> skift.v1.AssigneeKind
-	83,  // 50: skift.v1.NodeFilter.min_priority:type_name -> skift.v1.Priority
-	96,  // 51: skift.v1.NodeFilter.status:type_name -> skift.v1.Status
+	82,  // 46: skift.v1.Input.node:type_name -> skift.v1.Node
+	87,  // 47: skift.v1.Input.result:type_name -> skift.v1.Result
+	96,  // 48: skift.v1.CommentsHint.latest_at:type_name -> google.protobuf.Timestamp
+	85,  // 49: skift.v1.NodeFilter.assignee_kind:type_name -> skift.v1.AssigneeKind
+	84,  // 50: skift.v1.NodeFilter.min_priority:type_name -> skift.v1.Priority
+	97,  // 51: skift.v1.NodeFilter.status:type_name -> skift.v1.Status
 	29,  // 52: skift.v1.ListNodesRequest.filter:type_name -> skift.v1.NodeFilter
 	0,   // 53: skift.v1.ListNodesRequest.view:type_name -> skift.v1.View
-	81,  // 54: skift.v1.ListNodesResponse.nodes:type_name -> skift.v1.Node
-	97,  // 55: skift.v1.ListEntriesResponse.entries:type_name -> skift.v1.Entry
-	81,  // 56: skift.v1.ExplainResponse.node:type_name -> skift.v1.Node
+	82,  // 54: skift.v1.ListNodesResponse.nodes:type_name -> skift.v1.Node
+	98,  // 55: skift.v1.ListEntriesResponse.entries:type_name -> skift.v1.Entry
+	82,  // 56: skift.v1.ExplainResponse.node:type_name -> skift.v1.Node
 	36,  // 57: skift.v1.ExplainResponse.reasons:type_name -> skift.v1.Reason
 	37,  // 58: skift.v1.Reason.not_open:type_name -> skift.v1.NotOpenReason
 	38,  // 59: skift.v1.Reason.blocked:type_name -> skift.v1.BlockedReason
@@ -6483,99 +6545,101 @@ var file_skift_v1_service_proto_depIdxs = []int32{
 	41,  // 62: skift.v1.Reason.archived:type_name -> skift.v1.ArchivedReason
 	42,  // 63: skift.v1.Reason.held:type_name -> skift.v1.HeldReason
 	43,  // 64: skift.v1.Reason.project_held:type_name -> skift.v1.ProjectHeldReason
-	96,  // 65: skift.v1.NotOpenReason.status:type_name -> skift.v1.Status
-	81,  // 66: skift.v1.BlockedReason.blocker:type_name -> skift.v1.Node
-	91,  // 67: skift.v1.LeasedReason.lease:type_name -> skift.v1.Lease
-	81,  // 68: skift.v1.OpenChildReason.child:type_name -> skift.v1.Node
-	98,  // 69: skift.v1.ArchivedReason.project:type_name -> skift.v1.Project
-	99,  // 70: skift.v1.HeldReason.hold:type_name -> skift.v1.Hold
-	98,  // 71: skift.v1.ProjectHeldReason.project:type_name -> skift.v1.Project
+	97,  // 65: skift.v1.NotOpenReason.status:type_name -> skift.v1.Status
+	82,  // 66: skift.v1.BlockedReason.blocker:type_name -> skift.v1.Node
+	92,  // 67: skift.v1.LeasedReason.lease:type_name -> skift.v1.Lease
+	82,  // 68: skift.v1.OpenChildReason.child:type_name -> skift.v1.Node
+	99,  // 69: skift.v1.ArchivedReason.project:type_name -> skift.v1.Project
+	100, // 70: skift.v1.HeldReason.hold:type_name -> skift.v1.Hold
+	99,  // 71: skift.v1.ProjectHeldReason.project:type_name -> skift.v1.Project
 	0,   // 72: skift.v1.SearchRequest.view:type_name -> skift.v1.View
 	46,  // 73: skift.v1.SearchResponse.hits:type_name -> skift.v1.SearchHit
-	81,  // 74: skift.v1.SearchHit.node:type_name -> skift.v1.Node
-	83,  // 75: skift.v1.CreateProjectRequest.priority:type_name -> skift.v1.Priority
-	98,  // 76: skift.v1.CreateProjectResponse.project:type_name -> skift.v1.Project
-	98,  // 77: skift.v1.GetProjectResponse.project:type_name -> skift.v1.Project
-	98,  // 78: skift.v1.ListProjectsResponse.projects:type_name -> skift.v1.Project
-	98,  // 79: skift.v1.ArchiveProjectResponse.project:type_name -> skift.v1.Project
-	98,  // 80: skift.v1.UpdateProjectResponse.project:type_name -> skift.v1.Project
-	98,  // 81: skift.v1.HoldProjectResponse.project:type_name -> skift.v1.Project
-	98,  // 82: skift.v1.UnholdProjectResponse.project:type_name -> skift.v1.Project
-	29,  // 83: skift.v1.ReadyRequest.filter:type_name -> skift.v1.NodeFilter
-	0,   // 84: skift.v1.ReadyRequest.view:type_name -> skift.v1.View
-	81,  // 85: skift.v1.ReadyResponse.nodes:type_name -> skift.v1.Node
-	67,  // 86: skift.v1.ReadyResponse.hold_blockers:type_name -> skift.v1.ReadyHoldBlocker
-	29,  // 87: skift.v1.ClaimNextRequest.filter:type_name -> skift.v1.NodeFilter
-	100, // 88: skift.v1.ClaimNextRequest.wait:type_name -> google.protobuf.Duration
-	100, // 89: skift.v1.ClaimNextRequest.ttl:type_name -> google.protobuf.Duration
-	81,  // 90: skift.v1.ClaimNextResponse.node:type_name -> skift.v1.Node
-	91,  // 91: skift.v1.ClaimNextResponse.lease:type_name -> skift.v1.Lease
-	27,  // 92: skift.v1.ClaimNextResponse.inputs:type_name -> skift.v1.InputsHint
-	98,  // 93: skift.v1.ClaimNextResponse.project:type_name -> skift.v1.Project
-	28,  // 94: skift.v1.ClaimNextResponse.comments:type_name -> skift.v1.CommentsHint
-	100, // 95: skift.v1.ClaimRequest.ttl:type_name -> google.protobuf.Duration
-	81,  // 96: skift.v1.ClaimResponse.node:type_name -> skift.v1.Node
-	91,  // 97: skift.v1.ClaimResponse.lease:type_name -> skift.v1.Lease
-	27,  // 98: skift.v1.ClaimResponse.inputs:type_name -> skift.v1.InputsHint
-	98,  // 99: skift.v1.ClaimResponse.project:type_name -> skift.v1.Project
-	28,  // 100: skift.v1.ClaimResponse.comments:type_name -> skift.v1.CommentsHint
-	100, // 101: skift.v1.HeartbeatRequest.ttl:type_name -> google.protobuf.Duration
-	91,  // 102: skift.v1.HeartbeatResponse.lease:type_name -> skift.v1.Lease
-	101, // 103: skift.v1.ReleaseRequest.reason:type_name -> skift.v1.ReleaseReason
-	91,  // 104: skift.v1.ReleaseResponse.lease:type_name -> skift.v1.Lease
-	93,  // 105: skift.v1.ReportUsageResponse.usage:type_name -> skift.v1.Usage
-	82,  // 106: skift.v1.WatchEventsResponse.event:type_name -> skift.v1.Event
-	1,   // 107: skift.v1.GraphService.ApplyPatch:input_type -> skift.v1.ApplyPatchRequest
-	22,  // 108: skift.v1.GraphService.GetNode:input_type -> skift.v1.GetNodeRequest
-	24,  // 109: skift.v1.GraphService.GetInputs:input_type -> skift.v1.GetInputsRequest
-	30,  // 110: skift.v1.GraphService.ListNodes:input_type -> skift.v1.ListNodesRequest
-	32,  // 111: skift.v1.GraphService.ListEntries:input_type -> skift.v1.ListEntriesRequest
-	34,  // 112: skift.v1.GraphService.Explain:input_type -> skift.v1.ExplainRequest
-	44,  // 113: skift.v1.GraphService.Search:input_type -> skift.v1.SearchRequest
-	47,  // 114: skift.v1.GraphService.CreateProject:input_type -> skift.v1.CreateProjectRequest
-	49,  // 115: skift.v1.GraphService.GetProject:input_type -> skift.v1.GetProjectRequest
-	51,  // 116: skift.v1.GraphService.ListProjects:input_type -> skift.v1.ListProjectsRequest
-	53,  // 117: skift.v1.GraphService.ArchiveProject:input_type -> skift.v1.ArchiveProjectRequest
-	55,  // 118: skift.v1.GraphService.UpdateProject:input_type -> skift.v1.UpdateProjectRequest
-	57,  // 119: skift.v1.GraphService.HoldProject:input_type -> skift.v1.HoldProjectRequest
-	59,  // 120: skift.v1.GraphService.UnholdProject:input_type -> skift.v1.UnholdProjectRequest
-	61,  // 121: skift.v1.GraphService.Focus:input_type -> skift.v1.FocusRequest
-	63,  // 122: skift.v1.GraphService.ClearFocus:input_type -> skift.v1.ClearFocusRequest
-	65,  // 123: skift.v1.WorkService.Ready:input_type -> skift.v1.ReadyRequest
-	68,  // 124: skift.v1.WorkService.ClaimNext:input_type -> skift.v1.ClaimNextRequest
-	70,  // 125: skift.v1.WorkService.Claim:input_type -> skift.v1.ClaimRequest
-	72,  // 126: skift.v1.WorkService.Heartbeat:input_type -> skift.v1.HeartbeatRequest
-	74,  // 127: skift.v1.WorkService.Release:input_type -> skift.v1.ReleaseRequest
-	76,  // 128: skift.v1.WorkService.ReportUsage:input_type -> skift.v1.ReportUsageRequest
-	78,  // 129: skift.v1.EventService.WatchEvents:input_type -> skift.v1.WatchEventsRequest
-	2,   // 130: skift.v1.GraphService.ApplyPatch:output_type -> skift.v1.ApplyPatchResponse
-	23,  // 131: skift.v1.GraphService.GetNode:output_type -> skift.v1.GetNodeResponse
-	25,  // 132: skift.v1.GraphService.GetInputs:output_type -> skift.v1.GetInputsResponse
-	31,  // 133: skift.v1.GraphService.ListNodes:output_type -> skift.v1.ListNodesResponse
-	33,  // 134: skift.v1.GraphService.ListEntries:output_type -> skift.v1.ListEntriesResponse
-	35,  // 135: skift.v1.GraphService.Explain:output_type -> skift.v1.ExplainResponse
-	45,  // 136: skift.v1.GraphService.Search:output_type -> skift.v1.SearchResponse
-	48,  // 137: skift.v1.GraphService.CreateProject:output_type -> skift.v1.CreateProjectResponse
-	50,  // 138: skift.v1.GraphService.GetProject:output_type -> skift.v1.GetProjectResponse
-	52,  // 139: skift.v1.GraphService.ListProjects:output_type -> skift.v1.ListProjectsResponse
-	54,  // 140: skift.v1.GraphService.ArchiveProject:output_type -> skift.v1.ArchiveProjectResponse
-	56,  // 141: skift.v1.GraphService.UpdateProject:output_type -> skift.v1.UpdateProjectResponse
-	58,  // 142: skift.v1.GraphService.HoldProject:output_type -> skift.v1.HoldProjectResponse
-	60,  // 143: skift.v1.GraphService.UnholdProject:output_type -> skift.v1.UnholdProjectResponse
-	62,  // 144: skift.v1.GraphService.Focus:output_type -> skift.v1.FocusResponse
-	64,  // 145: skift.v1.GraphService.ClearFocus:output_type -> skift.v1.ClearFocusResponse
-	66,  // 146: skift.v1.WorkService.Ready:output_type -> skift.v1.ReadyResponse
-	69,  // 147: skift.v1.WorkService.ClaimNext:output_type -> skift.v1.ClaimNextResponse
-	71,  // 148: skift.v1.WorkService.Claim:output_type -> skift.v1.ClaimResponse
-	73,  // 149: skift.v1.WorkService.Heartbeat:output_type -> skift.v1.HeartbeatResponse
-	75,  // 150: skift.v1.WorkService.Release:output_type -> skift.v1.ReleaseResponse
-	77,  // 151: skift.v1.WorkService.ReportUsage:output_type -> skift.v1.ReportUsageResponse
-	79,  // 152: skift.v1.EventService.WatchEvents:output_type -> skift.v1.WatchEventsResponse
-	130, // [130:153] is the sub-list for method output_type
-	107, // [107:130] is the sub-list for method input_type
-	107, // [107:107] is the sub-list for extension type_name
-	107, // [107:107] is the sub-list for extension extendee
-	0,   // [0:107] is the sub-list for field type_name
+	82,  // 74: skift.v1.SearchHit.node:type_name -> skift.v1.Node
+	84,  // 75: skift.v1.CreateProjectRequest.priority:type_name -> skift.v1.Priority
+	99,  // 76: skift.v1.CreateProjectResponse.project:type_name -> skift.v1.Project
+	99,  // 77: skift.v1.GetProjectResponse.project:type_name -> skift.v1.Project
+	99,  // 78: skift.v1.ListProjectsResponse.projects:type_name -> skift.v1.Project
+	99,  // 79: skift.v1.ArchiveProjectResponse.project:type_name -> skift.v1.Project
+	56,  // 80: skift.v1.UpdateProjectRequest.traits:type_name -> skift.v1.Traits
+	101, // 81: skift.v1.Traits.traits:type_name -> skift.v1.Trait
+	99,  // 82: skift.v1.UpdateProjectResponse.project:type_name -> skift.v1.Project
+	99,  // 83: skift.v1.HoldProjectResponse.project:type_name -> skift.v1.Project
+	99,  // 84: skift.v1.UnholdProjectResponse.project:type_name -> skift.v1.Project
+	29,  // 85: skift.v1.ReadyRequest.filter:type_name -> skift.v1.NodeFilter
+	0,   // 86: skift.v1.ReadyRequest.view:type_name -> skift.v1.View
+	82,  // 87: skift.v1.ReadyResponse.nodes:type_name -> skift.v1.Node
+	68,  // 88: skift.v1.ReadyResponse.hold_blockers:type_name -> skift.v1.ReadyHoldBlocker
+	29,  // 89: skift.v1.ClaimNextRequest.filter:type_name -> skift.v1.NodeFilter
+	102, // 90: skift.v1.ClaimNextRequest.wait:type_name -> google.protobuf.Duration
+	102, // 91: skift.v1.ClaimNextRequest.ttl:type_name -> google.protobuf.Duration
+	82,  // 92: skift.v1.ClaimNextResponse.node:type_name -> skift.v1.Node
+	92,  // 93: skift.v1.ClaimNextResponse.lease:type_name -> skift.v1.Lease
+	27,  // 94: skift.v1.ClaimNextResponse.inputs:type_name -> skift.v1.InputsHint
+	99,  // 95: skift.v1.ClaimNextResponse.project:type_name -> skift.v1.Project
+	28,  // 96: skift.v1.ClaimNextResponse.comments:type_name -> skift.v1.CommentsHint
+	102, // 97: skift.v1.ClaimRequest.ttl:type_name -> google.protobuf.Duration
+	82,  // 98: skift.v1.ClaimResponse.node:type_name -> skift.v1.Node
+	92,  // 99: skift.v1.ClaimResponse.lease:type_name -> skift.v1.Lease
+	27,  // 100: skift.v1.ClaimResponse.inputs:type_name -> skift.v1.InputsHint
+	99,  // 101: skift.v1.ClaimResponse.project:type_name -> skift.v1.Project
+	28,  // 102: skift.v1.ClaimResponse.comments:type_name -> skift.v1.CommentsHint
+	102, // 103: skift.v1.HeartbeatRequest.ttl:type_name -> google.protobuf.Duration
+	92,  // 104: skift.v1.HeartbeatResponse.lease:type_name -> skift.v1.Lease
+	103, // 105: skift.v1.ReleaseRequest.reason:type_name -> skift.v1.ReleaseReason
+	92,  // 106: skift.v1.ReleaseResponse.lease:type_name -> skift.v1.Lease
+	94,  // 107: skift.v1.ReportUsageResponse.usage:type_name -> skift.v1.Usage
+	83,  // 108: skift.v1.WatchEventsResponse.event:type_name -> skift.v1.Event
+	1,   // 109: skift.v1.GraphService.ApplyPatch:input_type -> skift.v1.ApplyPatchRequest
+	22,  // 110: skift.v1.GraphService.GetNode:input_type -> skift.v1.GetNodeRequest
+	24,  // 111: skift.v1.GraphService.GetInputs:input_type -> skift.v1.GetInputsRequest
+	30,  // 112: skift.v1.GraphService.ListNodes:input_type -> skift.v1.ListNodesRequest
+	32,  // 113: skift.v1.GraphService.ListEntries:input_type -> skift.v1.ListEntriesRequest
+	34,  // 114: skift.v1.GraphService.Explain:input_type -> skift.v1.ExplainRequest
+	44,  // 115: skift.v1.GraphService.Search:input_type -> skift.v1.SearchRequest
+	47,  // 116: skift.v1.GraphService.CreateProject:input_type -> skift.v1.CreateProjectRequest
+	49,  // 117: skift.v1.GraphService.GetProject:input_type -> skift.v1.GetProjectRequest
+	51,  // 118: skift.v1.GraphService.ListProjects:input_type -> skift.v1.ListProjectsRequest
+	53,  // 119: skift.v1.GraphService.ArchiveProject:input_type -> skift.v1.ArchiveProjectRequest
+	55,  // 120: skift.v1.GraphService.UpdateProject:input_type -> skift.v1.UpdateProjectRequest
+	58,  // 121: skift.v1.GraphService.HoldProject:input_type -> skift.v1.HoldProjectRequest
+	60,  // 122: skift.v1.GraphService.UnholdProject:input_type -> skift.v1.UnholdProjectRequest
+	62,  // 123: skift.v1.GraphService.Focus:input_type -> skift.v1.FocusRequest
+	64,  // 124: skift.v1.GraphService.ClearFocus:input_type -> skift.v1.ClearFocusRequest
+	66,  // 125: skift.v1.WorkService.Ready:input_type -> skift.v1.ReadyRequest
+	69,  // 126: skift.v1.WorkService.ClaimNext:input_type -> skift.v1.ClaimNextRequest
+	71,  // 127: skift.v1.WorkService.Claim:input_type -> skift.v1.ClaimRequest
+	73,  // 128: skift.v1.WorkService.Heartbeat:input_type -> skift.v1.HeartbeatRequest
+	75,  // 129: skift.v1.WorkService.Release:input_type -> skift.v1.ReleaseRequest
+	77,  // 130: skift.v1.WorkService.ReportUsage:input_type -> skift.v1.ReportUsageRequest
+	79,  // 131: skift.v1.EventService.WatchEvents:input_type -> skift.v1.WatchEventsRequest
+	2,   // 132: skift.v1.GraphService.ApplyPatch:output_type -> skift.v1.ApplyPatchResponse
+	23,  // 133: skift.v1.GraphService.GetNode:output_type -> skift.v1.GetNodeResponse
+	25,  // 134: skift.v1.GraphService.GetInputs:output_type -> skift.v1.GetInputsResponse
+	31,  // 135: skift.v1.GraphService.ListNodes:output_type -> skift.v1.ListNodesResponse
+	33,  // 136: skift.v1.GraphService.ListEntries:output_type -> skift.v1.ListEntriesResponse
+	35,  // 137: skift.v1.GraphService.Explain:output_type -> skift.v1.ExplainResponse
+	45,  // 138: skift.v1.GraphService.Search:output_type -> skift.v1.SearchResponse
+	48,  // 139: skift.v1.GraphService.CreateProject:output_type -> skift.v1.CreateProjectResponse
+	50,  // 140: skift.v1.GraphService.GetProject:output_type -> skift.v1.GetProjectResponse
+	52,  // 141: skift.v1.GraphService.ListProjects:output_type -> skift.v1.ListProjectsResponse
+	54,  // 142: skift.v1.GraphService.ArchiveProject:output_type -> skift.v1.ArchiveProjectResponse
+	57,  // 143: skift.v1.GraphService.UpdateProject:output_type -> skift.v1.UpdateProjectResponse
+	59,  // 144: skift.v1.GraphService.HoldProject:output_type -> skift.v1.HoldProjectResponse
+	61,  // 145: skift.v1.GraphService.UnholdProject:output_type -> skift.v1.UnholdProjectResponse
+	63,  // 146: skift.v1.GraphService.Focus:output_type -> skift.v1.FocusResponse
+	65,  // 147: skift.v1.GraphService.ClearFocus:output_type -> skift.v1.ClearFocusResponse
+	67,  // 148: skift.v1.WorkService.Ready:output_type -> skift.v1.ReadyResponse
+	70,  // 149: skift.v1.WorkService.ClaimNext:output_type -> skift.v1.ClaimNextResponse
+	72,  // 150: skift.v1.WorkService.Claim:output_type -> skift.v1.ClaimResponse
+	74,  // 151: skift.v1.WorkService.Heartbeat:output_type -> skift.v1.HeartbeatResponse
+	76,  // 152: skift.v1.WorkService.Release:output_type -> skift.v1.ReleaseResponse
+	78,  // 153: skift.v1.WorkService.ReportUsage:output_type -> skift.v1.ReportUsageResponse
+	80,  // 154: skift.v1.EventService.WatchEvents:output_type -> skift.v1.WatchEventsResponse
+	132, // [132:155] is the sub-list for method output_type
+	109, // [109:132] is the sub-list for method input_type
+	109, // [109:109] is the sub-list for extension type_name
+	109, // [109:109] is the sub-list for extension extendee
+	0,   // [0:109] is the sub-list for field type_name
 }
 
 func init() { file_skift_v1_service_proto_init() }
@@ -6619,7 +6683,7 @@ func file_skift_v1_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_skift_v1_service_proto_rawDesc), len(file_skift_v1_service_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   80,
+			NumMessages:   81,
 			NumExtensions: 0,
 			NumServices:   3,
 		},
