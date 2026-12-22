@@ -22,8 +22,8 @@ func ViewOr(v, def skiftv1.View) skiftv1.View {
 // is what names the node and says where it stands: number, reference,
 // status, and the blocked, ready, claimed, and held flags. VIEW_SUMMARY
 // adds the id, the project (search crosses projects), the hold parking the
-// node if it carries one, and what choosing work reads. Neither carries the
-// body.
+// node if it carries one, its entry counts, and what choosing work reads.
+// Neither carries the body.
 func ProjectNode(n *skiftv1.Node, view skiftv1.View) *skiftv1.Node {
 	if n == nil || view == skiftv1.View_VIEW_FULL {
 		return n
@@ -48,6 +48,7 @@ func ProjectNode(n *skiftv1.Node, view skiftv1.View) *skiftv1.Node {
 		out.Labels = n.GetLabels()
 		out.HumanTouched = n.GetHumanTouched()
 		out.Hold = n.GetHold()
+		out.EntryCounts = n.GetEntryCounts()
 	}
 	return out
 }
