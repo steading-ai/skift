@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"os"
 	"os/signal"
 	"syscall"
 
@@ -42,7 +41,7 @@ through the service.`,
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&opts.databaseURL, "database-url", os.Getenv(databaseURLEnv), "PostgreSQL connection URL (default: $"+databaseURLEnv+")")
+	envStringVar(f, &opts.databaseURL, "database-url", databaseURLEnv, "PostgreSQL connection URL (default: $"+databaseURLEnv+")")
 	f.StringVar(&opts.logLevel, "log-level", "info", "minimum log level: debug, info, warn, error")
 	return cmd
 }

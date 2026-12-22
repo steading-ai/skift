@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/spf13/cobra"
 
 	"github.com/steading-ai/skift/internal/cli"
 	"github.com/steading-ai/skift/internal/client"
@@ -49,6 +51,27 @@ var _ = Describe("root command", Label("unit"), func() {
 			"project", "node", "patch", "create", "update", "link", "drop", "ready", "explain", "inputs",
 			"claim", "heartbeat", "release", "complete", "estimate", "usage", "comment", "search", "events",
 			"hold", "unhold", "focus", "hook"))
+	})
+
+	It("prints no secret from the environment in any command's help", func() {
+		GinkgoT().Setenv("DATABASE_URL", "postgres://skift:hunter2-database@db/skift")
+		GinkgoT().Setenv("TS_AUTHKEY", "hunter2-tailnet")
+		var walk func(path []string, cmd *cobra.Command)
+		walk = func(path []string, cmd *cobra.Command) {
+			Expect(execute(append(slices.Clone(path), "--help")...)).To(Succeed())
+			Expect(stdout.String()+stderr.String()).NotTo(ContainSubstring("hunter2"), "skift %v --help", path)
+			for _, sub := range cmd.Commands() {
+				walk(append(slices.Clone(path), sub.Name()), sub)
+			}
+		}
+		walk(nil, cli.NewRootCommand(stdout, stderr))
+	})
+
+	It("still reads the database URL from the environment", func() {
+		GinkgoT().Setenv("DATABASE_URL", unreachableDB)
+		err := execute("admin", "jobs", "list")
+		Expect(err).To(MatchError(ContainSubstring("skift admin jobs list:")))
+		Expect(err).NotTo(MatchError(ContainSubstring("database URL is required")))
 	})
 
 	Describe("serve", func() {
