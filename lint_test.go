@@ -34,7 +34,7 @@ func appendToFile(root, rel, content string) {
 // golangci-lint run takes under a minute alone; the budget is four, because
 // on a hosted runner six of these run at once on four cores, and the same
 // job has taken eight minutes one run and thirteen the next. The copy is made a
-// git repository first: jactionlint finds the workflows, and the lockfile
+// git repository first: arbitre finds the workflows, and the lockfile
 // that pins their actions, only inside one.
 func makeLint(dir string) *gexec.Session {
 	GinkgoHelper()

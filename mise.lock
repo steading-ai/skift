@@ -49,6 +49,46 @@ checksum_source = "mise-versions"
 url = "https://github.com/pressly/goose/releases/download/v3.30.2/goose_windows_x86_64.exe"
 url_api = "https://api.github.com/repos/pressly/goose/releases/assets/792805470"
 
+[[tools.arbitre]]
+version = "3.1.0"
+backend = "packslip:github.com/jdx/arbitre"
+specifiers = ["3.1.0"]
+
+[tools.arbitre."platforms.linux-arm64"]
+checksum = "sha256:e0adaa491c40591e6220c27c305124bcf9dde8d0c8dfd9264965a92e7b893156"
+url = "https://github.com/jdx/arbitre/releases/download/v3.1.0/arbitre_3.1.0_linux_arm64.tar.gz"
+signer = "sigstore-oidc:https://github.com/jdx/arbitre/.github/workflows/release-v3.yaml"
+
+[tools.arbitre."platforms.linux-arm64-musl"]
+checksum = "sha256:e0adaa491c40591e6220c27c305124bcf9dde8d0c8dfd9264965a92e7b893156"
+url = "https://github.com/jdx/arbitre/releases/download/v3.1.0/arbitre_3.1.0_linux_arm64.tar.gz"
+signer = "sigstore-oidc:https://github.com/jdx/arbitre/.github/workflows/release-v3.yaml"
+
+[tools.arbitre."platforms.linux-x64"]
+checksum = "sha256:158fc62366da34cf3461e2b606ca64026c62bbc1c85b2e4b97d31a64ed9a13e9"
+url = "https://github.com/jdx/arbitre/releases/download/v3.1.0/arbitre_3.1.0_linux_amd64.tar.gz"
+signer = "sigstore-oidc:https://github.com/jdx/arbitre/.github/workflows/release-v3.yaml"
+
+[tools.arbitre."platforms.linux-x64-musl"]
+checksum = "sha256:158fc62366da34cf3461e2b606ca64026c62bbc1c85b2e4b97d31a64ed9a13e9"
+url = "https://github.com/jdx/arbitre/releases/download/v3.1.0/arbitre_3.1.0_linux_amd64.tar.gz"
+signer = "sigstore-oidc:https://github.com/jdx/arbitre/.github/workflows/release-v3.yaml"
+
+[tools.arbitre."platforms.macos-arm64"]
+checksum = "sha256:930459d98e3006c5d1db3758971975f080d2e49600415a48c856d95f023f52e4"
+url = "https://github.com/jdx/arbitre/releases/download/v3.1.0/arbitre_3.1.0_darwin_arm64.tar.gz"
+signer = "sigstore-oidc:https://github.com/jdx/arbitre/.github/workflows/release-v3.yaml"
+
+[tools.arbitre."platforms.macos-x64"]
+checksum = "sha256:577a2c74be1db0b5051e024729a4c13ed2502eeb9cd6c3e703c5f6d57ba8cfcc"
+url = "https://github.com/jdx/arbitre/releases/download/v3.1.0/arbitre_3.1.0_darwin_amd64.tar.gz"
+signer = "sigstore-oidc:https://github.com/jdx/arbitre/.github/workflows/release-v3.yaml"
+
+[tools.arbitre."platforms.windows-x64"]
+checksum = "sha256:90d7462c40342aff12c4205a388a400aa91ebeda896801b99ade879dbbd8f2fa"
+url = "https://github.com/jdx/arbitre/releases/download/v3.1.0/arbitre_3.1.0_windows_amd64.zip"
+signer = "sigstore-oidc:https://github.com/jdx/arbitre/.github/workflows/release-v3.yaml"
+
 [[tools.buf]]
 version = "1.76.0"
 backend = "aqua:bufbuild/buf"
@@ -405,45 +445,45 @@ url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/86
 provenance = "github-attestations"
 
 [[tools.hk]]
-version = "2.17.0"
+version = "2.18.0"
 backend = "aqua:jdx/hk"
-specifiers = ["2.17.0"]
+specifiers = ["2.18.0"]
 unsupported_platforms = ["macos-x64"]
 
 [tools.hk."platforms.linux-arm64"]
-checksum = "sha256:4047c05417dc301a932798982522f14f72a78cdc860eeb599b89bcf077c93e8a"
-url = "https://github.com/jdx/hk/releases/download/v2.17.0/hk-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/jdx/hk/releases/assets/883913137"
+checksum = "sha256:d5e23a3802b83561bee53e7857ba770992a38b69618ee2c6e191e3255e68a521"
+url = "https://github.com/jdx/hk/releases/download/v2.18.0/hk-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/jdx/hk/releases/assets/903038572"
 provenance = "github-attestations"
 
 [tools.hk."platforms.linux-arm64-musl"]
-checksum = "sha256:4047c05417dc301a932798982522f14f72a78cdc860eeb599b89bcf077c93e8a"
-url = "https://github.com/jdx/hk/releases/download/v2.17.0/hk-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/jdx/hk/releases/assets/883913137"
+checksum = "sha256:d5e23a3802b83561bee53e7857ba770992a38b69618ee2c6e191e3255e68a521"
+url = "https://github.com/jdx/hk/releases/download/v2.18.0/hk-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/jdx/hk/releases/assets/903038572"
 provenance = "github-attestations"
 
 [tools.hk."platforms.linux-x64"]
-checksum = "sha256:4b26bcfcd51d96dbaa40ef0e879a3c2bb85afdc8a02a5d0557b16a81d1de6ea8"
-url = "https://github.com/jdx/hk/releases/download/v2.17.0/hk-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/jdx/hk/releases/assets/883913197"
+checksum = "sha256:f9e7474101c07082c5c2f527a133099429d744fe82d8cc5f61f58e5e1095e6dd"
+url = "https://github.com/jdx/hk/releases/download/v2.18.0/hk-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/jdx/hk/releases/assets/903038684"
 provenance = "github-attestations"
 
 [tools.hk."platforms.linux-x64-musl"]
-checksum = "sha256:4b26bcfcd51d96dbaa40ef0e879a3c2bb85afdc8a02a5d0557b16a81d1de6ea8"
-url = "https://github.com/jdx/hk/releases/download/v2.17.0/hk-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/jdx/hk/releases/assets/883913197"
+checksum = "sha256:f9e7474101c07082c5c2f527a133099429d744fe82d8cc5f61f58e5e1095e6dd"
+url = "https://github.com/jdx/hk/releases/download/v2.18.0/hk-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/jdx/hk/releases/assets/903038684"
 provenance = "github-attestations"
 
 [tools.hk."platforms.macos-arm64"]
-checksum = "sha256:94db40b99a4d05aed3050790f97338401302f29f161f354aee1e79bcd4a3389a"
-url = "https://github.com/jdx/hk/releases/download/v2.17.0/hk-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/jdx/hk/releases/assets/883913140"
+checksum = "sha256:89beae745e524c261604c859eee0e90cff079dd5642dd89d71422eea5c5daa01"
+url = "https://github.com/jdx/hk/releases/download/v2.18.0/hk-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/jdx/hk/releases/assets/903038579"
 provenance = "github-attestations"
 
 [tools.hk."platforms.windows-x64"]
-checksum = "sha256:9da1c6ba2225b7e8f0677cfcab94073a0d16cc5587e31a30e58340513636fda8"
-url = "https://github.com/jdx/hk/releases/download/v2.17.0/hk-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/jdx/hk/releases/assets/883913154"
+checksum = "sha256:d5befdfb06ebf9252415e6dcaff6060169fd83695586c77e19d5dc2427733647"
+url = "https://github.com/jdx/hk/releases/download/v2.18.0/hk-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/jdx/hk/releases/assets/903038577"
 provenance = "github-attestations"
 
 [[tools."http:tla2tools"]]
@@ -478,46 +518,6 @@ url = "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
 [tools."http:tla2tools"."platforms.windows-x64"]
 checksum = "sha256:936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
 url = "https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar"
-
-[[tools.jactionlint]]
-version = "2.7.2"
-backend = "packslip:github.com/jdx/jactionlint"
-specifiers = ["2.7.2"]
-
-[tools.jactionlint."platforms.linux-arm64"]
-checksum = "sha256:f12a21e1cee09c399eb74be4f949c046efe8a4662af872e2ef95e432611eaf0f"
-url = "https://github.com/jdx/jactionlint/releases/download/v2.7.2/jactionlint_2.7.2_linux_arm64.tar.gz"
-signer = "sigstore-oidc:https://github.com/jdx/jactionlint/.github/workflows/release.yaml"
-
-[tools.jactionlint."platforms.linux-arm64-musl"]
-checksum = "sha256:f12a21e1cee09c399eb74be4f949c046efe8a4662af872e2ef95e432611eaf0f"
-url = "https://github.com/jdx/jactionlint/releases/download/v2.7.2/jactionlint_2.7.2_linux_arm64.tar.gz"
-signer = "sigstore-oidc:https://github.com/jdx/jactionlint/.github/workflows/release.yaml"
-
-[tools.jactionlint."platforms.linux-x64"]
-checksum = "sha256:6b5a37621126f35ff232f1f05fe1967e737e54365f1e76dd57a6016df1dd55fa"
-url = "https://github.com/jdx/jactionlint/releases/download/v2.7.2/jactionlint_2.7.2_linux_amd64.tar.gz"
-signer = "sigstore-oidc:https://github.com/jdx/jactionlint/.github/workflows/release.yaml"
-
-[tools.jactionlint."platforms.linux-x64-musl"]
-checksum = "sha256:6b5a37621126f35ff232f1f05fe1967e737e54365f1e76dd57a6016df1dd55fa"
-url = "https://github.com/jdx/jactionlint/releases/download/v2.7.2/jactionlint_2.7.2_linux_amd64.tar.gz"
-signer = "sigstore-oidc:https://github.com/jdx/jactionlint/.github/workflows/release.yaml"
-
-[tools.jactionlint."platforms.macos-arm64"]
-checksum = "sha256:f7bc3de68558806d455a986b453a5c8a00181320199aff81e1888b2baddb6f08"
-url = "https://github.com/jdx/jactionlint/releases/download/v2.7.2/jactionlint_2.7.2_darwin_arm64.tar.gz"
-signer = "sigstore-oidc:https://github.com/jdx/jactionlint/.github/workflows/release.yaml"
-
-[tools.jactionlint."platforms.macos-x64"]
-checksum = "sha256:2e9052986882cdb738c82835ad55ae1f960099efc8c455d8bb659e6a53565742"
-url = "https://github.com/jdx/jactionlint/releases/download/v2.7.2/jactionlint_2.7.2_darwin_amd64.tar.gz"
-signer = "sigstore-oidc:https://github.com/jdx/jactionlint/.github/workflows/release.yaml"
-
-[tools.jactionlint."platforms.windows-x64"]
-checksum = "sha256:157653fd89b3e00dd147bfe5bd668d9f9adf77106a71b66df41cddcbb10a13ec"
-url = "https://github.com/jdx/jactionlint/releases/download/v2.7.2/jactionlint_2.7.2_windows_amd64.zip"
-signer = "sigstore-oidc:https://github.com/jdx/jactionlint/.github/workflows/release.yaml"
 
 [[tools.java]]
 version = "temurin-25.0.5.1+2.0.LTS"
