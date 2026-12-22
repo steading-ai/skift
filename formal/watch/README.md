@@ -4,7 +4,7 @@ A TLA+ model of the change stream's cursor: every order in which up to three con
 
 Run it with `formal/check.sh watch`, or `formal/check.sh --drift watch` for the digest alone. [The guide to the formal models](../README.md) has the layout, and what to do when the covered code changes.
 
-Last in sync: the change that added this model (#232), files `7069cf365200228843168914386d13fb1d01e967`
+Last in sync: the change that added the orchestrator kind (#209), files `b5fdbbf14075564bae95df6cb4538899bec93252`
 
 ## What it checks
 

@@ -3,8 +3,8 @@
 --
 -- Three checks name the kinds, and each widens by one value. Every row that
 -- passed the old check passes the new one, and a release that does not know
--- the kind still serves this schema: its policy refuses an orchestrator's
--- writes. So the compatibility floor stays where it is.
+-- the kind still serves this schema: its policy lets an orchestrator do no
+-- work there. So the compatibility floor stays where it is.
 --
 -- Each table's swap is one statement, so a check is never absent, and NOT
 -- VALID makes it a catalog change however many events there are. squawk

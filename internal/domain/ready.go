@@ -25,7 +25,7 @@ var ErrInvalidFilter = store.ErrInvalidFilter
 // node.
 var ErrNodeNotFound = errors.New("node not found")
 
-// Assignee kinds, matching Principal.kind. See the Node section of
+// Assignee kinds: who a node's work is for. See the Node section of
 // docs/domain-model.md.
 const (
 	// AssigneeAgent marks a node as agent work. A node with no assignee

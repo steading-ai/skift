@@ -34,7 +34,8 @@ Chosen option: **an `orchestrator` kind**, because it names what is already ther
 | Claim, complete and change work under its own lease | yes | yes | yes |
 | File nodes and gates; comment on and estimate work under its own lease | yes | yes | yes |
 | Report usage on a lease it holds | no | **yes** | yes |
-| Claim, complete, drop or reclassify a gate | no | no | yes |
+| Claim or complete a gate | no | no | yes |
+| Drop, reclassify or unlink a gate it filed | no | no | yes |
 | Place or release a hold | no | no | yes |
 
 - The default policy gives an orchestrator every rule an agent has, and the gate vetoes apply to both.
@@ -44,9 +45,13 @@ Chosen option: **an `orchestrator` kind**, because it names what is already ther
 
 An orchestrator that wants to park failed work files a gate that blocks the node. The node leaves the ready set, and the person who answers the gate puts it back. This needs no new permission.
 
+### What this changes in the contract
+
+The proto defined `PRINCIPAL_KIND_AGENT` as "a model-driven agent or the orchestrator running one". This decision takes the second half away: an orchestrator has a kind of its own, and `agent` means the model-driven agent. No principal that already exists changes kind, so an orchestrator bootstrapped as `agent` stays one and still can't report usage.
+
 ### Consequences
 
-- **Good**: mill can leave the operator's account, and gates then hold against it.
+- **Good**: mill can leave the operator's account, and it can then no longer answer a gate.
 - **Good**: The rule that agents don't report their own cost keeps its meaning.
 - **Good**: "Who did this?" has an answer in the event log without joining on `harness`.
 - **Bad**: A fourth kind touches the proto enum, three database constraints and the default policy. An organization with its own policy has to add the kind before an orchestrator can do anything.

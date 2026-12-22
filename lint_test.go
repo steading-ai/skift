@@ -449,7 +449,7 @@ SELECT count(*) FROM nodes WHERE org_id = $1;
 		By("then it fails naming the proto and the line")
 		Expect(session).NotTo(gexec.Exit(0))
 		Expect(string(session.Out.Contents()) + string(session.Err.Contents())).To(ContainSubstring(
-			"proto/skift/v1/skift.proto:66: // PRINCIPAL_KIND_USER is a human."))
+			"proto/skift/v1/skift.proto:68: // PRINCIPAL_KIND_USER is a human."))
 	})
 
 	It("Specs stay in Ginkgo", func() {

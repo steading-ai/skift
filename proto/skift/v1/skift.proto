@@ -292,7 +292,7 @@ message Lease {
   ReleaseReason release_reason = 9;
 }
 
-// Principal is an actor: a person, an agent, or a service. Its identities
+// Principal is an actor: a person, an agent, an orchestrator, or a service. Its identities
 // (unix uid, tailscale node, OIDC subject, token) are kept separately and
 // resolved by the transport.
 message Principal {
@@ -301,7 +301,8 @@ message Principal {
   string id = 1;
   // Output only. The organization the principal belongs to.
   string org_id = 2;
-  // Output only. Whether the principal is a user, an agent, or a service.
+  // Output only. Whether the principal is a user, an agent, an orchestrator, or
+  // a service.
   PrincipalKind kind = 3;
 }
 

@@ -1175,7 +1175,7 @@ func (x *Lease) GetReleaseReason() ReleaseReason {
 	return ReleaseReason_RELEASE_REASON_UNSPECIFIED
 }
 
-// Principal is an actor: a person, an agent, or a service. Its identities
+// Principal is an actor: a person, an agent, an orchestrator, or a service. Its identities
 // (unix uid, tailscale node, OIDC subject, token) are kept separately and
 // resolved by the transport.
 type Principal struct {
@@ -1185,7 +1185,8 @@ type Principal struct {
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// Output only. The organization the principal belongs to.
 	OrgId string `protobuf:"bytes,2,opt,name=org_id,json=orgId,proto3" json:"org_id,omitempty"`
-	// Output only. Whether the principal is a user, an agent, or a service.
+	// Output only. Whether the principal is a user, an agent, an orchestrator, or
+	// a service.
 	Kind          PrincipalKind `protobuf:"varint,3,opt,name=kind,proto3,enum=skift.v1.PrincipalKind" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
