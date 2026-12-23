@@ -28,7 +28,7 @@ Chosen option: **remove the handler check**, because a report already needs the 
 ### Consequences
 
 - **Good**: mill reports as an `agent` principal, with no new kind, table or configuration
-- **Good**: Who may report is policy, so a deployment can refuse agents again in its own Rego
+- **Good**: Who may report is policy, so refusing agents again is a change to `policy/skift.rego`, which today means building with it
 - **Bad**: An agent with access to skift can report a false cost, on a node whose lease it holds
 - **Neutral**: A user principal reports as before, and the default policy still refuses a service principal
 
