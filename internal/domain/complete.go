@@ -151,7 +151,7 @@ func (a *applier) unblocked(ctx context.Context, nodeID, ref string) error {
 	for i := range blockers {
 		why[i] = blockedBy(&blockers[i]).String()
 	}
-	next := ""
+	next := "; remove the edge, or complete what blocks it, in this patch or before it"
 	if a.lease != nil && slices.ContainsFunc(blockers, func(b store.Node) bool { return blockedBy(&b).Gate }) {
 		next = "; comment what you need on it and release your lease with reason gate"
 	}

@@ -240,7 +240,7 @@ test_gate_vetoes_say_what_to_do_instead if {
 	"only a user may change the assignee_kind of gate n9: that would take the gate away from the person it asks; comment what you need on it and release your lease with reason gate" in reclassified.reasons
 
 	unlinked := authz.decision with input as remove_edge(agent_a, edge(node9, node7), lease_a)
-	"only a user may unlink gate n9: the edge is what makes work wait for the person; comment what you need on it and release your lease with reason gate" in unlinked.reasons
+	"only a user may unlink gate n9: its edges decide when the person is asked and what waits on the answer; comment what you need on it and release your lease with reason gate" in unlinked.reasons
 
 	claimed := authz.decision with input as patch(agent_b, "claim_node", {"node": node9, "lease": {"id": "L9", "node_id": "n9", "holder": "B"}}, null, null)
 	"an agent may not claim gate n9: a person performs it; do the preparation in a node of your own that the gate depends on, and leave the gate ready for a person" in claimed.reasons
@@ -257,7 +257,7 @@ theirs := object.union(node("n15", "n7", "A", node7.lineage), {"assignee_kind": 
 test_agent_cannot_unlink_a_persons_gate if {
 	d := authz.decision with input as remove_edge(agent_a, edge(persons_gate, agents_node), null)
 	not d.allow
-	"only a user may unlink gate g1: the edge is what makes work wait for the person; comment what you need on it and release your lease with reason gate" in d.reasons
+	"only a user may unlink gate g1: its edges decide when the person is asked and what waits on the answer; comment what you need on it and release your lease with reason gate" in d.reasons
 	authz.allow with input as remove_edge(user, edge(persons_gate, agents_node), null)
 }
 

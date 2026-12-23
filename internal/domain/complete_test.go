@@ -136,6 +136,7 @@ var _ = Describe("Completion, results, drop, and reopen", Label(testsupport.DBLa
 			By("then it is refused, naming the gate, and nothing changes")
 			Expect(err).To(MatchError(ContainSubstring("blocked by open gate #2")))
 			Expect(err).To(MatchError(ContainSubstring("release your lease with reason gate")))
+			Expect(err).NotTo(MatchError(ContainSubstring("remove the edge")))
 			Expect(g.statuses(ctx, "#1", "#2")).To(Equal([]string{"open", "open"}))
 			Expect(g.results(ctx, "#1")).To(BeEmpty())
 			Expect(g.getLease(ctx, held.Lease.ID).ReleasedAt).To(BeNil())
@@ -160,6 +161,7 @@ var _ = Describe("Completion, results, drop, and reopen", Label(testsupport.DBLa
 			By("then a user's completion of either is refused")
 			_, err := g.apply(ctx, actor, "two-early", complete("#2", "done"))
 			Expect(err).To(MatchError(ContainSubstring("blocked by open node #1")))
+			Expect(err).To(MatchError(ContainSubstring("remove the edge, or complete what blocks it")))
 			_, err = g.apply(ctx, actor, "four-early", complete("#4", "done"))
 			Expect(err).To(MatchError(ContainSubstring("blocked by dropped gate #3")))
 

@@ -276,7 +276,7 @@ var _ = Describe("Policy", Label("unit"), func() {
 				{nodeOp(agentA, "update_node", &node9, &reclassified, leaseA),
 					"only a user may change the assignee_kind of gate n9: that would take the gate away from the person it asks; comment what you need on it and release your lease with reason gate"},
 				{removeEdge(agentA, node9, node7, leaseA),
-					"only a user may unlink gate n9: the edge is what makes work wait for the person; comment what you need on it and release your lease with reason gate"},
+					"only a user may unlink gate n9: its edges decide when the person is asked and what waits on the answer; comment what you need on it and release your lease with reason gate"},
 				{claim(agentB, node9), "an agent may not claim gate n9: a person performs it; do the preparation in a node of your own that the gate depends on, and leave the gate ready for a person"},
 			} {
 				err := bundle.Authorize(ctx, c.in)

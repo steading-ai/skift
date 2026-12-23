@@ -57,6 +57,10 @@ It may also block what it filed on anything it can see in the project, and unblo
 Holding no lease, an agent may block a node it filed on anything it can see in the project, and unblock it again: only work it filed itself waits differently as a result.
 ```
 
+## Both ends of an edge
+
+The unlink veto covers an edge into a gate as well as one out of it, so an agent cannot re-plan a gate's prerequisites either. Removing one asks the person sooner than planned, about something that may not be ready. ADR-009 says an agent cannot unlink any gate, and the veto on filed gates already covered both ends.
+
 ## Completion, which only adds a line
 
 `complete_node` is now refused while a `blocks` edge into the node is unsatisfied, for every principal. It is a rule of the graph rather than of the default policy, because the model already says a gate "is satisfied only by completion" and a `blocks` edge is what keeps a node from being ready. The domain model's Completion section says so.

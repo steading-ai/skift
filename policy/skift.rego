@@ -306,7 +306,7 @@ vetoes contains msg if {
 	some end in {input.resource.edge.from, input.resource.edge.to}
 	gate(end)
 	input.principal.kind != "user"
-	msg := sprintf("only a user may unlink gate %s: the edge is what makes work wait for the person; comment what you need on it and release your lease with reason gate", [end.id])
+	msg := sprintf("only a user may unlink gate %s: its edges decide when the person is asked and what waits on the answer; comment what you need on it and release your lease with reason gate", [end.id])
 }
 
 # A comment has one author, and its revisions are that author's words.
