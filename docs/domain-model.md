@@ -303,7 +303,7 @@ A drop is reversible: `reopen_node` takes a dropped node back to open, and edges
 
 ## Completion and results
 
-`complete_node` carries a result: a markdown body under a size cap, plus zero or more artifacts. It is refused while a `blocks` edge into the node is unsatisfied, whoever asks: a lease entitles its holder to do the work, not to finish past a blocker or a gate. The edges are read as the patch has left them, so one patch may complete a blocker and then the node it blocked. A holder refused this way keeps its lease, and releases it with reason `gate` if a person has to act first. Results and artifacts of all blocking predecessors are the inputs a downstream agent assembles its context from.
+`complete_node` carries a result: a markdown body under a size cap, plus zero or more artifacts. It is refused while a `blocks` edge into the node is unsatisfied, whoever asks: a lease entitles its holder to do the work, not to finish past a blocker or a gate. The edges are read as the patch has left them, so one patch may complete a blocker and then the node it blocked. A holder refused this way keeps its lease, and releases it with reason `gate` if a person has to act first. A dropped gate is the exception, since nobody will answer it: a user removes the edge, and an agent asks a user to remove it or reopen the gate. Results and artifacts of all blocking predecessors are the inputs a downstream agent assembles its context from.
 
 ## Artifact
 

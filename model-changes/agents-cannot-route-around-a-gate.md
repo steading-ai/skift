@@ -66,3 +66,7 @@ The unlink veto covers an edge into a gate as well as one out of it, so an agent
 `complete_node` is now refused while a `blocks` edge into the node is unsatisfied, for every principal. It is a rule of the graph rather than of the default policy, because the model already says a gate "is satisfied only by completion" and a `blocks` edge is what keeps a node from being ready. The domain model's Completion section says so.
 
 The rule is not scoped to agents. A user can always complete the blocker, or remove the edge, so no user is deadlocked by it.
+
+## For the release notes
+
+Completing a node is now refused while a blocker or gate on it is unsatisfied. mill needs its denial fix before a release carrying this: it reads a failed precondition containing "lease" as a lost lease, and the refusal an agent gets for an open gate says to release its lease.

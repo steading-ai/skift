@@ -148,6 +148,27 @@ var _ = Describe("Completion, results, drop, and reopen", Label(testsupport.DBLa
 			Expect(g.statuses(ctx, "#1")).To(Equal([]string{"done"}))
 		})
 
+		It("A dropped gate sends nobody off to wait for an answer", func(ctx SpecContext) {
+			By("given an agent holds #1, files gate #2 blocking it, and a user drops the gate")
+			g.mustApply(ctx, actor, "setup", create("one", "One"))
+			agent := g.agent(ctx)
+			held := g.mustClaim(ctx, agent, claimReq("claim-1", time.Minute))
+			_, err := g.applyWithLease(ctx, agent, "file-gate", held.Lease.ID, rootGate("gate", "Approve it"), addEdge("gate", "#1"))
+			Expect(err).NotTo(HaveOccurred())
+			g.mustApply(ctx, actor, "drop-gate", drop("#2", domain.DropNoLongerRelevant))
+
+			By("when it completes #1")
+			_, err = g.applyWithLease(ctx, agent, "early", held.Lease.ID, complete("#1", "done anyway"))
+
+			By("then it is told to ask a user, in words mill will not read as a lost lease")
+			Expect(err).To(MatchError(domain.ErrBlocked))
+			Expect(err).To(MatchError(ContainSubstring("blocked by dropped gate #2")))
+			Expect(err).To(MatchError(ContainSubstring("ask a user to remove the edge or reopen the gate")))
+			for _, mark := range []string{"lease", "fence", "expired", "stale", "reason gate"} {
+				Expect(err.Error()).NotTo(ContainSubstring(mark))
+			}
+		})
+
 		It("Nobody completes a node past an unsatisfied edge", func(ctx SpecContext) {
 			By("given #2 blocked by open node #1, and #4 by dropped gate #3")
 			g.mustApply(ctx, actor, "setup",
@@ -164,6 +185,8 @@ var _ = Describe("Completion, results, drop, and reopen", Label(testsupport.DBLa
 			Expect(err).To(MatchError(ContainSubstring("remove the edge, or complete what blocks it")))
 			_, err = g.apply(ctx, actor, "four-early", complete("#4", "done"))
 			Expect(err).To(MatchError(ContainSubstring("blocked by dropped gate #3")))
+			Expect(err).To(MatchError(ContainSubstring("nobody will answer a dropped gate, so remove the edge")))
+			Expect(err).NotTo(MatchError(ContainSubstring("ask a user")))
 
 			By("and one patch may complete the blocker and then the node it blocked")
 			g.mustApply(ctx, actor, "both", complete("#1", "done"), complete("#2", "done"))
