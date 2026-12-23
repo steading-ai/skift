@@ -15,7 +15,7 @@ A repository that has released before has all of this. Do it for a new one, or a
    gh api repos/steading-ai/skift/immutable-releases --jq .enabled
    ```
 
-2. Create an [environment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) named `release` whose deployment branches and tags are limited to the branch `main` and the tags `v*`. It holds no secret.
+2. Create an [environment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) named `release` whose deployment branches and tags are limited to the branch `main` and the tags `v*`. Its only secret is the [release App's key](#release-from-a-pull-request).
 
 3. In the Claude Console, create a service account, register GitHub Actions as a federation issuer, and write a federation rule for this repository, as [Use WIF with GitHub Actions](https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions) describes. The rule must admit the token `release-notes.yml` presents: its audience is `https://api.anthropic.com`, its job runs in the `release` environment, and its event is the `push` of a tag or a `workflow_dispatch`. Write the rule against the subject the workflow prints in its log, not one composed from the repository's name: a subject can carry the owner's and the repository's numeric ids.
 
@@ -38,7 +38,7 @@ A repository that has released before has all of this. Do it for a new one, or a
 
 ## Choose the version
 
-A person chooses the version; nothing derives it from the commit history. It is a plain version, `X.Y.Z`, with no pre-release part: the version says what changed, and the channel a build is in says how proven it is. It is the tag without its `v`, and it follows [semantic versioning](https://semver.org) over the public surfaces [ADR-014](adrs/014-what-the-version-covers.md) declares: the Connect API, the CLI, operator configuration, and the policy input. MCP tools, the database schema and Go packages are not among them.
+A person chooses the version: by merging the release pull request that names it, or by tagging it. It is a plain version, `X.Y.Z`, with no pre-release part: the version says what changed, and the channel a build is in says how proven it is. It is the tag without its `v`, and it follows [semantic versioning](https://semver.org) over the public surfaces [ADR-014](adrs/014-what-the-version-covers.md) declares: the Connect API, the CLI, operator configuration, and the policy input. MCP tools, the database schema and Go packages are not among them.
 
 While skift is at 0.x, take a new minor version for a change that can break a caller of a public surface and a patch version for anything else. A minor release may make such a change without a deprecation period; its release notes say what changed and what to do instead.
 
@@ -48,6 +48,28 @@ To see which image tags the release will set, given the versions already tagged:
 git fetch --tags
 make -s image-tags VERSION=<version>
 ```
+
+## Release from a pull request
+
+[release-please](https://github.com/googleapis/release-please) keeps a pull request open on `main`, titled `chore(main): release X.Y.Z`, whose only change is the version in `.release-please-manifest.json`. Merging it is the release: [release-please.yml](../.github/workflows/release-please.yml) tags the merged commit `vX.Y.Z`, and the tag starts [release.yml](../.github/workflows/release.yml), which does everything [below](#tag-the-release). release-please writes no changelog and no GitHub release; the notes are still `release-notes.yml`'s.
+
+It reads the version from the commit subjects since the last release. While skift is at 0.x, a `!` or a `BREAKING CHANGE:` footer takes a new minor version, and `feat`, `fix`, `perf` or `revert` takes a patch version, so mark a commit breaking only when it breaks something the version covers. A range with only `chore`, `ci`, `docs`, `test` or `refactor` commits opens no release pull request. To release a different version, put a `Release-As: X.Y.Z` footer in the body of a commit on `main`, which for a squash merge is the pull request's description. It must be in the last paragraph, followed by nothing but other footers, or it is ignored. Edits to a description after the merge are not read.
+
+The workflow does nothing until the repository has a GitHub App to act as, because a tag pushed with `GITHUB_TOKEN` starts no workflow. Once per repository:
+
+1. Install on it a GitHub App that holds write access to Contents, Pull requests and Issues, and nothing else.
+2. Give the repository the App's client ID as a variable, and the `release` environment its private key as a secret:
+
+   ```sh
+   gh variable set RELEASE_APP_CLIENT_ID --body <client id>
+   gh secret set RELEASE_APP_PRIVATE_KEY --env release < <private key file>
+   ```
+
+3. Add `pr-title` to the checks `main` requires, so that a title release-please cannot read cannot merge.
+
+Tagging by hand stays available, and needs none of this. After a hand tag, set the version in `.release-please-manifest.json` to it in a pull request, or the next release pull request counts from the old one. Close any open release pull request first: it names a version chosen before your tag.
+
+release-please.yml refuses to tag a version below one already tagged, or one that is tagged on another commit. It then fails on every push until you remove the `autorelease: pending` label from the merged release pull request it names. While the version in the manifest has no tag, as after you delete the tag of a [failed run](#if-the-run-fails), it updates no release pull request; tagging the version again resumes it.
 
 ## Rehearse it
 
