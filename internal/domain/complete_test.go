@@ -169,6 +169,25 @@ var _ = Describe("Completion, results, drop, and reopen", Label(testsupport.DBLa
 			}
 		})
 
+		It("An agent holding no lease is not told to undo a gate", func(ctx SpecContext) {
+			By("given #2 blocked by open gate #1, and nobody holding it")
+			g.mustApply(ctx, actor, "setup",
+				rootGate("one", "Approve it"),
+				domain.Op{CreateNode: &domain.CreateNode{Alias: "two", Title: "Two", BlockedBy: []string{"one"}}},
+			)
+
+			By("when an agent completes #2")
+			_, err := g.apply(ctx, g.agent(ctx), "early", complete("#2", "done anyway"))
+
+			By("then it is told a user has to act, in words mill will not read as a lost lease")
+			Expect(err).To(MatchError(domain.ErrBlocked))
+			Expect(err).To(MatchError(ContainSubstring("only a user can complete a gate or remove its edge")))
+			Expect(err).NotTo(MatchError(ContainSubstring("remove the edge, or complete what blocks it")))
+			for _, mark := range []string{"lease", "fence", "expired", "stale", "reason gate"} {
+				Expect(err.Error()).NotTo(ContainSubstring(mark))
+			}
+		})
+
 		It("Nobody completes a node past an unsatisfied edge", func(ctx SpecContext) {
 			By("given #2 blocked by open node #1, and #4 by dropped gate #3")
 			g.mustApply(ctx, actor, "setup",

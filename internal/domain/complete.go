@@ -157,18 +157,22 @@ func (a *applier) unblocked(ctx context.Context, nodeID, ref string) error {
 
 // nextStep is what a refused completion tells its caller to do. A dropped
 // gate comes first, since waiting cannot clear it and an agent may not remove
-// its edge. That sentence avoids "lease" (and so "release"), "fence",
-// "expired" and "stale": mill reads a failed precondition containing one as a
-// lost lease.
+// its edge. Every sentence but the holder's avoids "lease" (and so
+// "release"), "fence", "expired" and "stale": mill reads a failed
+// precondition containing one as a lost lease.
 func (a *applier) nextStep(blockers []store.Node) string {
+	user := a.actor.PrincipalKind == "user"
+	gated := slices.ContainsFunc(blockers, func(b store.Node) bool { return blockedBy(&b).Gate })
 	switch {
 	case slices.ContainsFunc(blockers, func(b store.Node) bool { return blockedBy(&b).Permanent }):
-		if a.actor.PrincipalKind == "user" {
+		if user {
 			return "; nobody will answer a dropped gate, so remove the edge"
 		}
 		return "; nobody will answer a dropped gate, so comment what you found on this node and ask a user to remove the edge or reopen the gate"
-	case a.lease != nil && slices.ContainsFunc(blockers, func(b store.Node) bool { return blockedBy(&b).Gate }):
+	case gated && a.lease != nil:
 		return "; comment what you need on it and release your lease with reason gate"
+	case gated && !user:
+		return "; only a user can complete a gate or remove its edge, so comment what you need on this node"
 	}
 	return "; remove the edge, or complete what blocks it, in this patch or before it"
 }
