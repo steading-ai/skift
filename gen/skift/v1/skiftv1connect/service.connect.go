@@ -776,10 +776,10 @@ type WorkServiceClient interface {
 	// if nothing else holds it back.
 	Release(context.Context, *v1.ReleaseRequest) (*v1.ReleaseResponse, error)
 	// ReportUsage records what one attempt cost, attributed to the lease
-	// that attempt runs under. It is the orchestrator's call: the process
-	// that runs an agent is the one that can count its tokens, and an agent
-	// principal is refused. An agent says what work is expected to cost
-	// instead, with the estimate_node operation of a patch.
+	// that attempt runs under. The caller must hold that lease: an
+	// orchestrator reports for the attempts it runs under its own claim, and
+	// an agent principal for its own. Skift does not check the counts, so a
+	// record is only as honest as whoever sent it.
 	ReportUsage(context.Context, *v1.ReportUsageRequest) (*v1.ReportUsageResponse, error)
 }
 
@@ -813,10 +813,10 @@ type WorkServiceHandler interface {
 	// if nothing else holds it back.
 	Release(context.Context, *v1.ReleaseRequest) (*v1.ReleaseResponse, error)
 	// ReportUsage records what one attempt cost, attributed to the lease
-	// that attempt runs under. It is the orchestrator's call: the process
-	// that runs an agent is the one that can count its tokens, and an agent
-	// principal is refused. An agent says what work is expected to cost
-	// instead, with the estimate_node operation of a patch.
+	// that attempt runs under. The caller must hold that lease: an
+	// orchestrator reports for the attempts it runs under its own claim, and
+	// an agent principal for its own. Skift does not check the counts, so a
+	// record is only as honest as whoever sent it.
 	ReportUsage(context.Context, *v1.ReportUsageRequest) (*v1.ReportUsageResponse, error)
 }
 

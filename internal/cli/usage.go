@@ -9,8 +9,8 @@ import (
 // What work costs, from the two ends of it. An agent estimates: a patch
 // operation, needing no lease, that says what a node is expected to cost
 // and why. An orchestrator reports: an RPC keyed by the lease of the
-// attempt whose tokens it counted. The service refuses a report from
-// anyone else, so there is no report verb an agent can usefully run.
+// attempt whose tokens it counted. The service takes a report from
+// whoever holds that lease, orchestrator or agent.
 
 // tokenFlags are the four counts every usage record carries. Counts,
 // never currency: a rate table is applied by whoever wants money.
@@ -51,8 +51,8 @@ Estimating again adds a record rather than replacing one; the node's
 current estimate is the most recent, and "skift node show" carries it beside
 the rollup of what the node and its descendants have actually cost.
 
-Reporting what an attempt did cost is the orchestrator's, through
-"skift usage report".`,
+Reporting what an attempt did cost goes through "skift usage report",
+under the attempt's lease.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ref, err := parseRef(args[0])
@@ -106,9 +106,9 @@ attributed to the lease that attempt runs under. Reporting again adds a
 record rather than replacing one, so the attempt's cost is their sum, and
 a retry under a new lease is counted apart from the first.
 
-This is the orchestrator's call, and the service refuses it from an agent
-principal: the process running an agent is the one that can count its
-tokens. An agent records an estimate with "skift estimate" instead.`,
+The caller must hold the lease: an orchestrator reports for the attempts
+it claimed, and an agent principal for its own. The counts are not
+checked, so a record is only as honest as whoever sent it.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ref, err := parseRef(args[0])

@@ -111,10 +111,10 @@ service WorkService {
   // if nothing else holds it back.
   rpc Release(ReleaseRequest) returns (ReleaseResponse);
   // ReportUsage records what one attempt cost, attributed to the lease
-  // that attempt runs under. It is the orchestrator's call: the process
-  // that runs an agent is the one that can count its tokens, and an agent
-  // principal is refused. An agent says what work is expected to cost
-  // instead, with the estimate_node operation of a patch.
+  // that attempt runs under. The caller must hold that lease: an
+  // orchestrator reports for the attempts it runs under its own claim, and
+  // an agent principal for its own. Skift does not check the counts, so a
+  // record is only as honest as whoever sent it.
   rpc ReportUsage(ReportUsageRequest) returns (ReportUsageResponse);
 }
 
@@ -402,8 +402,8 @@ message ResolveCommentOp {
 // it precedes any attempt, so an agent planning work records one in the
 // same patch that files it. Estimating again adds a record rather than
 // replacing one, and the node's current estimate is the most recent.
-// Reporting what an attempt actually cost is ReportUsage's, and the
-// orchestrator's.
+// Reporting what an attempt actually cost is ReportUsage's, under the
+// attempt's lease.
 message EstimateNodeOp {
   // Node reference of the node being estimated.
   string node = 1;
