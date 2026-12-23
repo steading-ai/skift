@@ -225,7 +225,7 @@ Start the newer release instead, and it migrates the restored database again as 
 
 ## Serve callers on other machines
 
-To serve a tailnet alongside the socket, set `SKIFT_TAILNET_HOSTNAME` in `/etc/skift/env`, with `TS_AUTHKEY` to enrol the node and `SKIFT_TAILNET_TAGS` for the ACL tags it advertises; `/usr/share/doc/skift/env.example` shows the three. Then restart `skift.service`. The node's state lives under the unit's `StateDirectory=`, `/var/lib/skift`, so a restart is the same node.
+To serve a tailnet alongside the socket, set `SKIFT_TAILNET_HOSTNAME` in `/etc/skift/env`, with `TS_AUTHKEY` to enrol the node and `SKIFT_TAILNET_TAGS` for the ACL tags it advertises; `/usr/share/doc/skift/env.example` shows the three. Then restart `skift.service`. `SKIFT_TAILNET_WIREGUARD_PORT` fixes the UDP port the node's WireGuard listens on, which tsnet otherwise picks at every start; a router can forward a fixed port, so a peer behind a NAT that defeats hole punching connects directly instead of through a relay. The node's state lives under the unit's `StateDirectory=`, `/var/lib/skift`, so a restart is the same node.
 
 Bind each calling node to a principal with `--tailscale-node`:
 

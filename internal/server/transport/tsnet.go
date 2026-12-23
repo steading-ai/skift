@@ -51,6 +51,11 @@ type TailnetConfig struct {
 	// Port is the tailnet port to listen on. Zero means
 	// [DefaultTailnetPort].
 	Port uint16
+	// WireGuardPort is the UDP port the node's WireGuard listens on, on the
+	// host's network. Zero picks a free port at every start; a fixed one is
+	// what a router can forward, so peers behind a NAT that defeats hole
+	// punching reach the node directly instead of through a relay.
+	WireGuardPort uint16
 	// ControlURL is the coordination server. Empty means Tailscale's.
 	ControlURL string
 	// UpTimeout bounds how long Listen waits for the node to be running.
@@ -100,6 +105,7 @@ func NewTailnet(cfg TailnetConfig) (*Tailnet, error) {
 		AdvertiseTags: cfg.Tags,
 		Dir:           cfg.StateDir,
 		ControlURL:    cfg.ControlURL,
+		Port:          cfg.WireGuardPort,
 		Logf: func(format string, args ...any) {
 			log.Debug(fmt.Sprintf(format, args...))
 		},

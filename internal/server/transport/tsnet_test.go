@@ -20,6 +20,16 @@ var _ = Describe("Tailnet transport", Label("unit"), func() {
 		Expect(tn.Resolver().Scheme()).To(Equal(interceptor.SchemeTailscale))
 	})
 
+	It("listens for WireGuard on the port it is given, and leaves zero to tsnet", func() {
+		fixed, err := transport.NewTailnet(transport.TailnetConfig{Hostname: "skift", WireGuardPort: 41670})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(transport.WireGuardPortOf(fixed)).To(Equal(uint16(41670)))
+
+		chosen, err := transport.NewTailnet(transport.TailnetConfig{Hostname: "skift"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(transport.WireGuardPortOf(chosen)).To(BeZero())
+	})
+
 	It("requires a hostname and well-formed tags", func() {
 		_, err := transport.NewTailnet(transport.TailnetConfig{})
 		Expect(err).To(MatchError(ContainSubstring("hostname is required")))

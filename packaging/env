@@ -15,3 +15,9 @@
 #SKIFT_TAILNET_HOSTNAME=skift
 #SKIFT_TAILNET_TAGS=tag:service
 #TS_AUTHKEY=tskey-client-...?ephemeral=false&preauthorized=true
+
+# The UDP port the node's WireGuard listens on. Unset, tsnet picks one at
+# every start; a fixed port is one a router can forward, so a peer behind a
+# NAT that defeats hole punching connects directly rather than through a
+# relay.
+#SKIFT_TAILNET_WIREGUARD_PORT=41641

@@ -45,6 +45,7 @@ const (
 	tailnetHostnameEnv = "SKIFT_TAILNET_HOSTNAME"
 	tailnetTagsEnv     = "SKIFT_TAILNET_TAGS"
 	tailnetStateDirEnv = "SKIFT_TAILNET_STATE_DIR"
+	tailnetWGPortEnv   = "SKIFT_TAILNET_WIREGUARD_PORT"
 	tailnetAuthKeyEnv  = "TS_AUTHKEY"
 	mcpHTTPEnv         = "SKIFT_MCP_HTTP"
 	mcpHTTPPortEnv     = "SKIFT_MCP_HTTP_PORT"
@@ -67,6 +68,21 @@ func defaultTailnetStateDir() string {
 		return filepath.Join(first, "tailnet")
 	}
 	return ""
+}
+
+// defaultTailnetWireGuardPort is $SKIFT_TAILNET_WIREGUARD_PORT, else 0, which
+// leaves the port to tsnet. A value that is not a port is returned as an
+// error for the command to report, unless the flag is given.
+func defaultTailnetWireGuardPort() (uint16, error) {
+	value := os.Getenv(tailnetWGPortEnv)
+	if value == "" {
+		return 0, nil
+	}
+	port, err := strconv.ParseUint(value, 10, 16)
+	if err != nil {
+		return 0, fmt.Errorf("skift serve: %s must be a port from 0 to 65535", tailnetWGPortEnv)
+	}
+	return uint16(port), nil
 }
 
 // defaultTailnetTags is $SKIFT_TAILNET_TAGS split on commas, blanks dropped.
@@ -144,9 +160,14 @@ process exits.`,
 	f.StringSliceVar(&opts.tailnet.Tags, "tailnet-tag", defaultTailnetTags(), "ACL tag the tailnet node advertises, as tag:name; repeatable (default: $"+tailnetTagsEnv+", comma separated)")
 	f.StringVar(&opts.tailnet.StateDir, "tailnet-state-dir", defaultTailnetStateDir(), "directory the tailnet node keeps its state in (default: $"+tailnetStateDirEnv+", else tailnet/ under the unit's $"+stateDirectoryEnv+", else tsnet's choice under the user config directory)")
 	f.Uint16Var(&opts.tailnet.Port, "tailnet-port", transport.DefaultTailnetPort, "tailnet port to serve on")
+	wgPort, wgPortErr := defaultTailnetWireGuardPort()
+	f.Uint16Var(&opts.tailnet.WireGuardPort, "tailnet-wireguard-port", wgPort, "UDP port the tailnet node's WireGuard listens on; 0 picks one at every start (default: $"+tailnetWGPortEnv+")")
 	f.BoolVar(&opts.mcpHTTP, "mcp-http", false, "serve native MCP on tailnet HTTPS (default: $"+mcpHTTPEnv+")")
 	f.Uint16Var(&opts.mcpHTTPPort, "mcp-http-port", transport.DefaultMCPHTTPPort, "native MCP HTTPS port (default: $"+mcpHTTPPortEnv+")")
 	cmd.PreRunE = func(cmd *cobra.Command, _ []string) error {
+		if wgPortErr != nil && !cmd.Flags().Changed("tailnet-wireguard-port") {
+			return wgPortErr
+		}
 		if !cmd.Flags().Changed("mcp-http") && os.Getenv(mcpHTTPEnv) != "" {
 			enabled, err := strconv.ParseBool(os.Getenv(mcpHTTPEnv))
 			if err != nil {
