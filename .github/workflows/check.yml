@@ -58,7 +58,7 @@ jobs:
 
       # Every tool comes from mise.toml, at the version a developer runs.
       # The tools are on a sticky disk, so the action caches nothing itself.
-      - uses: jdx/mise-action@v5.3.0
+      - uses: jdx/mise-action@v5.6.2
         with:
           cache: false
 
@@ -96,7 +96,7 @@ jobs:
         with:
           key: ${{ github.repository }}-releases
           path: ~/.cache/skift/releases
-      - uses: jdx/mise-action@v5.3.0
+      - uses: jdx/mise-action@v5.6.2
         with:
           cache: false
       # The root specs run `make lint` in copies of the tree and give it
@@ -124,7 +124,7 @@ jobs:
         with:
           key: ${{ github.repository }}-go-mod
           path: ~/go/pkg/mod
-      - uses: jdx/mise-action@v5.3.0
+      - uses: jdx/mise-action@v5.6.2
         with:
           cache: false
       - run: make fuzz
@@ -144,7 +144,7 @@ jobs:
         with:
           key: ${{ github.repository }}-mise
           path: ~/.local/share/mise
-      - uses: jdx/mise-action@v5.3.0
+      - uses: jdx/mise-action@v5.6.2
         with:
           install_args: java http:tla2tools
           cache: false
