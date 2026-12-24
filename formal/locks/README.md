@@ -6,7 +6,7 @@ A TLA+ model of the order in which skift's writers take locks: every order in wh
 
 Run it with `formal/check.sh locks`, or `formal/check.sh --drift locks` for the digest alone. [The guide to the formal models](../README.md) has the layout, and what to do when the covered code changes.
 
-Last in sync: the change that made `complete_node` refuse a blocked node (#240), which reads the blockers after the fence and takes no new lock, files `802b90e1aa7cee8a7c64495c1dabffdf9198c822`
+Last in sync: the change that made `complete_node` refuse a blocked node (#240), which reads the blockers after the fence and takes no new lock, files `c606dd980930a02fb8768cfad30dccc8eead2088`
 
 ## What it checks
 

@@ -69,4 +69,4 @@ The rule is not scoped to agents. A user can always complete the blocker, or rem
 
 ## For the release notes
 
-Completing a node is now refused while a blocker or gate on it is unsatisfied. mill needs its denial fix before a release carrying this: it reads a failed precondition containing "lease" as a lost lease, and the refusal an agent gets for an open gate says to release its lease.
+Completing a node is now refused while a blocker or gate on it is unsatisfied. mill needs its denial fix before a release carrying this: it reads a failed precondition containing "lease" as a lost lease, and the refusal a lease holder gets for an open gate says to release its lease.

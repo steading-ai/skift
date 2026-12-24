@@ -182,6 +182,7 @@ var _ = Describe("Completion, results, drop, and reopen", Label(testsupport.DBLa
 			By("then it is told a user has to act, in words mill will not read as a lost lease")
 			Expect(err).To(MatchError(domain.ErrBlocked))
 			Expect(err).To(MatchError(ContainSubstring("only a user can complete a gate or remove its edge")))
+			Expect(err.Error()).NotTo(ContainSubstring("comment"))
 			Expect(err).NotTo(MatchError(ContainSubstring("remove the edge, or complete what blocks it")))
 			for _, mark := range []string{"lease", "fence", "expired", "stale", "reason gate"} {
 				Expect(err.Error()).NotTo(ContainSubstring(mark))

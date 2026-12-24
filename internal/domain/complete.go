@@ -168,11 +168,14 @@ func (a *applier) nextStep(blockers []store.Node) string {
 		if user {
 			return "; nobody will answer a dropped gate, so remove the edge"
 		}
+		if a.lease == nil {
+			return "; nobody will answer a dropped gate, so ask a user to remove the edge or reopen the gate"
+		}
 		return "; nobody will answer a dropped gate, so comment what you found on this node and ask a user to remove the edge or reopen the gate"
 	case gated && a.lease != nil:
 		return "; comment what you need on it and release your lease with reason gate"
 	case gated && !user:
-		return "; only a user can complete a gate or remove its edge, so comment what you need on this node"
+		return "; only a user can complete a gate or remove its edge, so ask one to"
 	}
 	return "; remove the edge, or complete what blocks it, in this patch or before it"
 }
