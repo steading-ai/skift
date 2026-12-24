@@ -176,7 +176,7 @@ Priorities `p0` (most urgent) to `p4`, default `p2`. Statuses `open`, `done`, `d
 
 An estimate says what a node is expected to cost, in tokens and with a basis. It needs no lease and changes neither the node nor its readiness, so estimate the work you file as you file it. Estimating again adds a record; the node's current estimate is the most recent, and `skift node show` carries it beside the rollup of what the node and everything under it has actually cost.
 
-Reporting what an attempt *did* cost is the orchestrator's job, since the process running you counts your tokens; an agent principal may report for its own lease, which is how an orchestrator running as one does it. There is no MCP tool for it.
+Reporting what an attempt *did* cost is the orchestrator's job, since the process running you counts your tokens. You SHOULD NOT report your own actuals: leave that to the orchestrator or harness, even when it runs as an agent principal. There is no MCP tool for it.
 
 ## Identity
 

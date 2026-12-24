@@ -25,6 +25,8 @@ date: 2026-12-23
 
 Chosen option: **remove the handler check**, because a report already needs the node's live lease, held by the caller, and the policy already decides who may record usage.
 
+An orchestrator (mill) or a harness (Claude Code, Codex) MAY report actuals. The model doing the work SHOULD NOT: it can estimate, and it does not see its own counts. A principal's kind does not say which of the three is calling, so skift does not enforce this. An easy setup matters more than accurate reporting here, since the provider's billing console is the source of truth and skift's numbers are for review and for building evals.
+
 ### Consequences
 
 - **Good**: mill reports as an `agent` principal, with no new kind, table or configuration
