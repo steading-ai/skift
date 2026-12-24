@@ -227,7 +227,8 @@ permitted if {
 
 # Filing extends to the dependencies among filed work. Holding no lease, an
 # agent may block a node it filed on anything it can see in the project, and
-# unblock it again: only work it filed itself waits differently as a result.
+# unblock it again, except from a gate, which the veto below refuses: only
+# work it filed itself waits differently as a result.
 permitted if {
 	input.principal.kind == "agent"
 	input.action == "add_edge"
@@ -273,39 +274,39 @@ vetoes contains msg if {
 }
 
 # A gate asks a person to do something only a person can do: sign up for a
-# service, mint a token, pay. An agent that filed one may not dispose of it,
-# reclassify it, or unlink it, because each of those routes around the
+# service, mint a token, pay. An agent may not dispose of one, reclassify it,
+# or unlink it, whoever filed it, because each of those routes around the
 # person the gate asks, and the last two do it silently.
 #
 # A user principal is not held to this. A trust zone is the delegation: an
 # agent running under a user's uid is that user principal and acts with the
 # user's authority, so refusing it would refuse the user, and in a
 # one-person organization that is a deadlock rather than a safeguard. An
-# organization wanting approval separated between two humans re-adds these
-# rules unscoped in its own Rego. See
+# organization wanting approval separated between two humans adds rules
+# scoped to the filer, without the principal kind, in its own Rego. See
 # docs/adrs/009-the-default-gate-policy-is-notification.md.
 vetoes contains msg if {
-	input.action in {"drop_node", "complete_node"}
-	filed_gate(input.resource.node)
+	input.action == "drop_node"
+	gate(input.resource.node)
 	input.principal.kind != "user"
-	msg := sprintf("the principal that filed gate %s may not %s it: a person decides it; comment what you found on it and release your lease with reason gate", [input.resource.node.id, verb[input.action]])
+	msg := sprintf("only a user may drop gate %s: a person decides it; comment what you found on it and release your lease with reason gate", [input.resource.node.id])
 }
 
 vetoes contains msg if {
 	input.action == "update_node"
-	filed_gate(input.resource.node)
+	gate(input.resource.node)
 	input.principal.kind != "user"
 	some field in {"assignee", "assignee_kind", "kind"}
 	object.get(input.resource.node, field, null) != object.get(input.after.node, field, null)
-	msg := sprintf("the principal that filed gate %s may not change its %s: that would take the gate away from the person it asks; comment what you need on it and release your lease with reason gate", [input.resource.node.id, field])
+	msg := sprintf("only a user may change the %s of gate %s: that would take the gate away from the person it asks; comment what you need on it and release your lease with reason gate", [field, input.resource.node.id])
 }
 
 vetoes contains msg if {
 	input.action == "remove_edge"
 	some end in {input.resource.edge.from, input.resource.edge.to}
-	filed_gate(end)
+	gate(end)
 	input.principal.kind != "user"
-	msg := sprintf("the principal that filed gate %s may not unlink it: your work waits on it until a person completes it; comment what you need on it and release your lease with reason gate", [end.id])
+	msg := sprintf("only a user may unlink gate %s: its edges decide when the person is asked and what waits on the answer; comment what you need on it and release your lease with reason gate", [end.id])
 }
 
 # A comment has one author, and its revisions are that author's words.
@@ -327,14 +328,7 @@ vetoes contains msg if {
 	msg := sprintf("an agent may not claim gate %s: a person performs it; do the preparation in a node of your own that the gate depends on, and leave the gate ready for a person", [input.resource.node.id])
 }
 
-verb := {"drop_node": "drop", "complete_node": "complete"}
-
 gate(node) if node.assignee_kind == "user"
-
-filed_gate(node) if {
-	gate(node)
-	node.created_by == input.principal.id
-}
 
 same_project(edge) if edge.from.project_id == edge.to.project_id
 

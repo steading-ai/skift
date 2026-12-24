@@ -122,6 +122,102 @@ var _ = Describe("Completion, results, drop, and reopen", Label(testsupport.DBLa
 			Expect(part.Size).To(HaveValue(Equal(int64(1234))))
 		})
 
+		It("A holder cannot complete a node with an unsatisfied blocker", func(ctx SpecContext) {
+			By("given an agent holds #1 and files gate #2 blocking it, keeping its lease")
+			g.mustApply(ctx, actor, "setup", create("one", "One"))
+			agent := g.agent(ctx)
+			held := g.mustClaim(ctx, agent, claimReq("claim-1", time.Minute))
+			_, err := g.applyWithLease(ctx, agent, "file-gate", held.Lease.ID, rootGate("gate", "Approve it"), addEdge("gate", "#1"))
+			Expect(err).NotTo(HaveOccurred())
+
+			By("when it completes #1")
+			_, err = g.applyWithLease(ctx, agent, "early", held.Lease.ID, complete("#1", "done anyway"))
+
+			By("then it is refused, naming the gate, and nothing changes")
+			Expect(err).To(MatchError(ContainSubstring("blocked by open gate #2")))
+			Expect(err).To(MatchError(ContainSubstring("release your lease with reason gate")))
+			Expect(err).NotTo(MatchError(ContainSubstring("remove the edge")))
+			Expect(g.statuses(ctx, "#1", "#2")).To(Equal([]string{"open", "open"}))
+			Expect(g.results(ctx, "#1")).To(BeEmpty())
+			Expect(g.getLease(ctx, held.Lease.ID).ReleasedAt).To(BeNil())
+
+			By("and when a user completes the gate, the holder's completion lands")
+			g.mustApply(ctx, actor, "approve", complete("#2", "approved"))
+			_, err = g.applyWithLease(ctx, agent, "late", held.Lease.ID, complete("#1", "done"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(g.statuses(ctx, "#1")).To(Equal([]string{"done"}))
+		})
+
+		It("A dropped gate sends nobody off to wait for an answer", func(ctx SpecContext) {
+			By("given an agent holds #1, files gate #2 blocking it, and a user drops the gate")
+			g.mustApply(ctx, actor, "setup", create("one", "One"))
+			agent := g.agent(ctx)
+			held := g.mustClaim(ctx, agent, claimReq("claim-1", time.Minute))
+			_, err := g.applyWithLease(ctx, agent, "file-gate", held.Lease.ID, rootGate("gate", "Approve it"), addEdge("gate", "#1"))
+			Expect(err).NotTo(HaveOccurred())
+			g.mustApply(ctx, actor, "drop-gate", drop("#2", domain.DropNoLongerRelevant))
+
+			By("when it completes #1")
+			_, err = g.applyWithLease(ctx, agent, "early", held.Lease.ID, complete("#1", "done anyway"))
+
+			By("then it is told to ask a user, in words mill will not read as a lost lease")
+			Expect(err).To(MatchError(domain.ErrBlocked))
+			Expect(err).To(MatchError(ContainSubstring("blocked by dropped gate #2")))
+			Expect(err).To(MatchError(ContainSubstring("ask a user to remove the edge or reopen the gate")))
+			for _, mark := range []string{"lease", "fence", "expired", "stale", "reason gate"} {
+				Expect(err.Error()).NotTo(ContainSubstring(mark))
+			}
+		})
+
+		It("An agent holding no lease is not told to undo a gate", func(ctx SpecContext) {
+			By("given #2 blocked by open gate #1, and nobody holding it")
+			g.mustApply(ctx, actor, "setup",
+				rootGate("one", "Approve it"),
+				domain.Op{CreateNode: &domain.CreateNode{Alias: "two", Title: "Two", BlockedBy: []string{"one"}}},
+			)
+
+			By("when an agent completes #2")
+			_, err := g.apply(ctx, g.agent(ctx), "early", complete("#2", "done anyway"))
+
+			By("then it is told a user has to act, in words mill will not read as a lost lease")
+			Expect(err).To(MatchError(domain.ErrBlocked))
+			Expect(err).To(MatchError(ContainSubstring("only a user can complete a gate or remove its edge")))
+			Expect(err.Error()).NotTo(ContainSubstring("comment"))
+			Expect(err).NotTo(MatchError(ContainSubstring("remove the edge, or complete what blocks it")))
+			for _, mark := range []string{"lease", "fence", "expired", "stale", "reason gate"} {
+				Expect(err.Error()).NotTo(ContainSubstring(mark))
+			}
+		})
+
+		It("Nobody completes a node past an unsatisfied edge", func(ctx SpecContext) {
+			By("given #2 blocked by open node #1, and #4 by dropped gate #3")
+			g.mustApply(ctx, actor, "setup",
+				create("one", "One"),
+				domain.Op{CreateNode: &domain.CreateNode{Alias: "two", Title: "Two", BlockedBy: []string{"one"}}},
+				rootGate("three", "Approve it"),
+				domain.Op{CreateNode: &domain.CreateNode{Alias: "four", Title: "Four", BlockedBy: []string{"three"}}},
+				drop("three", domain.DropNoLongerRelevant),
+			)
+
+			By("then a user's completion of either is refused")
+			_, err := g.apply(ctx, actor, "two-early", complete("#2", "done"))
+			Expect(err).To(MatchError(ContainSubstring("blocked by open node #1")))
+			Expect(err).To(MatchError(ContainSubstring("remove the edge, or complete what blocks it")))
+			_, err = g.apply(ctx, actor, "four-early", complete("#4", "done"))
+			Expect(err).To(MatchError(ContainSubstring("blocked by dropped gate #3")))
+			Expect(err).To(MatchError(ContainSubstring("nobody will answer a dropped gate, so remove the edge")))
+			Expect(err).NotTo(MatchError(ContainSubstring("ask a user")))
+
+			By("and one patch may complete the blocker and then the node it blocked")
+			g.mustApply(ctx, actor, "both", complete("#1", "done"), complete("#2", "done"))
+			Expect(g.statuses(ctx, "#1", "#2", "#4")).To(Equal([]string{"done", "done", "open"}))
+
+			By("and removing the edge is how a user says the dropped gate no longer matters")
+			g.mustApply(ctx, actor, "unlink",
+				domain.Op{RemoveEdge: &domain.RemoveEdge{From: "#3", To: "#4"}}, complete("#4", "done"))
+			Expect(g.statuses(ctx, "#4")).To(Equal([]string{"done"}))
+		})
+
 		It("Completing releases the lease with reason complete", func(ctx SpecContext) {
 			By("given an agent holds lease L on node #7")
 			g.given(ctx, func(ctx context.Context, tx store.Tx) { g.node(ctx, tx, 7, nil) })

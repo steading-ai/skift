@@ -80,7 +80,7 @@ func codeOf(err error) connect.Code {
 	// The graph is not in the state the request needs: a cycle, a subtree
 	// larger than the cascade that would take it stated, a named node that
 	// is not ready to claim, a fence the write does not pass, an archived
-	// project, a transition from the wrong status. Distinct from a
+	// project, a transition from the wrong status, a completion past a blocker. Distinct from a
 	// permission denial: nothing about who asked is at issue, only what the
 	// graph looks like now.
 	case errors.As(err, &cycle),
@@ -92,6 +92,7 @@ func codeOf(err error) connect.Code {
 		errors.Is(err, domain.ErrLeaseMismatch),
 		errors.Is(err, domain.ErrProjectArchived),
 		errors.Is(err, domain.ErrStatusConflict),
+		errors.Is(err, domain.ErrBlocked),
 		errors.Is(err, domain.ErrCommentResolved),
 		errors.Is(err, domain.ErrCommentUnchanged),
 		errors.Is(err, domain.ErrReplyAcrossNodes),

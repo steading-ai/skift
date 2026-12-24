@@ -117,14 +117,14 @@ var _ = Describe("Policy", Label("unit"), func() {
 
 			By("then the operation is denied")
 			Expect(err).To(BeDenied())
-			Expect(err).To(MatchError(ContainSubstring("filed gate n9 may not drop it: a person decides it; comment what you found on it and release your lease with reason gate")))
+			Expect(err).To(MatchError(ContainSubstring("only a user may drop gate n9: a person decides it; comment what you found on it and release your lease with reason gate")))
 
 			By("and when agent A completes node 9")
 			err = bundle.Authorize(ctx, nodeOp(agentA, "complete_node", &node9, ptr(withStatus(node9, "done")), leaseA))
 
 			By("then the operation is denied")
 			Expect(err).To(BeDenied())
-			Expect(err).To(MatchError(ContainSubstring("filed gate n9 may not complete it: a person decides it; comment what you found on it and release your lease with reason gate")))
+			Expect(err).To(MatchError(ContainSubstring("only a user may complete gate n9: a person completes it; comment your recommendation on it and release your lease with reason gate")))
 		})
 
 		It("Policy failure is closed", func(ctx SpecContext) {
@@ -271,14 +271,12 @@ var _ = Describe("Policy", Label("unit"), func() {
 			}{
 				{nodeOp(agentB, "complete_node", &node9, done, leaseB),
 					"only a user may complete gate n9: a person completes it; comment your recommendation on it and release your lease with reason gate"},
-				{nodeOp(agentA, "complete_node", &node9, done, leaseA),
-					"the principal that filed gate n9 may not complete it: a person decides it; comment what you found on it and release your lease with reason gate"},
 				{nodeOp(agentA, "drop_node", &node9, ptr(withStatus(node9, "dropped")), leaseA),
-					"the principal that filed gate n9 may not drop it: a person decides it; comment what you found on it and release your lease with reason gate"},
+					"only a user may drop gate n9: a person decides it; comment what you found on it and release your lease with reason gate"},
 				{nodeOp(agentA, "update_node", &node9, &reclassified, leaseA),
-					"the principal that filed gate n9 may not change its assignee_kind: that would take the gate away from the person it asks; comment what you need on it and release your lease with reason gate"},
+					"only a user may change the assignee_kind of gate n9: that would take the gate away from the person it asks; comment what you need on it and release your lease with reason gate"},
 				{removeEdge(agentA, node9, node7, leaseA),
-					"the principal that filed gate n9 may not unlink it: your work waits on it until a person completes it; comment what you need on it and release your lease with reason gate"},
+					"only a user may unlink gate n9: its edges decide when the person is asked and what waits on the answer; comment what you need on it and release your lease with reason gate"},
 				{claim(agentB, node9), "an agent may not claim gate n9: a person performs it; do the preparation in a node of your own that the gate depends on, and leave the gate ready for a person"},
 			} {
 				err := bundle.Authorize(ctx, c.in)

@@ -69,6 +69,10 @@ type history struct {
 	// drawn ready query has something to select. Like projectHolds, only
 	// the properties about holds turn it on.
 	filterFields bool
+	// holders adds the lease holder's own moves to the steps a history
+	// draws: filing a gate over the node it holds, and completing it. Only
+	// the property about them turns it on, as with projectHolds.
+	holders bool
 }
 
 // Kinds and labels a history with filterFields draws from, and that a
@@ -93,6 +97,16 @@ func (h *history) step() {
 	if h.projectHolds && rapid.IntRange(0, 9).Draw(t, "project hold") == 0 {
 		h.toggleProjectHold()
 		return
+	}
+	if h.holders && len(h.unreleased()) > 0 {
+		switch rapid.IntRange(0, 9).Draw(t, "holder") {
+		case 0, 1:
+			h.holderGate()
+			return
+		case 2, 3, 4:
+			h.holderComplete()
+			return
+		}
 	}
 	var kind int
 	switch roll := rapid.IntRange(0, 99).Draw(t, "step"); {
@@ -256,6 +270,64 @@ func (h *history) toggleProjectHold() {
 	}
 	h.projectHeld = !h.projectHeld
 	h.logf("project held => %t", h.projectHeld)
+}
+
+// holderGate has the agent file a gate over a node it holds and keep the
+// lease, the move that leaves a holder blocked by its own gate.
+func (h *history) holderGate() {
+	h.seq++
+	l := h.drawLease()
+	ref := h.refOf(l.NodeID)
+	p := domain.Patch{RequestID: fmt.Sprintf("req-%d", h.seq), Project: "platform", LeaseID: l.ID, Ops: []domain.Op{
+		rootGate("gate", "approve"), addEdge("gate", ref),
+	}}
+	r, err := domain.Apply(h.ctx, h.s, pol, h.org, h.agent, p)
+	if err != nil {
+		h.logf("holder gate on %s => rejected: %v", ref, err)
+		return
+	}
+	for _, n := range r.Nodes {
+		h.nodes = max(h.nodes, n.Number)
+	}
+	h.logf("holder gate on %s => accepted", ref)
+}
+
+// holderComplete completes a leased node as its holder, and checks that the
+// completion did not land on a node with an unsatisfied blocker.
+func (h *history) holderComplete() {
+	h.seq++
+	l := h.drawLease()
+	ref := h.refOf(l.NodeID)
+	before := h.load()
+	p := domain.Patch{RequestID: fmt.Sprintf("req-%d", h.seq), Project: "platform", LeaseID: l.ID, Ops: []domain.Op{
+		complete(ref, "done"),
+	}}
+	if _, err := domain.Apply(h.ctx, h.s, pol, h.org, h.agent, p); err != nil {
+		h.logf("holder completes %s => rejected: %v", ref, err)
+		return
+	}
+	h.markReleased(l.ID)
+	h.logf("holder completes %s => accepted", ref)
+	if before.blocked()[l.NodeID] {
+		h.fatalf("%s was completed while an unsatisfied blocker held it", ref)
+	}
+}
+
+// drawLease is one of the leases no step has released.
+func (h *history) drawLease() store.Lease {
+	id := rapid.SampledFrom(h.unreleased()).Draw(h.t, "lease")
+	return h.leases[slices.IndexFunc(h.leases, func(l store.Lease) bool { return l.ID == id })]
+}
+
+// refOf is the reference of a node of the history's project.
+func (h *history) refOf(nodeID string) string {
+	for _, n := range h.load().nodes {
+		if n.ID == nodeID {
+			return fmt.Sprintf("#%d", n.Number)
+		}
+	}
+	h.fatalf("no node %s", nodeID)
+	return ""
 }
 
 // claim takes the next ready agent-eligible node for the agent, if any
@@ -525,6 +597,27 @@ func (st *state) findCycle() []string {
 	return nil
 }
 
+// blocked is every node with an unsatisfied blocks edge into it.
+func (st *state) blocked() map[string]bool {
+	byID := map[string]store.Node{}
+	for _, n := range st.nodes {
+		byID[n.ID] = n
+	}
+	blocked := map[string]bool{}
+	for _, e := range st.edges {
+		if e.Kind != "blocks" {
+			continue
+		}
+		b := byID[e.FromNode]
+		gate := b.AssigneeKind != nil && *b.AssigneeKind == domain.AssigneeUser
+		if b.Status == "open" || (gate && b.Status != "done") {
+			blocked[e.ToNode] = true
+		}
+	}
+
+	return blocked
+}
+
 // recomputeReady derives the ready set from the rows alone, by the
 // definition in the Readiness section of docs/domain-model.md: open, in a
 // live project, every `blocks` predecessor satisfied, no live lease, no
@@ -575,18 +668,7 @@ func (st *state) recomputeReady(now time.Time) []store.Node {
 			hasOpenChild[*n.ParentID] = true
 		}
 	}
-	blocked := map[string]bool{}
-	for _, e := range st.edges {
-		if e.Kind != "blocks" {
-			continue
-		}
-		b := byID[e.FromNode]
-		gate := b.AssigneeKind != nil && *b.AssigneeKind == domain.AssigneeUser
-		if b.Status == "open" || (gate && b.Status != "done") {
-			blocked[e.ToNode] = true
-		}
-	}
-
+	blocked := st.blocked()
 	var ready []store.Node
 	for _, n := range st.nodes {
 		if n.Status == "open" && !archived[n.ProjectID] && !blocked[n.ID] && !leased[n.ID] && !held[n.ID] && !hasOpenChild[n.ID] {
@@ -952,6 +1034,14 @@ func runHistory(h *history, check ...func(*history, *state)) {
 	}
 }
 
+// runHolders is run with the lease holder's gate and completion among the
+// steps.
+func runHolders(ctx context.Context, t *rapid.T, s *store.Store) {
+	h := newHistory(ctx, t, s)
+	h.holders = true
+	runHistory(h)
+}
+
 // rapidTB adapts Ginkgo's testing surface to rapid's. Ginkgo fails a spec
 // the moment Errorf is called, which would cut rapid's report off before
 // it replays the shrunk counterexample; here the report is collected and
@@ -1033,6 +1123,12 @@ var _ = Describe("Graph properties", Label(testsupport.DBLabel), func() {
 		By("then every node is ready in all three views or in none of them")
 		checkProperty(func(t *rapid.T) {
 			run(ctx, t, s, (*history).checkDerived)
+		})
+	})
+
+	It("No holder completes a node past an unsatisfied blocker", func(ctx SpecContext) {
+		checkProperty(func(t *rapid.T) {
+			runHolders(ctx, t, s)
 		})
 	})
 

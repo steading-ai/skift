@@ -1021,7 +1021,8 @@ func (x *Cascade) GetMaxNodes() int32 {
 }
 
 // CompleteNodeOp finishes a node. Results of all blocking predecessors are
-// the inputs a downstream agent assembles context from.
+// the inputs a downstream agent assembles context from. It is refused with
+// failed_precondition while a blocks edge into the node is unsatisfied.
 type CompleteNodeOp struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Node reference of the node to complete.
