@@ -3,12 +3,9 @@ package server
 import (
 	"context"
 
-	"connectrpc.com/connect/v2"
-
 	skiftv1 "github.com/steading-ai/skift/gen/skift/v1"
 	"github.com/steading-ai/skift/gen/skift/v1/skiftv1connect"
 	"github.com/steading-ai/skift/internal/domain"
-	"github.com/steading-ai/skift/internal/server/interceptor"
 )
 
 // WorkService is the skift.v1.WorkService handler: the ready set, claims
@@ -183,9 +180,6 @@ func (w *WorkService) ReportUsage(ctx context.Context, req *skiftv1.ReportUsageR
 	if err != nil {
 		return nil, err
 	}
-	if err := onlyOrchestrators(actor); err != nil {
-		return nil, err
-	}
 	out, err := w.svc.Apply(ctx, orgID, actor, domain.Patch{
 		RequestID: req.GetRequestId(),
 		Project:   req.GetProject(),
@@ -206,22 +200,6 @@ func (w *WorkService) ReportUsage(ctx context.Context, req *skiftv1.ReportUsageR
 		res.Usage = toUsage(out.Usage[0])
 	}
 	return res, nil
-}
-
-// onlyOrchestrators refuses a principal that runs work rather than
-// dispatching it. What an attempt cost is counted by the process running
-// the agent, never by the agent's own account of itself, so ReportUsage
-// is a door agents do not have; an agent says what work is expected to
-// cost with the estimate_node operation of a patch instead. Only a user
-// principal passes today: an orchestrator runs under the person whose
-// work it dispatches, and no principal kind names an orchestrator.
-func onlyOrchestrators(actor domain.Actor) error {
-	if actor.PrincipalKind == string(interceptor.KindUser) {
-		return nil
-	}
-	return connect.Errorf(connect.CodePermissionDenied, "the orchestrator reports usage, not the %s that does the work: "+
-		"record what a node is expected to cost with the estimate_node operation of a patch, "+
-		"and leave reporting what an attempt cost to whoever dispatched it", actor.PrincipalKind)
 }
 
 // Release implements skiftv1connect.WorkServiceHandler.

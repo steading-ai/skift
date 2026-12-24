@@ -1,16 +1,20 @@
 package server_test
 
 import (
+	"context"
+
 	"connectrpc.com/connect/v2"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
 	skiftv1 "github.com/steading-ai/skift/gen/skift/v1"
+	"github.com/steading-ai/skift/internal/domain"
+	"github.com/steading-ai/skift/internal/server/interceptor"
 	"github.com/steading-ai/skift/internal/testsupport"
 )
 
 // Estimates and usage reports over the wire: an agent estimates through a
-// patch, an orchestrator reports through an RPC of its own, and the node
+// patch, a lease holder reports through an RPC of its own, and the node
 // carries both when it is read.
 var _ = Describe("Estimates and usage", Label(testsupport.DBLabel), func() {
 	var f *fixture
@@ -113,28 +117,107 @@ var _ = Describe("Estimates and usage", Label(testsupport.DBLabel), func() {
 			Expect(actual[0].GetInputTokens()).To(Equal(int64(2000)))
 		})
 
-		It("refuses an agent principal, saying the orchestrator reports usage", func(ctx SpecContext) {
-			By("given a node claimed by an agent")
+		report := func(ctx context.Context, p interceptor.Principal, leaseID, node string) (*skiftv1.ReportUsageResponse, error) {
+			f.as(p)
+			defer f.as(f.user)
+			return f.work().ReportUsage(ctx, &skiftv1.ReportUsageRequest{
+				RequestId: newID(), Project: "platform", LeaseId: leaseID, Node: node, InputTokens: 1200,
+			})
+		}
+		principal := func(ctx context.Context, kind interceptor.Kind) interceptor.Principal {
+			GinkgoHelper()
+			p := interceptor.Principal{ID: newID(), OrgID: f.org, Kind: kind}
+			_, err := f.pool.Exec(ctx, `INSERT INTO principals (id, org_id, kind) VALUES ($1, $2, $3)`, p.ID, p.OrgID, string(p.Kind))
+			Expect(err).NotTo(HaveOccurred())
+			return p
+		}
+		nothingRecorded := func(ctx context.Context, node string) {
+			GinkgoHelper()
+			Expect(f.getNode(ctx, "platform", node).GetUsage().GetActual()).To(BeEmpty())
+		}
+		refused := func(err error, because error) {
+			GinkgoHelper()
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodeFailedPrecondition))
+			Expect(err.Error()).To(ContainSubstring(because.Error()))
+		}
+
+		It("takes an agent's report on the lease it holds", func(ctx SpecContext) {
 			f.mustApply(ctx, createOp("work", "Do the work"))
 			lease := f.claim(ctx, "platform", nil).GetLease()
 
-			By("when the agent reports what its own attempt cost")
+			res, err := report(ctx, f.agent, lease.GetId(), "#1")
+
+			Expect(err).NotTo(HaveOccurred())
+			Expect(res.GetUsage().GetPrincipal()).To(Equal(f.agent.ID))
+			Expect(res.GetUsage().GetLeaseId()).To(Equal(lease.GetId()))
+			actual := f.getNode(ctx, "platform", "#1").GetUsage().GetActual()
+			Expect(actual).To(HaveLen(1))
+			Expect(actual[0].GetInputTokens()).To(Equal(int64(1200)))
+		})
+
+		It("refuses an agent reporting on a lease a user holds", func(ctx SpecContext) {
+			f.mustApply(ctx, createOp("work", "Do the work"))
+			lease := f.claimAsUser(ctx, "platform").GetLease()
+
+			_, err := report(ctx, f.agent, lease.GetId(), "#1")
+
+			refused(err, domain.ErrNotLeaseHolder)
+			nothingRecorded(ctx, "#1")
+		})
+
+		It("refuses an agent reporting on a lease another agent holds", func(ctx SpecContext) {
+			f.mustApply(ctx, createOp("work", "Do the work"))
+			lease := f.claim(ctx, "platform", nil).GetLease()
+
+			_, err := report(ctx, principal(ctx, interceptor.KindAgent), lease.GetId(), "#1")
+
+			refused(err, domain.ErrNotLeaseHolder)
+			nothingRecorded(ctx, "#1")
+		})
+
+		It("refuses an agent reporting on a node its lease does not hold", func(ctx SpecContext) {
+			f.mustApply(ctx, createOp("work", "Do the work"))
+			lease := f.claim(ctx, "platform", nil).GetLease()
+			f.mustApply(ctx, createOp("other", "Other work"))
+
+			_, err := report(ctx, f.agent, lease.GetId(), "#2")
+
+			refused(err, domain.ErrLeaseMismatch)
+			nothingRecorded(ctx, "#2")
+		})
+
+		It("refuses an agent reporting on a lease it has released", func(ctx SpecContext) {
+			f.mustApply(ctx, createOp("work", "Do the work"))
+			lease := f.claim(ctx, "platform", nil).GetLease()
 			f.as(f.agent)
-			defer f.as(f.user)
-			_, err := f.work().ReportUsage(ctx, &skiftv1.ReportUsageRequest{
-				RequestId: newID(), Project: "platform", LeaseId: lease.GetId(), Node: "#1", InputTokens: 1200,
+			_, err := f.work().Release(ctx, &skiftv1.ReleaseRequest{
+				RequestId: newID(), LeaseId: lease.GetId(), Reason: skiftv1.ReleaseReason_RELEASE_REASON_PREEMPTED,
 			})
+			Expect(err).NotTo(HaveOccurred())
 
-			By("then it is refused, and told what it may do instead")
-			Expect(connect.CodeOf(err)).To(Equal(connect.CodePermissionDenied))
-			Expect(err.Error()).To(SatisfyAll(
-				ContainSubstring("the orchestrator reports usage"),
-				ContainSubstring("estimate_node"),
-			))
+			_, err = report(ctx, f.agent, lease.GetId(), "#1")
 
-			By("and nothing was recorded on the node")
-			f.as(f.user)
-			Expect(f.getNode(ctx, "platform", "#1").GetUsage().GetActual()).To(BeEmpty())
+			refused(err, domain.ErrLeaseNotLive)
+			nothingRecorded(ctx, "#1")
+		})
+
+		It("refuses a service principal", func(ctx SpecContext) {
+			f.mustApply(ctx, createOp("work", "Do the work"))
+			lease := f.claim(ctx, "platform", nil).GetLease()
+
+			_, err := report(ctx, principal(ctx, interceptor.KindService), lease.GetId(), "#1")
+
+			Expect(err).To(HaveOccurred())
+			nothingRecorded(ctx, "#1")
+		})
+
+		It("refuses an agent's report carrying no lease", func(ctx SpecContext) {
+			f.mustApply(ctx, createOp("work", "Do the work"))
+
+			_, err := report(ctx, f.agent, "", "#1")
+
+			Expect(connect.CodeOf(err)).To(Equal(connect.CodeInvalidArgument))
+			nothingRecorded(ctx, "#1")
 		})
 
 		It("refuses a report carrying no lease", func(ctx SpecContext) {

@@ -115,8 +115,8 @@ var _ = Describe("In-process Connect domain boundary", Label(testsupport.DBLabel
 		Expect(err).NotTo(HaveOccurred())
 		Expect(nodes.GetNodes()).To(HaveLen(1))
 		Expect(nodes.GetNodes()[0].GetTitle()).To(Equal("A's root"))
-		// A registered procedure still reaches its existing service-level guard.
+		// A registered procedure still reaches its handler and the domain.
 		_, err = work.ReportUsage(bCtx, &skiftv1.ReportUsageRequest{RequestId: newID()})
-		Expect(connect.CodeOf(err)).To(Equal(connect.CodePermissionDenied))
+		Expect(connect.CodeOf(err)).To(Equal(connect.CodeInvalidArgument))
 	})
 })

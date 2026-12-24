@@ -1493,8 +1493,8 @@ func (x *ResolveCommentOp) GetCommentId() string {
 // it precedes any attempt, so an agent planning work records one in the
 // same patch that files it. Estimating again adds a record rather than
 // replacing one, and the node's current estimate is the most recent.
-// Reporting what an attempt actually cost is ReportUsage's, and the
-// orchestrator's.
+// Reporting what an attempt actually cost is ReportUsage's, under the
+// attempt's lease.
 type EstimateNodeOp struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Node reference of the node being estimated.
