@@ -778,8 +778,9 @@ type WorkServiceClient interface {
 	// ReportUsage records what one attempt cost, attributed to the lease
 	// that attempt runs under. The caller must hold that lease: an
 	// orchestrator reports for the attempts it runs under its own claim, and
-	// an agent principal for its own. Skift does not check the counts, so a
-	// record is only as honest as whoever sent it.
+	// an agent principal for its own. The model doing the work should not
+	// report its own actuals. Skift does not check the counts, so a record
+	// is only as honest as whoever sent it.
 	ReportUsage(context.Context, *v1.ReportUsageRequest) (*v1.ReportUsageResponse, error)
 }
 
@@ -815,8 +816,9 @@ type WorkServiceHandler interface {
 	// ReportUsage records what one attempt cost, attributed to the lease
 	// that attempt runs under. The caller must hold that lease: an
 	// orchestrator reports for the attempts it runs under its own claim, and
-	// an agent principal for its own. Skift does not check the counts, so a
-	// record is only as honest as whoever sent it.
+	// an agent principal for its own. The model doing the work should not
+	// report its own actuals. Skift does not check the counts, so a record
+	// is only as honest as whoever sent it.
 	ReportUsage(context.Context, *v1.ReportUsageRequest) (*v1.ReportUsageResponse, error)
 }
 

@@ -107,8 +107,9 @@ record rather than replacing one, so the attempt's cost is their sum, and
 a retry under a new lease is counted apart from the first.
 
 The caller must hold the lease: an orchestrator reports for the attempts
-it claimed, and an agent principal for its own. The counts are not
-checked, so a record is only as honest as whoever sent it.`,
+it claimed, and an agent principal for its own. The model doing the work
+should not report its own actuals. The counts are not checked, so a
+record is only as honest as whoever sent it.`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ref, err := parseRef(args[0])
