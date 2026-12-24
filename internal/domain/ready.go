@@ -357,6 +357,12 @@ func (e *Explanation) Stuck() bool {
 	return false
 }
 
+// blockedBy is the reason an unsatisfied predecessor gives.
+func blockedBy(b *store.Node) Reason {
+	gate := b.AssigneeKind != nil && *b.AssigneeKind == AssigneeUser
+	return Reason{Kind: ReasonBlocked, Blocker: b, Gate: gate, Permanent: gate && b.Status == "dropped"}
+}
+
 // Explain answers why the node is not ready, as the same conditions Ready
 // checks, un-negated. Reasons come in a fixed order: not open, archived,
 // the project's hold, the holds on the node and what contains it, then
@@ -416,9 +422,7 @@ func Explain(ctx context.Context, tx store.Tx, orgID, nodeID string) (*Explanati
 		return nil, err
 	}
 	for i := range blockers {
-		b := &blockers[i]
-		gate := b.AssigneeKind != nil && *b.AssigneeKind == AssigneeUser
-		e.Reasons = append(e.Reasons, Reason{Kind: ReasonBlocked, Blocker: b, Gate: gate, Permanent: gate && b.Status == "dropped"})
+		e.Reasons = append(e.Reasons, blockedBy(&blockers[i]))
 	}
 
 	leases, err := tx.LiveLeaseOf(ctx, orgID, nodeID)

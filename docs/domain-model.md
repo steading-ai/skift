@@ -56,7 +56,7 @@ At scale the signal that actually governs this is allocation rather than priorit
 - **Drop** carries a reason: superseded, not viable, no longer relevant, or free text.
 - **Reopen** moves `done` back to `open` and is how review feedback re-enters the graph. It is a normal transition, not an exception.
 
-Reopen is **not retroactive**. It does not un-complete descendants that already consumed the earlier result. Work that must be redone is reopened explicitly in the same patch, which keeps the rule simple and the intent visible.
+Reopen is **not retroactive**. It does not un-complete descendants that already consumed the earlier result. Work that must be redone is reopened explicitly in the same patch, which keeps the rule simple and the intent visible. A descendant still open is blocked again, so one that a worker holds cannot be completed until the reopened node is done or the edge is removed.
 
 A node whose children have all closed becomes ready and is claimable. That is deliberate: the natural work at that point is synthesis or review of what the children produced.
 
@@ -303,7 +303,7 @@ A drop is reversible: `reopen_node` takes a dropped node back to open, and edges
 
 ## Completion and results
 
-`complete_node` carries a result: a markdown body under a size cap, plus zero or more artifacts. Results and artifacts of all blocking predecessors are the inputs a downstream agent assembles its context from.
+`complete_node` carries a result: a markdown body under a size cap, plus zero or more artifacts. It is refused while a `blocks` edge into the node is unsatisfied, whoever asks: a lease entitles its holder to do the work, not to finish past a blocker or a gate. The edges are read as the patch has left them, so one patch may complete a blocker and then the node it blocked. A holder refused this way keeps its lease, and releases it with reason `gate` if a person has to act first. A dropped gate is the exception, since nobody will answer it: a user removes the edge, and an agent asks a user to remove it or reopen the gate. Results and artifacts of all blocking predecessors are the inputs a downstream agent assembles its context from.
 
 ## Artifact
 
@@ -325,9 +325,9 @@ A node with `assignee_kind = user`. Policy permits only user principals to compl
 
 **A gate is satisfied only by completion.** Dropping a gate never satisfies the edge out of it, unlike an ordinary node. Without that rule an agent blocked by its own gate could drop it and proceed, which turns the whole mechanism into a formality.
 
-**An agent cannot dispose of the gate it filed.** Policy forbids a non-user principal that filed a gate from dropping, completing, reassigning, reclassifying, or unlinking it. The last three are what make it hold: flipping `assignee_kind` or removing the edge would route around the gate with no error. Every one of these refusals names the gate and the next move, because a refusal an agent reads is the next thing it acts on.
+**An agent cannot dispose of a gate.** Policy forbids a non-user principal from dropping, completing, reassigning, reclassifying, or unlinking a gate, whether or not it filed it. The last three are what make it hold: flipping `assignee_kind` or removing the edge would route around the gate with no error. Every one of these refusals names the gate and the next move, because a refusal an agent reads is the next thing it acts on.
 
-**A user disposes of its own gates.** The filer rules are scoped to non-user principals. Identity is resolved by the transport, so an agent running under a person's uid is that person's principal and acts with their authority; refusing it would refuse the person, and in a one-person organization that is a deadlock rather than a safeguard. A trust zone is the delegation: running the agent there is the grant, killing it is the revocation. An organization wanting approval separated between two humans re-adds the unscoped filer rules in its own Rego. See [ADR-009](adrs/009-the-default-gate-policy-is-notification.md) and [ADR-006](adrs/006-provenance-not-authority.md).
+**A user disposes of its own gates.** These rules are scoped to non-user principals. Identity is resolved by the transport, so an agent running under a person's uid is that person's principal and acts with their authority; refusing it would refuse the person, and in a one-person organization that is a deadlock rather than a safeguard. A trust zone is the delegation: running the agent there is the grant, killing it is the revocation. An organization wanting approval separated between two humans adds rules scoped to the filer, without the principal kind, in its own Rego. See [ADR-009](adrs/009-the-default-gate-policy-is-notification.md) and [ADR-006](adrs/006-provenance-not-authority.md).
 
 **Preparation is a separate node the gate depends on.** A gate is a node a human must perform: signing up for a service, minting a token, paying an invoice. The agent work that makes it easy is its own node, and the gate waits on it:
 
@@ -455,12 +455,12 @@ Semantic retrieval, hybrid ranking, and synthesized answers are not skift's. The
 
 The default Rego policy for an agent:
 
-- May **file work with no lease at all**: create a node at the root of a project, or under a lineage it created itself. It may also block what it filed on anything it can see in the project, and unblock it again. Filing is how an agent turns intent into a graph, and it is not mutation; changing a filed node afterwards needs its lease like any other write
+- May **file work with no lease at all**: create a node at the root of a project, or under a lineage it created itself. It may also block what it filed on anything it can see in the project, and unblock it again, except from a gate. Filing is how an agent turns intent into a graph, and it is not mutation; changing a filed node afterwards needs its lease like any other write
 - As a lease holder, may mutate **its own node and the children it creates under it**, and nothing else. Not arbitrary descendants
 - May add `blocks` edges into its own node
 - May not add edges out of its node without link permission on the target
 - Cross-project edges require write on the source and link permission on the target
-- May not dispose of a gate it filed. See [Gates](#gates)
+- May not dispose of a gate, its own or anyone else's. See [Gates](#gates)
 - May not hold or release anything. Parking work is a user's call; an agent that thinks work should be parked says so in a comment. See [Hold](#hold)
 - Anything else is rejected; the agent files a gate node to ask
 

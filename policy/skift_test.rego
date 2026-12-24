@@ -234,16 +234,38 @@ test_gate_vetoes_say_what_to_do_instead if {
 	"only a user may complete gate n9: a person completes it; comment your recommendation on it and release your lease with reason gate" in completion.reasons
 
 	dropped := authz.decision with input as node_op(agent_a, "drop_node", node9, object.union(node9, {"status": "dropped"}), lease_a)
-	"the principal that filed gate n9 may not drop it: a person decides it; comment what you found on it and release your lease with reason gate" in dropped.reasons
+	"only a user may drop gate n9: a person decides it; comment what you found on it and release your lease with reason gate" in dropped.reasons
 
 	reclassified := authz.decision with input as node_op(agent_a, "update_node", node9, object.union(node9, {"assignee_kind": "agent"}), lease_a)
-	"the principal that filed gate n9 may not change its assignee_kind: that would take the gate away from the person it asks; comment what you need on it and release your lease with reason gate" in reclassified.reasons
+	"only a user may change the assignee_kind of gate n9: that would take the gate away from the person it asks; comment what you need on it and release your lease with reason gate" in reclassified.reasons
 
 	unlinked := authz.decision with input as remove_edge(agent_a, edge(node9, node7), lease_a)
-	"the principal that filed gate n9 may not unlink it: your work waits on it until a person completes it; comment what you need on it and release your lease with reason gate" in unlinked.reasons
+	"only a user may unlink gate n9: its edges decide when the person is asked and what waits on the answer; comment what you need on it and release your lease with reason gate" in unlinked.reasons
 
 	claimed := authz.decision with input as patch(agent_b, "claim_node", {"node": node9, "lease": {"id": "L9", "node_id": "n9", "holder": "B"}}, null, null)
 	"an agent may not claim gate n9: a person performs it; do the preparation in a node of your own that the gate depends on, and leave the gate ready for a person" in claimed.reasons
+}
+
+# A person's gate is as closed to an agent as one the agent filed.
+
+persons_gate := object.union(node("g1", null, "U", []), {"assignee_kind": "user"})
+
+agents_node := node("n20", null, "A", [])
+
+theirs := object.union(node("n15", "n7", "A", node7.lineage), {"assignee_kind": "user", "created_by": "U"})
+
+test_agent_cannot_unlink_a_persons_gate if {
+	d := authz.decision with input as remove_edge(agent_a, edge(persons_gate, agents_node), null)
+	not d.allow
+	"only a user may unlink gate g1: its edges decide when the person is asked and what waits on the answer; comment what you need on it and release your lease with reason gate" in d.reasons
+	authz.allow with input as remove_edge(user, edge(persons_gate, agents_node), null)
+}
+
+test_agent_cannot_drop_or_reclassify_a_persons_gate if {
+	not authz.allow with input as node_op(agent_a, "drop_node", theirs, object.union(theirs, {"status": "dropped"}), lease_a)
+	not authz.allow with input as node_op(agent_a, "update_node", theirs, object.union(theirs, {"assignee_kind": "agent"}), lease_a)
+	not authz.allow with input as node_op(agent_a, "update_node", theirs, object.union(theirs, {"kind": "chore"}), lease_a)
+	not authz.allow with input as node_op(agent_a, "update_node", theirs, object.union(theirs, {"assignee": "A"}), lease_a)
 }
 
 # Leases.
@@ -324,7 +346,7 @@ test_unknown_action_is_denied if {
 test_decision_carries_reasons if {
 	d := authz.decision with input as node_op(agent_a, "drop_node", node9, object.union(node9, {"status": "dropped"}), lease_a)
 	d.allow == false
-	"the principal that filed gate n9 may not drop it: a person decides it; comment what you found on it and release your lease with reason gate" in d.reasons
+	"only a user may drop gate n9: a person decides it; comment what you found on it and release your lease with reason gate" in d.reasons
 	allowed := authz.decision with input as node_op(agent_a, "update_node", node7, node7, lease_a)
 	allowed == {"allow": true, "reasons": set()}
 }

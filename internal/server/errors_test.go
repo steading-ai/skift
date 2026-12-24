@@ -35,6 +35,7 @@ var _ = Describe("Connect codes for domain errors", Label("unit"), func() {
 		Entry("a write carrying the wrong lease", domain.ErrLeaseMismatch, connect.CodeFailedPrecondition),
 		Entry("an archived project", domain.ErrProjectArchived, connect.CodeFailedPrecondition),
 		Entry("a transition the status forbids", domain.ErrStatusConflict, connect.CodeFailedPrecondition),
+		Entry("a completion past a blocker", domain.ErrBlocked, connect.CodeFailedPrecondition),
 		Entry("a claim lost to contention", domain.ErrClaimContended, connect.CodeAborted),
 		Entry("a ceiling exceeded", &domain.LimitError{Limit: domain.LimitOpsPerPatch, Max: 10, Value: 11}, connect.CodeResourceExhausted),
 		Entry("a request id reused with different content", &domain.RequestConflictError{RequestID: "r"}, connect.CodeAlreadyExists),
