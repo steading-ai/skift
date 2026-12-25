@@ -266,51 +266,51 @@ url = "https://github.com/docker/compose/releases/download/v5.8.1/docker-compose
 url_api = "https://api.github.com/repos/docker/compose/releases/assets/800558413"
 
 [[tools."github:sbdchd/squawk"]]
-version = "2.75.0"
+version = "2.76.0"
 backend = "github:sbdchd/squawk"
-specifiers = ["2.75.0"]
+specifiers = ["2.76.0"]
 
 [tools."github:sbdchd/squawk"."platforms.linux-arm64"]
-checksum = "sha256:75deab7c0b2982f6806fdde1ba03d7505d06d5c906e34793d985177351d48b77"
+checksum = "sha256:81847de21648a5d20821591b7fba383dadb5cbac4912020b2b37cf4438ce2bd3"
 checksum_source = "mise-versions"
-url = "https://github.com/sbdchd/squawk/releases/download/v2.75.0/squawk-linux-arm64"
-url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/843990685"
+url = "https://github.com/sbdchd/squawk/releases/download/v2.76.0/squawk-linux-arm64"
+url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/918912658"
 
 [tools."github:sbdchd/squawk"."platforms.linux-arm64-musl"]
-checksum = "sha256:a41d3d0d4ef76ff2408e03723c90bdd2ee413f51f1103fc0ec2c1f59eee632c0"
+checksum = "sha256:4b3894d7afc7e50db71f7c81aa2a5361991e15baaeba9676d62dfce737f58dd4"
 checksum_source = "mise-versions"
-url = "https://github.com/sbdchd/squawk/releases/download/v2.75.0/squawk-linux-musl-arm64"
-url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/843991653"
+url = "https://github.com/sbdchd/squawk/releases/download/v2.76.0/squawk-linux-musl-arm64"
+url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/918905080"
 
 [tools."github:sbdchd/squawk"."platforms.linux-x64"]
-checksum = "sha256:def514307e277cb4cd3a9de2c5c7b8eb1b600d02466afe45266b55737a2d6cc0"
+checksum = "sha256:c69a8e08f32e27a522cb7bacacda682377ea61ec39ff517a4ed795438551fc80"
 checksum_source = "mise-versions"
-url = "https://github.com/sbdchd/squawk/releases/download/v2.75.0/squawk-linux-x64"
-url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/843985906"
+url = "https://github.com/sbdchd/squawk/releases/download/v2.76.0/squawk-linux-x64"
+url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/918908357"
 
 [tools."github:sbdchd/squawk"."platforms.linux-x64-musl"]
-checksum = "sha256:52aca7f94616f2fee276d6815ed96d34f307e74227166a20ff3f7318d56369ca"
+checksum = "sha256:4e2e1b6f602e443a30bf817b4b048e914840d31a55f82dc6ddd37187fd9da77a"
 checksum_source = "mise-versions"
-url = "https://github.com/sbdchd/squawk/releases/download/v2.75.0/squawk-linux-musl-x64"
-url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/843985635"
+url = "https://github.com/sbdchd/squawk/releases/download/v2.76.0/squawk-linux-musl-x64"
+url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/918909572"
 
 [tools."github:sbdchd/squawk"."platforms.macos-arm64"]
-checksum = "sha256:7bf59e81ba20e523cf31bfad4cb2664fec300456bf9014b35cba6d49e5d5c5aa"
+checksum = "sha256:4a1b667b2f5fb25f6c843c08facbc3ba290c209aa6ab4876f6bb2c8eb86d977b"
 checksum_source = "mise-versions"
-url = "https://github.com/sbdchd/squawk/releases/download/v2.75.0/squawk-darwin-arm64"
-url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/843986732"
+url = "https://github.com/sbdchd/squawk/releases/download/v2.76.0/squawk-darwin-arm64"
+url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/918917994"
 
 [tools."github:sbdchd/squawk"."platforms.macos-x64"]
-checksum = "sha256:d688d4940b29f08a138ffe5a133e781593d790c2b5f8f301865ddbcc4c90fc2f"
+checksum = "sha256:754e882c0fc1c07ead64ba4d471f7ad7a7cfcf4d6321f50ba61e4ffe8d6b2df1"
 checksum_source = "mise-versions"
-url = "https://github.com/sbdchd/squawk/releases/download/v2.75.0/squawk-darwin-x64"
-url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/843981528"
+url = "https://github.com/sbdchd/squawk/releases/download/v2.76.0/squawk-darwin-x64"
+url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/935675024"
 
 [tools."github:sbdchd/squawk"."platforms.windows-x64"]
-checksum = "sha256:5fcc08221ea16a1cca8747c7b2f806898150f07588e680682f829711d85ea249"
+checksum = "sha256:53a35785f3beb83349497f2087fde48850b0cf68320936c008147b96fa6d44a0"
 checksum_source = "mise-versions"
-url = "https://github.com/sbdchd/squawk/releases/download/v2.75.0/squawk-windows-x64.exe"
-url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/843987722"
+url = "https://github.com/sbdchd/squawk/releases/download/v2.76.0/squawk-windows-x64.exe"
+url_api = "https://api.github.com/repos/sbdchd/squawk/releases/assets/918919255"
 
 [[tools.go]]
 version = "1.27.5"
