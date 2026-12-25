@@ -19,7 +19,7 @@ require (
 	github.com/testcontainers/testcontainers-go v0.45.0
 	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/crypto/x509roots/fallback v0.0.0-20261216131220-24b868333c62
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 	google.golang.org/protobuf v1.36.12
 	pgregory.net/rapid v1.3.0
 	tailscale.com v1.104.7
