@@ -23,7 +23,7 @@ docker-compose = "5.8.1"
 arbitre = "3.1.0"
 rumdl = "0.4.3"
 "github:sbdchd/squawk" = "2.76.0"
-shellcheck = "0.11.0"
+shellcheck = "0.12.0"
 communique = "1.11.0"
 # The checker of the models under formal/: TLC and the Java
 # that runs it. An exact Java, so every machine checks with the same one.
