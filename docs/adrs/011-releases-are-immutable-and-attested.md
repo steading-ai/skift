@@ -36,9 +36,11 @@ The decision has nine parts. The pipeline they describe is built in two steps, b
 
 ### 1. Trigger and version
 
-A pushed tag matching `v<semver>` is the only event that makes a release. The version is the tag without its `v`, and the Makefile computes it. A tag with a semver prerelease part, such as `v0.2.0-rc.1`, publishes a GitHub prerelease. A person chooses the version and pushes the tag.
+A pushed tag matching `v<semver>` is the only event that makes a release. The version is the tag without its `v`, and the Makefile computes it. A tag with a semver prerelease part, such as `v0.2.0-rc.1`, publishes a GitHub prerelease. A person chooses the version: they push the tag, or they merge the release pull request that names it, and a workflow pushes the tag.
 
-Rejected: release-plz or semantic-release choosing the version from commit history. They automate a decision made a few times a year, and add a bot with write access to do it.
+release-please keeps that pull request, proposing the version from commit history. Releases ship several times a week, so typing each tag is worth automating, at the cost of a GitHub App with write access to contents and pull requests.
+
+Rejected: a tool that releases from commit history with no person accepting the version, as semantic-release does. Rejected: release-please creating the release, which would be published, and so immutable, before the workflow could add its files.
 
 ### 2. Who builds and who publishes
 
