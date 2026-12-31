@@ -170,3 +170,7 @@ It("reads its own database", Label("db"), func(ctx SpecContext) {
 	db := pg.Database(ctx) // a *pgxpool.Pool on a database nobody else sees
 })
 ```
+
+## Claude Code on the web
+
+Claude Code on the web builds each session on a fresh machine with none of your tools. To make a session ready for this repository, put `cd skift && .claude/cloud/setup.sh` in the environment's setup script, since the script starts one directory above the checkout. Then add the hosts in `.claude/cloud/hosts.txt` to the environment's allowed domains. The setup installs podman for `podman compose` and pulls the Postgres and ryuk images from a mirror, because Docker Hub rate-limits a shared address. Specs run on Docker there, which the hook starts, not on podman. Specs that run `podman build` or fetch rpms from Fedora mirrors do not pass in a cloud session. `.claude/settings.json` has a SessionStart hook that puts the pinned tools on the session's PATH and starts Docker. Claude Code loads no repository's hooks in a session with several repositories, so use one repository per session or run `.claude/cloud/session-start.sh` yourself.
