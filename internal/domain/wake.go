@@ -117,8 +117,12 @@ func (l *listener) start() *session {
 // commit during the gap was not heard.
 func (l *listener) run(ctx context.Context, s *session) {
 	defer close(s.done)
-	err := l.listen(ctx, func() { close(s.ready) })
-	if err != nil && ctx.Err() == nil {
+	established := false
+	err := l.listen(ctx, func() {
+		established = true
+		close(s.ready)
+	})
+	if !established && ctx.Err() == nil {
 		s.err = err
 		close(s.ready)
 		l.mu.Lock()

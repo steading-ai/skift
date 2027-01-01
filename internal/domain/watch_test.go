@@ -3,6 +3,7 @@ package domain_test
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing/fstest"
 	"time"
 
@@ -98,13 +99,32 @@ func (g *graph) beginEvent(ctx context.Context, actor domain.Actor, id string) p
 	GinkgoHelper()
 	tx, err := g.s.Pool().Begin(ctx)
 	Expect(err).NotTo(HaveOccurred())
-	_, err = store.New(tx).CreateEvent(ctx, store.CreateEventParams{
+	g.writeEvent(ctx, tx, actor, id)
+	return tx
+}
+
+// writeEvent writes one event with the given id in tx.
+func (g *graph) writeEvent(ctx context.Context, tx pgx.Tx, actor domain.Actor, id string) {
+	GinkgoHelper()
+	_, err := store.New(tx).CreateEvent(ctx, store.CreateEventParams{
 		ID: id, OrgID: g.org, ProjectID: &g.project,
 		PrincipalID: actor.PrincipalID, PrincipalKind: actor.PrincipalKind, IdentityScheme: actor.IdentityScheme,
 		Op: "spec_event", PolicyVersion: pol.Version(),
 	})
 	Expect(err).NotTo(HaveOccurred())
-	return tx
+}
+
+// commitUnannounced commits one event with the notification trigger off,
+// which is what a commit looks like to a listener that was away for it.
+func (g *graph) commitUnannounced(ctx context.Context, actor domain.Actor, id string) {
+	GinkgoHelper()
+	Expect(pgx.BeginFunc(ctx, g.s.Pool(), func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SET LOCAL session_replication_role = replica`); err != nil {
+			return err
+		}
+		g.writeEvent(ctx, tx, actor, id)
+		return nil
+	})).To(Succeed())
 }
 
 // listeners counts the backends of this database that are listening on
@@ -118,6 +138,49 @@ func (g *graph) listeners(ctx context.Context) int {
 	).Scan(&n)).To(Succeed())
 	return n
 }
+
+// terminateListener ends the listening backend, as a PostgreSQL restart
+// does, and returns the pid it had.
+func (g *graph) terminateListener(ctx context.Context) int32 {
+	GinkgoHelper()
+	pid := g.listenerPID(ctx)
+	_, err := g.s.Pool().Exec(ctx, `SELECT pg_terminate_backend($1)`, pid)
+	Expect(err).NotTo(HaveOccurred())
+	return pid
+}
+
+// listenerPID is the pid of the one backend listening on the events
+// channel, or zero when there is not exactly one.
+func (g *graph) listenerPID(ctx context.Context) int32 {
+	GinkgoHelper()
+	rows, err := g.s.Pool().Query(ctx,
+		`SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND query = 'LISTEN skift_events'`)
+	Expect(err).NotTo(HaveOccurred())
+	pids, err := pgx.CollectRows(rows, pgx.RowTo[int32])
+	Expect(err).NotTo(HaveOccurred())
+	if len(pids) != 1 {
+		return 0
+	}
+	return pids[0]
+}
+
+// listenRefuser is a query tracer that holds every LISTEN until the spec
+// releases it and then fails it.
+type listenRefuser struct {
+	release chan struct{}
+}
+
+func (r *listenRefuser) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	if !strings.HasPrefix(data.SQL, "LISTEN ") {
+		return ctx
+	}
+	<-r.release
+	refused, cancel := context.WithCancel(ctx)
+	cancel()
+	return refused
+}
+
+func (r *listenRefuser) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
 func strPtr(s string) *string { return &s }
 
@@ -302,6 +365,74 @@ var _ = Describe("Change stream", Label(testsupport.DBLabel), func() {
 		Expect(consumer.stop()).To(MatchError(context.Canceled))
 		Expect(second.stop()).To(MatchError(context.Canceled))
 		Eventually(func() int { return g.listeners(ctx) }).Should(BeZero())
+	})
+
+	It("reconnects a lost listener and wakes every stream", func(ctx SpecContext) {
+		By("given two streams waiting on the one listener")
+		streams := []*stream{
+			g.watch(ctx, svc, actor, domain.WatchRequest{}),
+			g.watch(ctx, svc, actor, domain.WatchRequest{}),
+		}
+		for _, s := range streams {
+			Expect(s.next().Event).To(BeNil())
+		}
+
+		By("and an event committed without either hearing of it")
+		missed := domain.NewULID()
+		for _, s := range streams {
+			s.quiet()
+		}
+		g.commitUnannounced(ctx, actor, missed)
+		for _, s := range streams {
+			s.quiet()
+		}
+
+		// Twice, because the first loss and a later one take different
+		// paths through the listener.
+		for range 2 {
+			By("when the database ends the listener's connection")
+			lost := g.terminateListener(ctx)
+
+			By("then the listener reconnects")
+			Eventually(func() int32 { return g.listenerPID(ctx) }, 10*time.Second).ShouldNot(Or(BeZero(), Equal(lost)))
+
+			By("and every stream is woken to read what it missed")
+			for _, s := range streams {
+				ev, _ := s.nextEvent()
+				Expect(ev.ID).To(Equal(missed))
+			}
+
+			By("and a later commit still wakes them")
+			later := eventIDs(g.mustApply(ctx, actor, domain.NewULID(), create("a", "A")).Events)
+			for _, s := range streams {
+				ev, _ := s.nextEvent()
+				Expect(ev.ID).To(Equal(later[0]))
+				s.quiet()
+			}
+
+			missed = domain.NewULID()
+			g.commitUnannounced(ctx, actor, missed)
+		}
+	})
+
+	It("refuses every waiting stream when the listener cannot be established", func(ctx SpecContext) {
+		refuser := &listenRefuser{release: make(chan struct{})}
+		refused := domain.NewService(tracedStore(ctx, g.s.Pool(), refuser), pol)
+		streams := []*stream{
+			g.watch(ctx, refused, actor, domain.WatchRequest{}),
+			g.watch(ctx, refused, actor, domain.WatchRequest{}),
+		}
+		for _, s := range streams {
+			Consistently(s.done, 200*time.Millisecond).ShouldNot(Receive())
+		}
+
+		close(refuser.release)
+		for _, s := range streams {
+			var err error
+			Eventually(s.done, 10*time.Second).Should(Receive(&err))
+			Expect(err).To(MatchError(ContainSubstring("listen for events")))
+			s.done <- err
+		}
 	})
 
 	It("advances the cursor through an interval the policy filtered entirely", func(ctx SpecContext) {
