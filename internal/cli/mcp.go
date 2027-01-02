@@ -422,23 +422,16 @@ func (s *mcpServer) initialize(raw json.RawMessage) (any, *jsonrpcError) {
 	return mcpInitializeResult{
 		ProtocolVersion: protocol,
 		ServerInfo:      mcpServerInfo{Name: "skift", Version: version.String()},
-		Instructions: instructions + fmt.Sprintf(`Skift is a project management system: a graph of work whose nodes become
-ready when their dependencies are done. Current project: %s. Session: %s.
+		Instructions: instructions + fmt.Sprintf(`Skift is a graph of work: a node is ready when its dependencies are done.
+Current project: %s. Session: %s.
 
-Typical flow: ready or search to find work, show_node and explain to read
-it, claim to take it under a lease, then complete with a result. Leases
-claimed here are renewed automatically and released with reason "crash"
-if this session ends before completing; a hard kill leaves them to expire.
-Node references are "#7" in the current project, "slug#7" in another
-project, or "org/slug#7" fully qualified; project_list names the projects
-you may read and the slugs they take.
+Claim a node, read its inputs, do the work, complete it. Leases claimed here
+renew themselves and are released if this session ends. Node references are
+#7 in the current project, slug#7, or org/slug#7.
 
-Priority orders the ready set; a hold decides what is in it. Priority is
-p0 to p4, p2 the default: advisory ordering within a project's ready set,
-never a gate on what may be worked. A hold parks work until a person
-releases it, and only a user may place or release one.
-kind is a free string skift never interprets, task the default and bug,
-spike and chore the rest of the conventional vocabulary.`, project, s.sessionRef),
+Priority is p0 to p4, p2 the default, and only orders the ready set. A hold
+parks work; only a user may place or release one. kind is a free string,
+conventionally task (the default), bug, spike or chore.`, project, s.sessionRef),
 	}, nil
 }
 

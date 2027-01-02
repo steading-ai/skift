@@ -17,7 +17,7 @@ import (
 
 const ProtocolVersion = "2026-07-28"
 
-const instructions = `Use explicit project arguments or qualified node references; there is no current project or client session. Claims belong to the authenticated caller and remain live after the HTTP response or disconnect. Heartbeat explicitly before expiry, then complete or release using the returned lease and fencing token. There is no automatic renewal or shutdown release. Supply the same request_id when retrying a mutation after a lost response; a JSON-RPC ID is not an idempotency key. Cancellation may race a committed mutation: retry with that request_id or inspect the graph. Streams are request-scoped and cannot be resumed.`
+const instructions = `No current project or session: pass projects or qualified references such as slug#7. A claim outlives the HTTP request: heartbeat before expiry, then complete or release with its lease_id. Retry a lost mutation with the same request_id; a JSON-RPC id is not one. Streams cannot be resumed.`
 
 // New builds a stateless handler. Execution deliberately has no caller defaults
 // or lease hooks: HTTP response lifetime must never own a domain lease.

@@ -13,7 +13,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -37,22 +36,20 @@ import (
 
 // toolDescriptionBudget is the ceiling on the tool descriptions taken
 // together. Every one of them is sent on tools/list and sits in the
-// context window for the whole session, so the descriptions carry intent
-// -- what a value means, what a tool does not do -- and the skift skill
-// carries reference material. The ceiling keeps them a briefing rather
-// than a manual: a description that needs more room is a sign the room
-// belongs in the skill.
+// context window for the whole session, so a description says what the
+// tool does and the traps its name and schema cannot show, and nothing
+// else: reference material belongs in the skift skill.
 //
 // It is a flat total because a context window is a flat resource: what a
 // session pays for loading skift does not get larger because skift
 // gained a tool. Moving it is a deliberate decision about that cost, not
 // a consequence of adding one. toolDescriptionCeiling keeps any single
 // description from eating the shared total; apply_patch is measured
-// instead by the ceiling on its whole definition, because its
-// description documents the patch language rather than one operation.
+// instead by the ceiling on its whole definition, because its schema is
+// most of what it costs.
 const (
-	toolDescriptionBudget  = 7000
-	toolDescriptionCeiling = 900
+	toolDescriptionBudget  = 2500
+	toolDescriptionCeiling = 300
 )
 
 // mcpSession drives one skift mcp server over its stdio: JSON-RPC requests
@@ -221,6 +218,33 @@ func patchOpVariants() []string {
 // patchOpsBranches picks the ops schema apart into the operation schema of
 // each oneOf branch, keyed by the operation the branch names, and asserts
 // on the way that a branch names exactly one operation and requires it.
+// describedSchemas lists the paths of the schemas under schema that carry
+// a description. The keys of a properties object are field names, so a
+// field named description is not one.
+func describedSchemas(schema any, path string) []string {
+	var out []string
+	switch v := schema.(type) {
+	case map[string]any:
+		for key, child := range v {
+			switch key {
+			case "description":
+				out = append(out, path)
+			case "properties":
+				for name, field := range child.(map[string]any) {
+					out = append(out, describedSchemas(field, path+"."+name)...)
+				}
+			default:
+				out = append(out, describedSchemas(child, path+"."+key)...)
+			}
+		}
+	case []any:
+		for i, child := range v {
+			out = append(out, describedSchemas(child, fmt.Sprintf("%s[%d]", path, i))...)
+		}
+	}
+	return out
+}
+
 func patchOpsBranches(tool map[string]any) map[string]map[string]any {
 	GinkgoHelper()
 	properties := tool["inputSchema"].(map[string]any)["properties"].(map[string]any)
@@ -329,43 +353,12 @@ var _ = Describe("skift mcp", Label("unit"), func() {
 		})
 	})
 
-	Describe("Scenario: Tool descriptions carry the reference syntax", func() {
-		It("Tool descriptions carry the reference syntax", func() {
-			m := startMCP("--socket", socket, "--project", "platform")
-			m.initialize()
-
-			By("when the client lists tools")
-			tools := m.tools()
-
-			By("then the patch tool description shows an example using an alias")
-			patch := tools["apply_patch"]
-			Expect(patch).NotTo(BeNil())
-			description := patch["description"].(string)
-			Expect(description).To(ContainSubstring(`"alias": "spike"`))
-			Expect(description).To(ContainSubstring(`"blocked_by": ["spike"]`))
-			Expect(description).To(ContainSubstring(`"from": "spike"`))
-			Expect(description).To(ContainSubstring("#7"), "and the reference forms")
-			Expect(description).To(ContainSubstring("slug#7"))
-			Expect(description).To(ContainSubstring("org/slug#7"))
-		})
-	})
-
 	Describe("the inputs tool", func() {
-		It("says when to call it and that show_node does not include what it returns", func() {
+		It("reads a node's inputs in the view asked for", func() {
 			s.newNode("Alpha")
 			s.newNode("Beta")
 			m := startMCP("--socket", socket, "--project", "platform")
 			m.initialize()
-
-			By("given the tool's description")
-			description := m.tools()["inputs"]["description"].(string)
-
-			By("then it says to call it after claiming and before working")
-			Expect(description).To(ContainSubstring("after claiming"))
-			Expect(description).To(ContainSubstring("before doing the work"))
-
-			By("and that show_node does not include this")
-			Expect(description).To(ContainSubstring("show_node does not include it"))
 
 			By("when it is called on a node")
 			res := m.call("inputs", map[string]any{"ref": "#2"})
@@ -464,7 +457,7 @@ var _ = Describe("skift mcp", Label("unit"), func() {
 			Expect(m.closeStdin()).To(Equal(0))
 		})
 
-		It("declares its filters: status by enum, kind as free-form, and a view", func() {
+		It("declares its filters: status by enum, kind as a free string, and a view", func() {
 			m := startMCP("--socket", socket, "--project", "platform")
 			m.initialize()
 
@@ -475,7 +468,6 @@ var _ = Describe("skift mcp", Label("unit"), func() {
 			By("then status declares the statuses and kind says it is free-form")
 			Expect(props["status"].(map[string]any)["enum"]).To(ConsistOf("open", "done", "dropped"))
 			Expect(props["kind"].(map[string]any)).NotTo(HaveKey("enum"))
-			Expect(props["kind"].(map[string]any)["description"]).To(ContainSubstring("Free-form"))
 
 			By("and every filter skift node list takes is offered, with a view")
 			Expect(props).To(HaveKey("assignee_kind"))
@@ -483,11 +475,6 @@ var _ = Describe("skift mcp", Label("unit"), func() {
 			Expect(props).To(HaveKey("parent"))
 			Expect(props).To(HaveKey("projects"))
 			Expect(props["view"].(map[string]any)["enum"]).To(ConsistOf("refs", "summary", "full"))
-
-			By("and the description says what it does not do")
-			description := tool["description"].(string)
-			Expect(description).To(ContainSubstring("does not tell you what is ready"))
-			Expect(description).To(ContainSubstring("no bodies"))
 			Expect(m.closeStdin()).To(Equal(0))
 		})
 	})
@@ -586,34 +573,6 @@ var _ = Describe("skift mcp", Label("unit"), func() {
 		})
 	})
 
-	Describe("Scenario: The apply_patch description names exactly the PatchOp operations", func() {
-		It("The apply_patch description names exactly the PatchOp operations", func() {
-			m := startMCP("--socket", socket, "--project", "platform")
-			m.initialize()
-
-			By("given the operations the PatchOp oneof declares")
-			fields := skiftv1.File_skift_v1_service_proto.Messages().ByName("PatchOp").Oneofs().ByName("op").Fields()
-			ops := map[string]bool{}
-			for i := 0; i < fields.Len(); i++ {
-				ops[string(fields.Get(i).Name())] = true
-			}
-			Expect(ops).NotTo(BeEmpty())
-
-			By("when the client lists tools")
-			description := m.tools()["apply_patch"]["description"].(string)
-
-			By("then every operation appears in the description")
-			for op := range ops {
-				Expect(description).To(ContainSubstring(op))
-			}
-
-			By("and no word ending in _node or _edge in the description is absent from the oneof")
-			for _, word := range regexp.MustCompile(`\b\w+_(?:node|edge)\b`).FindAllString(description, -1) {
-				Expect(ops).To(HaveKey(word), "the description names %q, which is not a PatchOp operation", word)
-			}
-		})
-	})
-
 	Describe("Scenario: The ops schema has one branch per PatchOp operation", func() {
 		It("The ops schema has one branch per PatchOp operation", func() {
 			m := startMCP("--socket", socket, "--project", "platform")
@@ -633,12 +592,11 @@ var _ = Describe("skift mcp", Label("unit"), func() {
 			}
 			Expect(names).To(ConsistOf(variants), "the schema and the descriptor disagree on the operations")
 
-			By("and each branch explains its operation in the words the proto uses")
+			By("and each branch is an object carrying no prose: names, types and enums say it")
 			for name, branch := range branches {
 				Expect(branch).To(HaveKeyWithValue("type", "object"), name)
-				Expect(branch["description"]).To(BeAssignableToTypeOf(""), name)
-				Expect(branch["description"]).NotTo(BeEmpty(), name)
 			}
+			Expect(describedSchemas(m.tools()["apply_patch"]["inputSchema"].(map[string]any)["properties"].(map[string]any)["ops"], "ops")).To(BeEmpty())
 			Expect(m.closeStdin()).To(Equal(0))
 		})
 	})
@@ -711,77 +669,13 @@ var _ = Describe("skift mcp", Label("unit"), func() {
 			serialised, err := json.Marshal(m.tools()["apply_patch"])
 			Expect(err).NotTo(HaveOccurred())
 
-			By("then name, description, and schema together stay under 13 KB")
+			By("then name, description, and schema together stay under 6 KB")
 			// Most of it is the generated ops schema, which is why this
 			// is the largest tool by far. The ceiling is flat for the
 			// same reason the description budget is: it is what every
 			// session pays, and raising it is a decision about that cost.
-			Expect(len(serialised)).To(BeNumerically("<", 13*1024),
+			Expect(len(serialised)).To(BeNumerically("<", 6*1024),
 				"the apply_patch tool definition is %d bytes; it is in every context window that loads skift", len(serialised))
-			Expect(m.closeStdin()).To(Equal(0))
-		})
-	})
-
-	Describe("Scenario: Tool descriptions say what a value means", func() {
-		It("Tool descriptions say what a value means", func() {
-			m := startMCP("--socket", socket, "--project", "platform")
-			initialized := m.initialize()
-
-			By("given the tools as the client receives them")
-			tools := m.tools()
-			description := func(tool string) string {
-				GinkgoHelper()
-				Expect(tools).To(HaveKey(tool))
-				return tools[tool]["description"].(string)
-			}
-			property := func(tool, name string) string {
-				GinkgoHelper()
-				props := tools[tool]["inputSchema"].(map[string]any)["properties"].(map[string]any)
-				Expect(props).To(HaveKey(name))
-				return props[name].(map[string]any)["description"].(string)
-			}
-
-			By("then every tool that carries priority calls it advisory, names p2 as the default, and says it does not gate")
-			for _, tool := range []string{"apply_patch", "ready", "claim", "search"} {
-				Expect(description(tool)).To(ContainSubstring("advisory"), "%s does not say priority is advisory", tool)
-				Expect(description(tool)).To(ContainSubstring("p2"), "%s does not name the default priority", tool)
-			}
-			Expect(description("apply_patch")).To(ContainSubstring("not a gate"))
-			Expect(description("ready")).To(ContainSubstring("not a gate"))
-			Expect(property("ready", "min_priority")).To(ContainSubstring("Advisory"))
-			Expect(property("claim", "min_priority")).To(ContainSubstring("Advisory"))
-
-			By("and kind is named free-form with its vocabulary called conventional")
-			Expect(description("apply_patch")).To(ContainSubstring("free string"))
-			Expect(description("apply_patch")).To(ContainSubstring("conventional"))
-			for _, tool := range []string{"ready", "claim", "node_list"} {
-				Expect(property(tool, "kind")).To(ContainSubstring("Free-form"), "%s does not say kind is free-form", tool)
-				Expect(property(tool, "kind")).To(ContainSubstring("conventionally"), "%s does not call the vocabulary conventional", tool)
-			}
-
-			By("and assignee_kind user is named a gate, satisfied only by a user, pointing at the skill")
-			for _, tool := range []string{"ready", "claim", "node_list"} {
-				prop := property(tool, "assignee_kind")
-				Expect(prop).To(ContainSubstring("gate"), "%s does not call a user node a gate", tool)
-				Expect(prop).To(ContainSubstring("only by a user completing it"), "%s does not say how a gate is satisfied", tool)
-				Expect(prop).To(ContainSubstring("skill"), "%s does not point at the gate guidance", tool)
-			}
-			Expect(description("claim")).To(ContainSubstring("gate"))
-			Expect(description("claim")).To(ContainSubstring("skill"))
-
-			By("and apply_patch says which way an edge points and what a child costs the parent")
-			Expect(description("apply_patch")).To(ContainSubstring("must finish before"))
-			Expect(description("apply_patch")).To(ContainSubstring("out of the ready set"))
-
-			By("and claim says the lease id is carried by every later write")
-			Expect(description("claim")).To(ContainSubstring("every later write to that node must carry"))
-
-			By("and the instructions say the same about priority and kind in a line each")
-			instructions := initialized["instructions"].(string)
-			Expect(instructions).To(ContainSubstring("advisory"))
-			Expect(instructions).To(ContainSubstring("p2 the default"))
-			Expect(instructions).To(ContainSubstring("free string"))
-			Expect(instructions).To(ContainSubstring("conventional"))
 			Expect(m.closeStdin()).To(Equal(0))
 		})
 	})
@@ -796,9 +690,9 @@ var _ = Describe("skift mcp", Label("unit"), func() {
 
 			By("then the tool names are exactly these, and none of them reports usage")
 			Expect(slices.Sorted(maps.Keys(tools))).To(HaveExactElements(
-				"apply_patch", "claim", "comment", "complete", "explain", "focus", "heartbeat",
-				"hold", "inputs", "node_list", "project_create", "project_list", "project_show",
-				"ready", "release", "search", "session", "show_node", "updates",
+				"apply_patch", "claim", "comment", "complete", "entry_list", "entry_remove", "entry_set",
+				"explain", "focus", "heartbeat", "hold", "inputs", "node_list", "project_create",
+				"project_list", "project_show", "ready", "release", "search", "session", "show_node", "updates",
 			), "the tool list changed; usage is the orchestrator's to report, so no tool here reports it")
 			for name := range tools {
 				Expect(name).NotTo(ContainSubstring("usage"), "%s reports usage, which is the orchestrator's", name)
@@ -811,10 +705,49 @@ var _ = Describe("skift mcp", Label("unit"), func() {
 			Expect(properties).To(HaveKey("basis"))
 			Expect(properties).To(HaveKey("input_tokens"))
 			Expect(branches["estimate_node"]["required"]).To(ContainElement("node"))
-			Expect(branches["estimate_node"]["description"]).To(ContainSubstring("expected to cost"))
+			Expect(m.closeStdin()).To(Equal(0))
+		})
+	})
 
-			By("and the tool says who reports what an attempt actually cost")
-			Expect(tools["apply_patch"]["description"]).To(ContainSubstring("the orchestrator\nreports actuals"))
+	Describe("entries", func() {
+		It("offers set_entry and remove_entry as patch operations, the value any JSON", func() {
+			m := startMCP("--socket", socket, "--project", "platform")
+			m.initialize()
+			tools := m.tools()
+
+			branches := patchOpsBranches(tools["apply_patch"])
+			Expect(branches).To(HaveKey("remove_entry"))
+			Expect(branches).To(HaveKey("set_entry"))
+			properties := branches["set_entry"]["properties"].(map[string]any)
+			Expect(properties).To(HaveKey("namespace"))
+			Expect(properties).To(HaveKey("key"))
+			Expect(properties["value"]).NotTo(HaveKey("type"), "a value may be any JSON, true and 3 included")
+			Expect(tools["entry_set"]["inputSchema"].(map[string]any)["properties"].(map[string]any)["value"]).NotTo(HaveKey("type"))
+			Expect(m.closeStdin()).To(Equal(0))
+		})
+
+		It("sends entry_set as one set_entry op with the value as given, and lists through ListEntries", func() {
+			s.newNode("Target")
+			m := startMCP("--socket", socket, "--project", "platform")
+			m.initialize()
+
+			res := m.call("entry_set", map[string]any{"ref": "#1", "namespace": "stead.ing/plan", "key": "estimate", "value": map[string]any{"days": 3}})
+			Expect(res.isError).To(BeFalse(), res.text)
+			sent := last[*skiftv1.ApplyPatchRequest](s)
+			Expect(sent.GetProject()).To(Equal("platform"))
+			Expect(sent.GetLeaseId()).To(BeEmpty())
+			op := sent.GetOps()[0].GetSetEntry()
+			Expect(op.GetNode()).To(Equal("#1"))
+			Expect(op.GetValue().AsInterface()).To(Equal(map[string]any{"days": float64(3)}))
+
+			Expect(m.call("entry_remove", map[string]any{"ref": "#1", "namespace": "stead.ing/plan", "key": "estimate"}).isError).To(BeFalse())
+			Expect(last[*skiftv1.ApplyPatchRequest](s).GetOps()[0].GetRemoveEntry().GetKey()).To(Equal("estimate"))
+
+			Expect(m.call("entry_list", map[string]any{"ref": "#1", "namespace": "stead.ing/plan"}).isError).To(BeFalse())
+			listed := last[*skiftv1.ListEntriesRequest](s)
+			Expect(listed.GetProject()).To(Equal("platform"))
+			Expect(listed.GetNode()).To(Equal("#1"))
+			Expect(listed.GetNamespace()).To(Equal("stead.ing/plan"))
 			Expect(m.closeStdin()).To(Equal(0))
 		})
 	})
@@ -839,12 +772,12 @@ var _ = Describe("skift mcp", Label("unit"), func() {
 					continue
 				}
 				Expect(size).To(BeNumerically("<", toolDescriptionCeiling),
-					"the %s description is %d characters; a description that needs more room is a sign the room belongs in the skill", name, size)
+					"the %s description is %d characters; say what the tool does and the traps its schema cannot show", name, size)
 			}
 
 			By("and they come to less than the ceiling together")
 			Expect(total).To(BeNumerically("<", toolDescriptionBudget),
-				"the tool descriptions total %d characters against a budget of %d; they are in every context window that loads skift, so intent belongs here and reference material belongs in the skift skill",
+				"the tool descriptions total %d characters against a budget of %d; they are in every context window that loads skift, so reference material belongs in the skift skill",
 				total, toolDescriptionBudget)
 			Expect(m.closeStdin()).To(Equal(0))
 		})
@@ -990,8 +923,8 @@ var _ = Describe("skift mcp", Label("unit"), func() {
 			m := startMCP("--socket", socket)
 			m.initialize()
 			tools := m.tools()
-			Expect(tools).To(HaveLen(19))
-			for _, name := range []string{"search", "show_node", "inputs", "node_list", "explain", "apply_patch", "ready", "claim", "heartbeat", "release", "complete", "comment", "hold", "focus", "project_list", "project_show", "project_create", "session", "updates"} {
+			Expect(tools).To(HaveLen(22))
+			for _, name := range []string{"search", "show_node", "inputs", "node_list", "explain", "apply_patch", "ready", "claim", "heartbeat", "release", "complete", "comment", "entry_set", "entry_remove", "entry_list", "hold", "focus", "project_list", "project_show", "project_create", "session", "updates"} {
 				Expect(tools).To(HaveKey(name))
 				Expect(tools[name]["description"]).NotTo(BeEmpty())
 				Expect(tools[name]["inputSchema"]).To(HaveKeyWithValue("type", "object"))

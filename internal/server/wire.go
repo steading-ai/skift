@@ -191,6 +191,29 @@ func decodePageToken(token string) (int, error) {
 	return offset, nil
 }
 
+// An entry page token carries the namespace and key the previous page
+// ended at, since entries page by key rather than by offset.
+
+func encodeEntryPageToken(c *domain.EntryCursor) string {
+	if c == nil {
+		return ""
+	}
+	return base64.RawURLEncoding.EncodeToString([]byte("e=" + c.Namespace + "\x00" + c.Key))
+}
+
+func decodeEntryPageToken(token string) (*domain.EntryCursor, error) {
+	if token == "" {
+		return nil, nil
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(token)
+	rest, ok := strings.CutPrefix(string(raw), "e=")
+	namespace, key, found := strings.Cut(rest, "\x00")
+	if err != nil || !ok || !found {
+		return nil, connect.Errorf(connect.CodeInvalidArgument, "malformed page token %q", token)
+	}
+	return &domain.EntryCursor{Namespace: namespace, Key: key}, nil
+}
+
 // pageSize is the page a request asked for, or the default.
 func pageSize(requested int32) int {
 	if requested <= 0 {
@@ -324,6 +347,14 @@ func fromOp(at string, op *skiftv1.PatchOp) (domain.Op, error) {
 	case *skiftv1.PatchOp_UnholdNode:
 		u := o.UnholdNode
 		return domain.Op{UnholdNode: &domain.UnholdNode{Node: u.GetNode(), Reason: u.GetReason()}}, nil
+	case *skiftv1.PatchOp_SetEntry:
+		e := o.SetEntry
+		// An absent value and a JSON null are both nil here, which the
+		// domain refuses as no value.
+		return domain.Op{SetEntry: &domain.SetEntry{Node: e.GetNode(), Namespace: e.GetNamespace(), Key: e.GetKey(), Value: e.GetValue().AsInterface()}}, nil
+	case *skiftv1.PatchOp_RemoveEntry:
+		e := o.RemoveEntry
+		return domain.Op{RemoveEntry: &domain.RemoveEntry{Node: e.GetNode(), Namespace: e.GetNamespace(), Key: e.GetKey()}}, nil
 	}
 	// An empty operation reaches the domain as one, which rejects it by
 	// index.
@@ -401,6 +432,7 @@ func toNode(n domain.NodeState) *skiftv1.Node {
 		HumanTouched: n.HumanTouched,
 		Reference:    n.Ref,
 		Hold:         toHold(n.HeldAt, n.HeldBy, n.HeldReason, n.HoldGroup),
+		EntryCounts:  toEntryCounts(n.EntryCounts),
 	}
 	if n.ContextID.Valid {
 		out.ContextId = n.ContextID.String()
@@ -514,6 +546,30 @@ func toStruct(raw []byte) (*structpb.Struct, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// toEntryCounts renders how many entries a node holds per namespace.
+func toEntryCounts(counts []domain.EntryCount) []*skiftv1.EntryCount {
+	if len(counts) == 0 {
+		return nil
+	}
+	out := make([]*skiftv1.EntryCount, 0, len(counts))
+	for _, c := range counts {
+		out = append(out, &skiftv1.EntryCount{Namespace: c.Namespace, Entries: c.Entries})
+	}
+	return out
+}
+
+// toEntry renders an entry, its stored JSON as a protobuf Value.
+func toEntry(e domain.Entry) (*skiftv1.Entry, error) {
+	value := &structpb.Value{}
+	if err := value.UnmarshalJSON(e.Value); err != nil {
+		return nil, fmt.Errorf("entry %s %q on node %s: %w", e.Namespace, e.Key, e.NodeID, err)
+	}
+	return &skiftv1.Entry{
+		NodeId: e.NodeID, Namespace: e.Namespace, Key: e.Key, Value: value,
+		WrittenBy: e.WrittenBy, WrittenAt: timestamppb.New(e.WrittenAt),
+	}, nil
 }
 
 // toInputsHint renders the two integers a response carries beside a node

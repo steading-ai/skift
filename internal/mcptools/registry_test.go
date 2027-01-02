@@ -94,7 +94,7 @@ var _ = Describe("shared tool execution", func() {
 			},
 		}
 		ts := inventory(mcptools.Execution{Graph: g, Projects: []string{"platform"}})
-		Expect(ts).To(HaveLen(17))
+		Expect(ts).To(HaveLen(20))
 		for _, t := range ts {
 			Expect(t.InputSchema).To(HaveKeyWithValue("additionalProperties", false))
 			Expect(t.OutputSchema).To(HaveKeyWithValue("type", "object"))
@@ -163,8 +163,9 @@ var _ = Describe("shared tool execution", func() {
 			return &skiftv1.ClaimNextResponse{Lease: &skiftv1.Lease{Id: "committed"}}, nil
 		}}
 		ts := inventory(mcptools.Execution{Work: w})
-		Expect(ts["claim"].Description).To(ContainSubstring("explicitly release"))
-		Expect(ts["heartbeat"].Description).NotTo(ContainSubstring("automatically"))
+		renewing := inventory(mcptools.Execution{Work: w, Leases: &hooks{}})
+		Expect(ts["claim"].Description).NotTo(Equal(renewing["claim"].Description), "a transport that renews nothing tells the caller to")
+		Expect(ts["heartbeat"].Description).NotTo(Equal(renewing["heartbeat"].Description))
 		Expect(ts["claim"].Invoke(context.Background(), json.RawMessage(`{"request_id":"retry"}`)).IsError).To(BeFalse())
 		Expect(ts["heartbeat"].Invoke(context.Background(), json.RawMessage(`{}`)).IsError).To(BeTrue())
 		Expect(ts["show_node"].Invoke(context.Background(), json.RawMessage(`{"ref":"#1"}`)).IsError).To(BeTrue())

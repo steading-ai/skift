@@ -57,6 +57,8 @@ const (
 	GraphServiceGetInputsProcedure = "/skift.v1.GraphService/GetInputs"
 	// GraphServiceListNodesProcedure is the procedure name of the GraphService's ListNodes RPC.
 	GraphServiceListNodesProcedure = "/skift.v1.GraphService/ListNodes"
+	// GraphServiceListEntriesProcedure is the procedure name of the GraphService's ListEntries RPC.
+	GraphServiceListEntriesProcedure = "/skift.v1.GraphService/ListEntries"
 	// GraphServiceExplainProcedure is the procedure name of the GraphService's Explain RPC.
 	GraphServiceExplainProcedure = "/skift.v1.GraphService/Explain"
 	// GraphServiceSearchProcedure is the procedure name of the GraphService's Search RPC.
@@ -123,6 +125,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_skift_v1_service_proto.Services().ByName("GraphService").Methods().ByName("ListNodes"),
 			Procedure:  GraphServiceListNodesProcedure,
+		}
+	})
+	graphServiceListEntriesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_skift_v1_service_proto.Services().ByName("GraphService").Methods().ByName("ListEntries"),
+			Procedure:  GraphServiceListEntriesProcedure,
 		}
 	})
 	graphServiceExplainSpec = sync.OnceValue(func() connect.Spec {
@@ -219,6 +228,10 @@ type GraphServiceClient interface {
 	GetInputs(context.Context, *v1.GetInputsRequest) (*v1.GetInputsResponse, error)
 	// ListNodes pages through the nodes of one project, filtered.
 	ListNodes(context.Context, *v1.ListNodesRequest) (*v1.ListNodesResponse, error)
+	// ListEntries pages through the entries on one node, in namespace and
+	// key order, optionally of one namespace. A node's views carry only a
+	// count per namespace, since a node may hold thousands of votes.
+	ListEntries(context.Context, *v1.ListEntriesRequest) (*v1.ListEntriesResponse, error)
 	// Explain says why a node is not ready, as structured reasons. A node
 	// with no reasons is ready.
 	Explain(context.Context, *v1.ExplainRequest) (*v1.ExplainResponse, error)
@@ -278,6 +291,10 @@ type GraphServiceHandler interface {
 	GetInputs(context.Context, *v1.GetInputsRequest) (*v1.GetInputsResponse, error)
 	// ListNodes pages through the nodes of one project, filtered.
 	ListNodes(context.Context, *v1.ListNodesRequest) (*v1.ListNodesResponse, error)
+	// ListEntries pages through the entries on one node, in namespace and
+	// key order, optionally of one namespace. A node's views carry only a
+	// count per namespace, since a node may hold thousands of votes.
+	ListEntries(context.Context, *v1.ListEntriesRequest) (*v1.ListEntriesResponse, error)
 	// Explain says why a node is not ready, as structured reasons. A node
 	// with no reasons is ready.
 	Explain(context.Context, *v1.ExplainRequest) (*v1.ExplainResponse, error)
@@ -324,6 +341,7 @@ func RegisterGraphServiceHandler(server *connect.Server, svc GraphServiceHandler
 		connect.Method{Spec: graphServiceGetNodeSpec(), Handler: adapter.getNode},
 		connect.Method{Spec: graphServiceGetInputsSpec(), Handler: adapter.getInputs},
 		connect.Method{Spec: graphServiceListNodesSpec(), Handler: adapter.listNodes},
+		connect.Method{Spec: graphServiceListEntriesSpec(), Handler: adapter.listEntries},
 		connect.Method{Spec: graphServiceExplainSpec(), Handler: adapter.explain},
 		connect.Method{Spec: graphServiceSearchSpec(), Handler: adapter.search},
 		connect.Method{Spec: graphServiceCreateProjectSpec(), Handler: adapter.createProject},
@@ -355,6 +373,10 @@ func (UnimplementedGraphServiceHandler) GetInputs(context.Context, *v1.GetInputs
 
 func (UnimplementedGraphServiceHandler) ListNodes(context.Context, *v1.ListNodesRequest) (*v1.ListNodesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "skift.v1.GraphService.ListNodes is not implemented")
+}
+
+func (UnimplementedGraphServiceHandler) ListEntries(context.Context, *v1.ListEntriesRequest) (*v1.ListEntriesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "skift.v1.GraphService.ListEntries is not implemented")
 }
 
 func (UnimplementedGraphServiceHandler) Explain(context.Context, *v1.ExplainRequest) (*v1.ExplainResponse, error) {
@@ -432,6 +454,14 @@ func (c *graphServiceClient) GetInputs(ctx context.Context, req *v1.GetInputsReq
 func (c *graphServiceClient) ListNodes(ctx context.Context, req *v1.ListNodesRequest) (*v1.ListNodesResponse, error) {
 	var res v1.ListNodesResponse
 	if err := c.client.CallUnary(ctx, graphServiceListNodesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *graphServiceClient) ListEntries(ctx context.Context, req *v1.ListEntriesRequest) (*v1.ListEntriesResponse, error) {
+	var res v1.ListEntriesResponse
+	if err := c.client.CallUnary(ctx, graphServiceListEntriesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -569,6 +599,18 @@ func (h graphServiceHandler) listNodes(ctx context.Context, _ connect.Spec, stre
 		return err
 	}
 	res, err := h.svc.ListNodes(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h graphServiceHandler) listEntries(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListEntriesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListEntries(ctx, &req)
 	if err != nil {
 		return err
 	}
