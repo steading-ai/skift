@@ -28,3 +28,9 @@ sql:
             go_type:
               type: time.Time
               pointer: true
+          # An entry's value is JSON, and stays JSON wherever the row is
+          # encoded, such as in the events that record it.
+          - column: entries.value
+            go_type:
+              import: encoding/json
+              type: RawMessage

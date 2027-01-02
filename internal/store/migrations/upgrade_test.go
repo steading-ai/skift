@@ -232,6 +232,7 @@ func seedFor(v int64) func(context.Context, *pgxpool.Pool) {
 	fixtures := map[int64]func(context.Context, *pgxpool.Pool){
 		20: seedSchema20,
 		28: seedSchema28,
+		30: seedSchema30,
 	}
 	var best int64
 	for at := range fixtures {
@@ -326,6 +327,21 @@ func seedSchema28(ctx context.Context, db *pgxpool.Pool) {
 		_, err := db.Exec(ctx, stmt)
 		Expect(err).NotTo(HaveOccurred(), stmt)
 	}
+}
+
+// seedSchema30 writes a row into every table of schema 30: schema 28's
+// rows and an entry on a node.
+func seedSchema30(ctx context.Context, db *pgxpool.Pool) {
+	GinkgoHelper()
+	seedSchema28(ctx, db)
+
+	By("an entry on a node, written by an agent")
+	_, err := db.Exec(ctx, `
+		INSERT INTO entries (org_id, node_id, namespace, key, value, written_by)
+		SELECT n.org_id, n.id, 'stead.ing/votes', 'voter', 'true', p.id
+		  FROM nodes n JOIN principals p ON p.org_id = n.org_id AND p.kind = 'agent'
+		 LIMIT 1`)
+	Expect(err).NotTo(HaveOccurred())
 }
 
 // rowCounts counts the rows in every table but goose's own, partitions

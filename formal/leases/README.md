@@ -4,7 +4,7 @@ A TLA+ model of how skift claims, renews, releases, expires and fences a lease: 
 
 Run it with `formal/check.sh leases`, or `formal/check.sh --drift leases` for the digest alone. [The guide to the formal models](../README.md) has the layout, and what to do when the covered code changes. The lease-fencing skill (`.claude/skills/lease-fencing/SKILL.md`) is how agents find it.
 
-Last in sync: the commit that stopped an expired lease counting toward `human_touched`, files `265dfca580d6d75a4f41c831220006b89dc54528`
+Last in sync: the change that added `set_entry` and `remove_entry`, which write no lease but the patch's own renewal, files `a82a93f4c11edccf17ff6007adf385d0f42d2470`
 
 ## What it checks
 

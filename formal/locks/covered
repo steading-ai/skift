@@ -13,3 +13,5 @@ internal/domain/artifact.go
 internal/domain/usage.go
 internal/domain/project.go
 internal/store/migrations/00006_leases.sql
+internal/domain/entry.go
+internal/store/queries/entries.sql

@@ -50,6 +50,9 @@ type Limits struct {
 	// KeepSet bounds what one focus sweep may name as staying live, so a
 	// single call cannot rewrite an organization unboundedly.
 	KeepSet int
+	// EntryValueBytes bounds an entry's value, encoded as JSON. An entry
+	// is structured data about a node, not a blob store.
+	EntryValueBytes int
 }
 
 // Default ceilings, high enough that ordinary work never meets them.
@@ -65,6 +68,7 @@ const (
 	MaxLeaseTTL        = time.Hour
 	MaxPageSize        = 1000
 	MaxKeepSet         = 1000
+	MaxEntryValueBytes = 16 << 10
 )
 
 // DefaultLimits are the ceilings in force until [SetLimits] replaces them.
@@ -81,6 +85,7 @@ func DefaultLimits() Limits {
 		LeaseTTL:        MaxLeaseTTL,
 		PageSize:        MaxPageSize,
 		KeepSet:         MaxKeepSet,
+		EntryValueBytes: MaxEntryValueBytes,
 	}
 }
 
@@ -100,6 +105,7 @@ const (
 	LimitLeaseTTL        Limit = "lease ttl"
 	LimitPageSize        Limit = "page size"
 	LimitKeepSet         Limit = "focus keep-set size"
+	LimitEntryValueBytes Limit = "entry value bytes"
 )
 
 // LimitError reports a request that exceeds a ceiling: which one, what it
