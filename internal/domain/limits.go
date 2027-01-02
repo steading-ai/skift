@@ -53,39 +53,52 @@ type Limits struct {
 	// EntryValueBytes bounds an entry's value, encoded as JSON. An entry
 	// is structured data about a node, not a blob store.
 	EntryValueBytes int
+	// TraitsPerProject bounds how many traits a project declares, every
+	// one of which the MCP server's instructions name.
+	TraitsPerProject int
+	// TraitGuideBytes and TraitSchemaBytes bound one trait's guide and
+	// its schema, encoded as JSON.
+	TraitGuideBytes  int
+	TraitSchemaBytes int
 }
 
 // Default ceilings, high enough that ordinary work never meets them.
 const (
-	MaxOpsPerPatch     = 1000
-	MaxNodesPerPatch   = 1000
-	MaxEdgesPerPatch   = 2000
-	MaxBodyBytes       = 256 << 10
-	MaxResultBytes     = 256 << 10
-	MaxCommentBytes    = 256 << 10
-	MaxInlinePartBytes = 256 << 10
-	MaxBlobBytes       = 64 << 20
-	MaxLeaseTTL        = time.Hour
-	MaxPageSize        = 1000
-	MaxKeepSet         = 1000
-	MaxEntryValueBytes = 16 << 10
+	MaxOpsPerPatch      = 1000
+	MaxNodesPerPatch    = 1000
+	MaxEdgesPerPatch    = 2000
+	MaxBodyBytes        = 256 << 10
+	MaxResultBytes      = 256 << 10
+	MaxCommentBytes     = 256 << 10
+	MaxInlinePartBytes  = 256 << 10
+	MaxBlobBytes        = 64 << 20
+	MaxLeaseTTL         = time.Hour
+	MaxPageSize         = 1000
+	MaxKeepSet          = 1000
+	MaxEntryValueBytes  = 16 << 10
+	MaxTraitsPerProject = 32
+	MaxTraitGuideBytes  = 16 << 10
+	MaxTraitSchemaBytes = 16 << 10
 )
 
 // DefaultLimits are the ceilings in force until [SetLimits] replaces them.
 func DefaultLimits() Limits {
 	return Limits{
-		OpsPerPatch:     MaxOpsPerPatch,
-		NodesPerPatch:   MaxNodesPerPatch,
-		EdgesPerPatch:   MaxEdgesPerPatch,
-		BodyBytes:       MaxBodyBytes,
-		ResultBytes:     MaxResultBytes,
-		CommentBytes:    MaxCommentBytes,
-		InlinePartBytes: MaxInlinePartBytes,
-		BlobBytes:       MaxBlobBytes,
-		LeaseTTL:        MaxLeaseTTL,
-		PageSize:        MaxPageSize,
-		KeepSet:         MaxKeepSet,
-		EntryValueBytes: MaxEntryValueBytes,
+		OpsPerPatch:      MaxOpsPerPatch,
+		NodesPerPatch:    MaxNodesPerPatch,
+		EdgesPerPatch:    MaxEdgesPerPatch,
+		BodyBytes:        MaxBodyBytes,
+		ResultBytes:      MaxResultBytes,
+		CommentBytes:     MaxCommentBytes,
+		InlinePartBytes:  MaxInlinePartBytes,
+		BlobBytes:        MaxBlobBytes,
+		LeaseTTL:         MaxLeaseTTL,
+		PageSize:         MaxPageSize,
+		KeepSet:          MaxKeepSet,
+		EntryValueBytes:  MaxEntryValueBytes,
+		TraitsPerProject: MaxTraitsPerProject,
+		TraitGuideBytes:  MaxTraitGuideBytes,
+		TraitSchemaBytes: MaxTraitSchemaBytes,
 	}
 }
 
@@ -94,18 +107,21 @@ type Limit string
 
 // The ceilings, by name.
 const (
-	LimitOpsPerPatch     Limit = "operations per patch"
-	LimitNodesPerPatch   Limit = "nodes per patch"
-	LimitEdgesPerPatch   Limit = "edges per patch"
-	LimitBodyBytes       Limit = "body bytes"
-	LimitResultBytes     Limit = "result bytes"
-	LimitCommentBytes    Limit = "comment bytes"
-	LimitInlinePartBytes Limit = "inline part bytes"
-	LimitBlobBytes       Limit = "blob bytes"
-	LimitLeaseTTL        Limit = "lease ttl"
-	LimitPageSize        Limit = "page size"
-	LimitKeepSet         Limit = "focus keep-set size"
-	LimitEntryValueBytes Limit = "entry value bytes"
+	LimitOpsPerPatch      Limit = "operations per patch"
+	LimitNodesPerPatch    Limit = "nodes per patch"
+	LimitEdgesPerPatch    Limit = "edges per patch"
+	LimitBodyBytes        Limit = "body bytes"
+	LimitResultBytes      Limit = "result bytes"
+	LimitCommentBytes     Limit = "comment bytes"
+	LimitInlinePartBytes  Limit = "inline part bytes"
+	LimitBlobBytes        Limit = "blob bytes"
+	LimitLeaseTTL         Limit = "lease ttl"
+	LimitPageSize         Limit = "page size"
+	LimitKeepSet          Limit = "focus keep-set size"
+	LimitEntryValueBytes  Limit = "entry value bytes"
+	LimitTraitsPerProject Limit = "traits per project"
+	LimitTraitGuideBytes  Limit = "trait guide bytes"
+	LimitTraitSchemaBytes Limit = "trait schema bytes"
 )
 
 // LimitError reports a request that exceeds a ceiling: which one, what it

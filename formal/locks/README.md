@@ -6,7 +6,7 @@ A TLA+ model of the order in which skift's writers take locks: every order in wh
 
 Run it with `formal/check.sh locks`, or `formal/check.sh --drift locks` for the digest alone. [The guide to the formal models](../README.md) has the layout, and what to do when the covered code changes.
 
-Last in sync: the change that added `set_entry` and `remove_entry`, which lock entry rows before any lease, see [Left out](#left-out), and the `ListEntries` read, which locks nothing, files `db95aa30cc9a1bb20a694c44cef7817b5c747c4c`
+Last in sync: the change that checks `set_entry` against a project's traits, which reads the project row and locks nothing new, files `76b2f60c38e95715ea575bf1d2d370d92899f016`
 
 ## What it checks
 

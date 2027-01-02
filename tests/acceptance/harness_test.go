@@ -447,6 +447,8 @@ type mcpSession struct {
 	name    string
 	stdin   io.WriteCloser
 	session *gexec.Session
+	// instructions are what the server told the client at initialize.
+	instructions string
 
 	mu      sync.Mutex
 	pending map[int64]chan map[string]any
@@ -494,6 +496,7 @@ func (f face) mcp() *mcpSession {
 		"clientInfo": map[string]any{"name": "claude-code", "version": "1.0"},
 	})
 	Expect(res).NotTo(HaveKey("error"))
+	m.instructions, _ = res["instructions"].(string)
 	m.notify("notifications/initialized")
 	return m
 }

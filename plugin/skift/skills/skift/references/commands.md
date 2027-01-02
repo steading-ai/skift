@@ -24,9 +24,10 @@ skift node list                      # the project's nodes, filtered
 skift explain '#7'                   # why it is not ready; no reasons means it is
 skift search 'socket "permission denied" -legacy'
 skift project list                   # most recently active first
-skift project show platform          # one project, its repository included
+skift project show platform          # one project, its repository and traits included
 skift project create Platform --vcs-url https://gitlab.example/x/platform.git
 skift project update platform --vcs-url ''   # clear the repository; unset flags leave fields alone
+skift project update platform --traits traits.yaml   # replace the traits; --traits '' clears them
 ```
 
 `ready`, `node list` and `search` return a **summary** of each node: its reference (`slug#7`), title, kind, priority, status, labels, and the derived `ready`/`blocked`/`claimed` flags. `node show` returns everything, body included, and so does `claim` for the node it takes — which is why claiming needs no `node show` after it. `--view refs|summary|full` (the `view` argument of the MCP tools) changes that: `--view full` on a listing carries every body, `--view refs` is references and flags alone.
@@ -134,6 +135,8 @@ skift entry set '#7' stead.ing/plan due '"2027-03-01"'  # the value is JSON; - r
 skift entry remove '#7' stead.ing/votes s1
 skift entry list '#7' --namespace stead.ing/plan
 ```
+
+A project may declare a trait for a namespace: a one-line summary, a guide, and a JSON Schema every entry must match as `{"key": …, "value": …}`. The MCP instructions name the current project's traits; `project_show` has each guide and schema. A namespace with no trait, or a trait with no schema, takes any value, and only a user may change traits.
 
 A vote is a key in a set, so its count is the number of keys, and `node show` carries that count per namespace as `entry_counts`. Setting the value already stored writes nothing and answers `event_count: 0`. An entry needs no lease. An agent may add a key that does not exist yet and change or remove only the entries it wrote; a user may change any.
 

@@ -495,6 +495,9 @@ func (s *stub) UpdateProject(_ context.Context, req *skiftv1.UpdateProjectReques
 	if req.VcsUrl != nil {
 		p.VcsUrl = req.GetVcsUrl()
 	}
+	if req.Traits != nil {
+		p.Traits = req.GetTraits().GetTraits()
+	}
 	return &skiftv1.UpdateProjectResponse{Project: p}, nil
 }
 

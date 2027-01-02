@@ -358,7 +358,7 @@ func (s *mcpServer) reply(id json.RawMessage, result any, err *jsonrpcError) {
 func (s *mcpServer) handle(ctx context.Context, req jsonrpcRequest) (any, *jsonrpcError) {
 	switch req.Method {
 	case "initialize":
-		return s.initialize(req.Params)
+		return s.initialize(ctx, req.Params)
 	case "ping":
 		return struct{}{}, nil
 	case "tools/list":
@@ -391,7 +391,7 @@ func (s *mcpServer) toolSnapshot() []*mcpTool {
 	return s.tools
 }
 
-func (s *mcpServer) initialize(raw json.RawMessage) (any, *jsonrpcError) {
+func (s *mcpServer) initialize(ctx context.Context, raw json.RawMessage) (any, *jsonrpcError) {
 	var params mcpInitializeParams
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &params); err != nil {
@@ -431,8 +431,39 @@ renew themselves and are released if this session ends. Node references are
 
 Priority is p0 to p4, p2 the default, and only orders the ready set. A hold
 parks work; only a user may place or release one. kind is a free string,
-conventionally task (the default), bug, spike or chore.`, project, s.sessionRef),
+conventionally task (the default), bug, spike or chore.`, project, s.sessionRef) + s.traitsText(ctx, projects),
 	}, nil
+}
+
+// traitsLookup bounds how long initialize waits on the service for the
+// current projects' traits; the handshake does not wait longer than that
+// for something it can leave out.
+const traitsLookup = 3 * time.Second
+
+// traitsText names the traits of each current project, one line each, so
+// a session knows what its entries mean before it writes one. It is empty
+// when there are none, or when the service does not answer in time.
+func (s *mcpServer) traitsText(ctx context.Context, projects []string) string {
+	if s.app.client == nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, traitsLookup)
+	defer cancel()
+	var b strings.Builder
+	for _, project := range projects {
+		res, err := s.app.client.Graph.GetProject(ctx, &skiftv1.GetProjectRequest{Project: project})
+		if err != nil {
+			s.log.Warn("instructions leave out the project's traits", "project", project, "error", err)
+			continue
+		}
+		for _, t := range res.GetProject().GetTraits() {
+			fmt.Fprintf(&b, "\n- %s: %s", t.GetNamespace(), t.GetSummary())
+		}
+	}
+	if b.Len() == 0 {
+		return ""
+	}
+	return "\n\nTraits, the namespaces of entries the project declares (project_show has each guide and schema):" + b.String()
 }
 
 // unconfiguredText is what the model reads when the server has no
